@@ -58,7 +58,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [022](tickets/022-no-swallowed-exceptions.md) | Stop swallowing exceptions silently | refactor | P2 | todo | H5 |
 | [023](tickets/023-deduplicate-code.md) | Remove duplicated code and magic numbers | refactor | P2 | todo | H6, H10 |
 | [024](tickets/024-isolate-demo-code.md) | Isolate emulator/demo code from production paths | refactor | P2 | todo | H7 |
-| [025](tickets/025-meaningful-unit-tests.md) | Unit tests for parsing, persistence and accumulation | test | P1 | todo | H8, A2 |
+| [025](tickets/025-meaningful-unit-tests.md) | Unit tests for parsing, persistence and accumulation | test | P1 | done | H8, A2 |
 | [026](tickets/026-ci-and-static-analysis.md) | CI workflow + static analysis | ci | P1 | todo | H9, A2 |
 | [027](tickets/027-split-large-files.md) | Split `SettingsScreen` and other large files | refactor | P2 | todo | C1, A5 |
 | [028](tickets/028-uistate-uievent.md) | Introduce `UiState` / `UiEvent` | refactor | P2 | todo | C2 |

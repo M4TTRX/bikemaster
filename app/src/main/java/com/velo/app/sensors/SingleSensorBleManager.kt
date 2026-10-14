@@ -7,6 +7,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.velo.app.model.SensorDataType
+import com.velo.app.sensors.parser.CscMeasurementParser
+import com.velo.app.sensors.parser.CyclingPowerMeasurementParser
+import com.velo.app.sensors.parser.HrmMeasurementParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,7 +22,7 @@ import java.util.UUID
 
 class SingleSensorBleManager(
     context: Context,
-    var wheelCircumferenceMm: Int = 2105,
+    wheelCircumferenceMm: Int = 2105,
     var enabledDataTypes: Set<SensorDataType> = setOf(
         SensorDataType.SPEED,
         SensorDataType.CADENCE,
@@ -33,6 +36,15 @@ class SingleSensorBleManager(
     private val onConnectionStateChange: (Boolean) -> Unit = {},
     private val onDetectedCapabilities: (Set<SensorDataType>) -> Unit = {}
 ) : BleManager(context) {
+
+    var wheelCircumferenceMm: Int = wheelCircumferenceMm
+        set(value) {
+            field = value
+            cscParser.wheelCircumferenceMm = value
+        }
+
+    private val cscParser = CscMeasurementParser(wheelCircumferenceMm)
+    private val powerParser = CyclingPowerMeasurementParser()
 
     companion object {
         const val SPEED_TIMEOUT_MS = 5000L
@@ -53,15 +65,6 @@ class SingleSensorBleManager(
     private var hrmCharacteristic: BluetoothGattCharacteristic? = null
     private var powerCharacteristic: BluetoothGattCharacteristic? = null
 
-    private var lastCrankRevs: Int? = null
-    private var lastCrankTime: Int? = null
-
-    private var lastPowerCrankRevs: Int? = null
-    private var lastPowerCrankTime: Int? = null
-
-    private var lastWheelRevs: Long? = null
-    private var lastWheelTime: Int? = null
-
     private var capabilitiesResolved = false
 
     var isManualDisconnect = false
@@ -74,15 +77,12 @@ class SingleSensorBleManager(
 
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private val cadenceTimeoutRunnable = Runnable {
-        lastCrankRevs = null
-        lastCrankTime = null
-        lastPowerCrankRevs = null
-        lastPowerCrankTime = null
+        cscParser.clearCrankState()
+        powerParser.reset()
         onCadenceUpdate(0)
     }
     private val speedTimeoutRunnable = Runnable {
-        lastWheelRevs = null
-        lastWheelTime = null
+        cscParser.clearWheelState()
         onSpeedUpdate(0f, 0.0)
     }
     private val powerTimeoutRunnable = Runnable {
@@ -112,12 +112,8 @@ class SingleSensorBleManager(
             override fun onDeviceDisconnected(device: BluetoothDevice, reason: Int) {
                 clearTimeouts()
                 capabilitiesResolved = false
-                lastWheelRevs = null
-                lastWheelTime = null
-                lastCrankRevs = null
-                lastCrankTime = null
-                lastPowerCrankRevs = null
-                lastPowerCrankTime = null
+                cscParser.reset()
+                powerParser.reset()
                 onCadenceUpdate(0)
                 onSpeedUpdate(0f, 0.0)
                 onPowerUpdate(0)
@@ -222,82 +218,31 @@ class SingleSensorBleManager(
             cscCharacteristic?.let { char ->
                 setNotificationCallback(char).with { _, data ->
                     val rawBytes = data.value
-                    if (rawBytes != null && rawBytes.isNotEmpty()) {
-                        val flags = rawBytes[0].toInt() and 0xFF
-                        val hasWheel = (flags and 0x01) != 0
-                        val hasCrank = (flags and 0x02) != 0
-
+                    val result = cscParser.parse(rawBytes)
+                    if (result != null) {
                         // Dynamic capability detection for Decathlon / Van Rysel (single mode: speed OR cadence)
                         val detected = mutableSetOf<SensorDataType>()
-                        if (hasWheel) detected.add(SensorDataType.SPEED)
-                        if (hasCrank) detected.add(SensorDataType.CADENCE)
+                        if (result.hasWheel) detected.add(SensorDataType.SPEED)
+                        if (result.hasCrank) detected.add(SensorDataType.CADENCE)
                         if (detected.isNotEmpty() && (!capabilitiesResolved ||
-                                (hasWheel != enabledDataTypes.contains(SensorDataType.SPEED) &&
-                                 hasCrank != enabledDataTypes.contains(SensorDataType.CADENCE)))) {
+                                (result.hasWheel != enabledDataTypes.contains(SensorDataType.SPEED) &&
+                                 result.hasCrank != enabledDataTypes.contains(SensorDataType.CADENCE)))) {
                             capabilitiesResolved = true
                             onDetectedCapabilities(detected)
                         }
 
-                        var offset = 1
-
-                        // Parse Wheel Revolution Data if present
-                        if (hasWheel && rawBytes.size >= offset + 6) {
-                            val wheelRevs = (rawBytes[offset].toLong() and 0xFF) or
-                                    ((rawBytes[offset + 1].toLong() and 0xFF) shl 8) or
-                                    ((rawBytes[offset + 2].toLong() and 0xFF) shl 16) or
-                                    ((rawBytes[offset + 3].toLong() and 0xFF) shl 24)
-                            val wheelTime = (rawBytes[offset + 4].toInt() and 0xFF) or
-                                    ((rawBytes[offset + 5].toInt() and 0xFF) shl 8)
-
-                            val prevRevs = lastWheelRevs
-                            val prevTime = lastWheelTime
-
-                            if (prevRevs != null && prevTime != null) {
-                                val dRevs = (wheelRevs - prevRevs) and 0xFFFFFFFFL
-                                val dTime = (wheelTime - prevTime) and 0xFFFF
-
-                                if (dTime > 0 && dRevs > 0) {
-                                    val timeSec = dTime.toDouble() / 1024.0
-                                    val distMeters = dRevs.toDouble() * (wheelCircumferenceMm.toDouble() / 1000.0)
-                                    val speedMps = distMeters / timeSec
-                                    val speedKmh = (speedMps * 3.6).toFloat()
-
-                                    if (speedKmh in 0.5f..150f && enabledDataTypes.contains(SensorDataType.SPEED)) {
-                                        onSpeedUpdate(speedKmh, distMeters)
-                                        timeoutHandler.removeCallbacks(speedTimeoutRunnable)
-                                        timeoutHandler.postDelayed(speedTimeoutRunnable, SPEED_TIMEOUT_MS)
-                                    }
-                                }
-                            }
-                            lastWheelRevs = wheelRevs
-                            lastWheelTime = wheelTime
-                            offset += 6
+                        if (result.speedKmh != null && result.distanceDeltaMeters != null &&
+                            enabledDataTypes.contains(SensorDataType.SPEED)
+                        ) {
+                            onSpeedUpdate(result.speedKmh, result.distanceDeltaMeters)
+                            timeoutHandler.removeCallbacks(speedTimeoutRunnable)
+                            timeoutHandler.postDelayed(speedTimeoutRunnable, SPEED_TIMEOUT_MS)
                         }
 
-                        // Parse Crank Revolution Data if present
-                        if (hasCrank && rawBytes.size >= offset + 4) {
-                            val crankRevs = (rawBytes[offset].toInt() and 0xFF) or
-                                    ((rawBytes[offset + 1].toInt() and 0xFF) shl 8)
-                            val crankTime = (rawBytes[offset + 2].toInt() and 0xFF) or
-                                    ((rawBytes[offset + 3].toInt() and 0xFF) shl 8)
-
-                            val prevRevs = lastCrankRevs
-                            val prevTime = lastCrankTime
-
-                            if (prevRevs != null && prevTime != null) {
-                                val dRevs = (crankRevs - prevRevs) and 0xFFFF
-                                val dTime = (crankTime - prevTime) and 0xFFFF
-                                if (dTime > 0 && dRevs > 0) {
-                                    val rpm = ((dRevs.toDouble() / (dTime.toDouble() / 1024.0)) * 60.0).toInt()
-                                    if (enabledDataTypes.contains(SensorDataType.CADENCE)) {
-                                        onCadenceUpdate(rpm.coerceIn(0, 220))
-                                        timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
-                                        timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
-                                    }
-                                }
-                            }
-                            lastCrankRevs = crankRevs
-                            lastCrankTime = crankTime
+                        if (result.cadenceRpm != null && enabledDataTypes.contains(SensorDataType.CADENCE)) {
+                            onCadenceUpdate(result.cadenceRpm)
+                            timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
+                            timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
                         }
                     }
                 }
@@ -307,18 +252,9 @@ class SingleSensorBleManager(
             // 2. Heart Rate Measurement (0x180D)
             hrmCharacteristic?.let { char ->
                 setNotificationCallback(char).with { _, data ->
-                    val rawBytes = data.value
-                    if (rawBytes != null && rawBytes.size >= 2) {
-                        val flags = rawBytes[0].toInt() and 0xFF
-                        val is16Bit = (flags and 0x01) != 0
-                        val hr = if (is16Bit && rawBytes.size >= 3) {
-                            (rawBytes[1].toInt() and 0xFF) or ((rawBytes[2].toInt() and 0xFF) shl 8)
-                        } else {
-                            rawBytes[1].toInt() and 0xFF
-                        }
-                        if (enabledDataTypes.contains(SensorDataType.HEART_RATE)) {
-                            onHeartRateUpdate(hr)
-                        }
+                    val hr = HrmMeasurementParser.parseHeartRate(data.value)
+                    if (hr != null && enabledDataTypes.contains(SensorDataType.HEART_RATE)) {
+                        onHeartRateUpdate(hr)
                     }
                 }
                 enableNotifications(char).enqueue()
@@ -327,50 +263,18 @@ class SingleSensorBleManager(
             // 3. Cycling Power Measurement (0x1818)
             powerCharacteristic?.let { char ->
                 setNotificationCallback(char).with { _, data ->
-                    val rawBytes = data.value
-                    if (rawBytes != null && rawBytes.size >= 4) {
-                        val flags = (rawBytes[0].toInt() and 0xFF) or ((rawBytes[1].toInt() and 0xFF) shl 8)
-                        val instantaneousPower = (rawBytes[2].toInt() and 0xFF) or (rawBytes[3].toInt() shl 8)
-                        val watts = instantaneousPower.coerceAtLeast(0)
-
+                    val result = powerParser.parse(data.value)
+                    if (result != null) {
                         if (enabledDataTypes.contains(SensorDataType.POWER)) {
-                            onPowerUpdate(watts)
+                            onPowerUpdate(result.instantaneousPowerWatts)
                             timeoutHandler.removeCallbacks(powerTimeoutRunnable)
                             timeoutHandler.postDelayed(powerTimeoutRunnable, POWER_TIMEOUT_MS)
                         }
 
-                        // Check if Crank Revolution Data is included in Power packet (bit 5)
-                        val hasCrank = (flags and 0x20) != 0
-                        if (hasCrank) {
-                            var offset = 4
-                            if ((flags and 0x01) != 0) offset += 1 // Pedal power balance
-                            if ((flags and 0x04) != 0) offset += 2 // Accumulated torque
-                            if ((flags and 0x10) != 0) offset += 6 // Wheel revolution data
-
-                            if (rawBytes.size >= offset + 4) {
-                                val crankRevs = (rawBytes[offset].toInt() and 0xFF) or
-                                        ((rawBytes[offset + 1].toInt() and 0xFF) shl 8)
-                                val crankTime = (rawBytes[offset + 2].toInt() and 0xFF) or
-                                        ((rawBytes[offset + 3].toInt() and 0xFF) shl 8)
-
-                                val prevRevs = lastPowerCrankRevs
-                                val prevTime = lastPowerCrankTime
-
-                                if (prevRevs != null && prevTime != null) {
-                                    val dRevs = (crankRevs - prevRevs) and 0xFFFF
-                                    val dTime = (crankTime - prevTime) and 0xFFFF
-                                    if (dTime > 0 && dRevs > 0) {
-                                        val rpm = ((dRevs.toDouble() / (dTime.toDouble() / 1024.0)) * 60.0).toInt()
-                                        if (enabledDataTypes.contains(SensorDataType.CADENCE)) {
-                                            onCadenceUpdate(rpm.coerceIn(0, 220))
-                                            timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
-                                            timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
-                                        }
-                                    }
-                                }
-                                lastPowerCrankRevs = crankRevs
-                                lastPowerCrankTime = crankTime
-                            }
+                        if (result.cadenceRpm != null && enabledDataTypes.contains(SensorDataType.CADENCE)) {
+                            onCadenceUpdate(result.cadenceRpm)
+                            timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
+                            timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
                         }
                     }
                 }
@@ -382,13 +286,9 @@ class SingleSensorBleManager(
             cscCharacteristic = null
             hrmCharacteristic = null
             powerCharacteristic = null
-            lastCrankRevs = null
-            lastCrankTime = null
-            lastPowerCrankRevs = null
-            lastPowerCrankTime = null
-            lastWheelRevs = null
-            lastWheelTime = null
             capabilitiesResolved = false
+            cscParser.reset()
+            powerParser.reset()
             clearTimeouts()
             onCadenceUpdate(0)
             onSpeedUpdate(0f, 0.0)
