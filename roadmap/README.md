@@ -35,7 +35,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | ID | Title | Type | Priority | Status | Audit ref |
 | :-- | :-- | :-- | :-- | :-- | :-- |
 | [001](tickets/001-commit-staged-work.md) | Commit staged work in logical slices | chore | P0 | done | H1 |
-| [002](tickets/002-portable-jdk-toolchain.md) | Replace hard-coded JDK path with Gradle toolchain | build | P0 | todo | H2, A2 |
+| [002](tickets/002-portable-jdk-toolchain.md) | Replace hard-coded JDK path with Gradle toolchain | build | P0 | done | H2, A2 |
 | [003](tickets/003-wear-version-code.md) | Distinct wear `versionCode` and aligned SDK targets | build | P0 | todo | H4 |
 | [004](tickets/004-wheel-distance-accumulation.md) | Fix wheel-sensor distance under/double counting | bug | P0 | todo | B1 |
 | [005](tickets/005-average-power-integration.md) | Fix average power calculation | bug | P0 | todo | B2 |
