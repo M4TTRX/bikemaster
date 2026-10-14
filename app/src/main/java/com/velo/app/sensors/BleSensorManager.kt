@@ -29,11 +29,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
-class BleSensorManager(private val context: Context) {
+open class BleSensorManager(private val context: Context? = null) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+    private val bluetoothManager = context?.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter?
         get() = bluetoothManager?.adapter
 
@@ -118,7 +118,7 @@ class BleSensorManager(private val context: Context) {
         }
     }
 
-    fun updateSensorEnabledTypes(address: String, enabledTypes: Set<SensorDataType>) {
+    open fun updateSensorEnabledTypes(address: String, enabledTypes: Set<SensorDataType>) {
         activeClients[address]?.let { client ->
             client.enabledDataTypes = enabledTypes
             if (!enabledTypes.contains(SensorDataType.SPEED)) {
@@ -150,16 +150,27 @@ class BleSensorManager(private val context: Context) {
     }
 
     private fun hasScanPermission(): Boolean {
+        val ctx = context ?: return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                ctx,
+                Manifest.permission.BLUETOOTH_SCAN
+            ) == PackageManager.PERMISSION_GRANTED
         } else {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                ctx,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
         }
     }
 
     private fun hasConnectPermission(): Boolean {
+        val ctx = context ?: return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                ctx,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) == PackageManager.PERMISSION_GRANTED
         } else {
             true
         }
@@ -343,7 +354,7 @@ class BleSensorManager(private val context: Context) {
         _isScanning.value = false
     }
 
-    fun connectDevice(
+    open fun connectDevice(
         address: String,
         name: String,
         enabledDataTypes: Set<SensorDataType> = setOf(
@@ -391,8 +402,9 @@ class BleSensorManager(private val context: Context) {
             return
         }
 
+        val ctx = context ?: return
         val client = SingleSensorBleManager(
-            context = context,
+            context = ctx,
             wheelCircumferenceMm = currentWheelCircumferenceMm,
             enabledDataTypes = effectiveEnabledTypes,
             onCadenceUpdate = { rpm ->
@@ -438,7 +450,7 @@ class BleSensorManager(private val context: Context) {
         client.startConnection(device)
     }
 
-    fun disconnectDevice(address: String) {
+    open fun disconnectDevice(address: String) {
         activeClients.remove(address)?.let { client ->
             client.closeClient()
             updateConnectionFlags()

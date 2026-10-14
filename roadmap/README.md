@@ -44,7 +44,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [008](tickets/008-elevation-gain-noise.md) | Elevation gain inflated by GPS altitude noise | bug | P1 | done | B6 |
 | [009](tickets/009-foreground-service-hardening.md) | Harden `RideTrackingService` | bug | P1 | done | B7 |
 | [010](tickets/010-wear-capability-listener-leak.md) | Capability listener leak & stale `isConnected` | bug | P2 | done | B8 |
-| [011](tickets/011-paired-sensor-reconnect-storm.md) | Paired sensors reconnect on every settings change | bug | P2 | todo | B9 |
+| [011](tickets/011-paired-sensor-reconnect-storm.md) | Paired sensors reconnect on every settings change | bug | P2 | done | B9 |
 | [012](tickets/012-ride-pipeline-thread-safety.md) | Thread-safety of ride pipeline mutable state | bug | P2 | todo | B10 |
 | [013](tickets/013-wear-permission-prompt-loop.md) | Watch permission prompt loop | bug | P2 | todo | B11 |
 | [014](tickets/014-structured-paired-device-storage.md) | Structured, validated paired-device storage | security | P1 | done | S1 |

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 interface RideRepository {
     val telemetry: StateFlow<RideTelemetry>
@@ -46,6 +47,7 @@ interface RideRepository {
     fun updateSensorEnabledTypes(address: String, types: Set<SensorDataType>)
     fun unpairSensor(address: String)
     fun disconnectSensor(address: String)
+    fun connectSensor(address: String)
     fun installWearOsCompanion()
 }
 
@@ -54,11 +56,16 @@ class DefaultRideRepository(
     private val bleSensorManager: BleSensorManager,
     private val wearOsManager: WearOsManager,
     private val settingsRepository: SettingsRepository? = null,
-    private val accumulator: RideAccumulator = RideAccumulator()
+    private val accumulator: RideAccumulator = RideAccumulator(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) : RideRepository {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val simulator = MockRideSimulator(scope)
+    private val userDisconnectedSensors = ConcurrentHashMap.newKeySet<String>()
+    @Volatile
+    private var lastPairedDevices: Map<String, PairedBleDevice> = emptyMap()
+
+    private fun normalizeAddress(address: String): String = address.trim().uppercase()
 
     private val _rideStatus = MutableStateFlow(RideStatus.IDLE)
     override val rideStatus: StateFlow<RideStatus> = _rideStatus.asStateFlow()
@@ -223,8 +230,34 @@ class DefaultRideRepository(
 
             scope.launch {
                 settingsRepository.pairedBleDevicesFlow.collect { savedDevices ->
-                    savedDevices.forEach { device ->
-                        bleSensorManager.connectDevice(device.address, device.name, device.enabledDataTypes)
+                    val newDeviceMap = savedDevices.associateBy { normalizeAddress(it.address) }
+                    val previousDeviceMap = lastPairedDevices
+                    lastPairedDevices = newDeviceMap
+
+                    // 1. Disconnect removed devices
+                    val removedAddresses = previousDeviceMap.keys - newDeviceMap.keys
+                    for (address in removedAddresses) {
+                        userDisconnectedSensors.remove(address)
+                        val originalAddress = previousDeviceMap[address]?.address ?: address
+                        bleSensorManager.disconnectDevice(originalAddress)
+                    }
+
+                    // 2. Connect newly added devices (unless explicitly disconnected by user)
+                    val addedDevices = newDeviceMap.filterKeys { it !in previousDeviceMap }
+                    for ((normAddress, device) in addedDevices) {
+                        if (!userDisconnectedSensors.contains(normAddress)) {
+                            bleSensorManager.connectDevice(device.address, device.name, device.enabledDataTypes)
+                        }
+                    }
+
+                    // 3. For devices that remained paired, update enabled data types if changed
+                    for ((normAddress, device) in newDeviceMap) {
+                        val oldDevice = previousDeviceMap[normAddress]
+                        if (oldDevice != null && oldDevice.enabledDataTypes != device.enabledDataTypes) {
+                            if (!userDisconnectedSensors.contains(normAddress)) {
+                                bleSensorManager.updateSensorEnabledTypes(device.address, device.enabledDataTypes)
+                            }
+                        }
                     }
                 }
             }
@@ -446,6 +479,8 @@ class DefaultRideRepository(
     }
 
     override fun pairSensor(sensor: DiscoveredSensor) {
+        val norm = normalizeAddress(sensor.address)
+        userDisconnectedSensors.remove(norm)
         val defaultEnabled = if (sensor.detectedCapabilities.isNotEmpty()) {
             sensor.detectedCapabilities
         } else {
@@ -485,6 +520,8 @@ class DefaultRideRepository(
     }
 
     override fun unpairSensor(address: String) {
+        val norm = normalizeAddress(address)
+        userDisconnectedSensors.remove(norm)
         bleSensorManager.disconnectDevice(address)
         if (settingsRepository != null) {
             scope.launch {
@@ -494,7 +531,24 @@ class DefaultRideRepository(
     }
 
     override fun disconnectSensor(address: String) {
+        val norm = normalizeAddress(address)
+        userDisconnectedSensors.add(norm)
         bleSensorManager.disconnectDevice(address)
+    }
+
+    override fun connectSensor(address: String) {
+        val norm = normalizeAddress(address)
+        userDisconnectedSensors.remove(norm)
+        val device = lastPairedDevices[norm]
+        if (device != null) {
+            bleSensorManager.connectDevice(
+                address = device.address,
+                name = device.name,
+                enabledDataTypes = device.enabledDataTypes
+            )
+        } else {
+            bleSensorManager.connectDevice(address, address)
+        }
     }
 
     override fun installWearOsCompanion() {

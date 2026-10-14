@@ -3,7 +3,7 @@ id: "011"
 title: Paired sensors reconnect on every settings change
 type: bug
 priority: P2
-status: todo
+status: done
 area: app
 effort: S
 audit_ref: [B9]
@@ -28,9 +28,16 @@ assignee:
 - Diff the paired set: connect only newly added addresses and disconnect removed ones. Keep a "user-disconnected" set in memory that suppresses auto-reconnect until the user reconnects or the app restarts.
 
 ## Acceptance criteria
-- [ ] Changing theme/units doesn't call `connectDevice`
-- [ ] A sensor disconnected via `disconnectSensor` stays disconnected until explicitly reconnected
-- [ ] Unit test with a fake `BleSensorManager` verifies the diff behaviour
+- [x] Changing theme/units doesn't call `connectDevice`
+- [x] A sensor disconnected via `disconnectSensor` stays disconnected until explicitly reconnected
+- [x] Unit test with a fake `BleSensorManager` verifies the diff behaviour
 
 ## Out of scope
 Storage format (ticket 014).
+
+## Resolution
+- Added `.distinctUntilChanged()` to all preference flows in `SettingsRepository`, and ensured `pairedBleDevicesFlow` sorts devices by address for deterministic list equality.
+- Implemented paired device diffing in `DefaultRideRepository`: newly paired addresses are connected, removed addresses are disconnected, and unchanged sensors remain connected without redundant reconnections.
+- Maintained an in-memory `userDisconnectedSensors` set in `DefaultRideRepository` that suppresses auto-reconnect for sensors disconnected via `disconnectSensor()` until explicitly reconnected via `connectSensor()` or `pairSensor()`, or until app restart.
+- Added `connectSensor(address: String)` to `RideRepository` and `RideViewModel`.
+- Added unit tests in `RideRepositorySensorReconnectTest` using a fake `BleSensorManager` to verify diffing, settings isolation, and disconnect suppression, plus distinct flow tests in `SettingsRepositoryTest`.

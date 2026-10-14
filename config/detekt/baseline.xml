@@ -3,7 +3,7 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>ComplexCondition:SingleSensorBleManager.kt$SingleSensorBleManager.&lt;no name provided&gt;$detected.isNotEmpty() &amp;&amp; (!capabilitiesResolved || (result.hasWheel != enabledDataTypes.contains(SensorDataType.SPEED) &amp;&amp; result.hasCrank != enabledDataTypes.contains(SensorDataType.CADENCE)))</ID>
-    <ID>CyclomaticComplexMethod:BleSensorManager.kt$BleSensorManager$fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
+    <ID>CyclomaticComplexMethod:BleSensorManager.kt$BleSensorManager$open fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
     <ID>CyclomaticComplexMethod:BottomMetricsGrid.kt$private fun formatMetric( metricType: MetricType, telemetry: RideTelemetry, unitSystem: UnitSystem ): Pair&lt;String, String&gt;</ID>
     <ID>CyclomaticComplexMethod:RideAccumulator.kt$RideAccumulator$@Synchronized fun onAltitudeSample( altitudeMeters: Double, verticalAccuracyMeters: Float? = null, isRecording: Boolean = (rideStatus == RideStatus.RECORDING) )</ID>
     <ID>CyclomaticComplexMethod:RideRepository.kt$DefaultRideRepository$private fun startTrackingRealData()</ID>
@@ -39,8 +39,8 @@
     <ID>FunctionNaming:TopConnectionPills.kt$@Composable fun TopConnectionPills( isGpsActive: Boolean, isHeartRateConnected: Boolean, modifier: Modifier = Modifier, isBleCadenceConnected: Boolean = false, isBleSpeedConnected: Boolean = false, isBlePowerConnected: Boolean = false )</ID>
     <ID>FunctionNaming:TopConnectionPills.kt$@Composable private fun AnimatedConnectionPill( isConnected: Boolean, isProminent: Boolean, title: String, icon: ImageVector, slotIndex: Int, maxWidth: Dp, prominentY: Dp, prominentWidth: Dp, activeColor: Color, onTap: () -&gt; Unit )</ID>
     <ID>FunctionNaming:TopConnectionPills.kt$@Composable private fun CollapsedSensorIcon( icon: ImageVector, contentDescription: String, slotIndex: Int, maxWidth: Dp, activeColor: Color )</ID>
-    <ID>LongMethod:BleSensorManager.kt$BleSensorManager$fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
     <ID>LongMethod:BleSensorManager.kt$BleSensorManager$fun startScanning(isMockEnabled: Boolean = false)</ID>
+    <ID>LongMethod:BleSensorManager.kt$BleSensorManager$open fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
     <ID>LongMethod:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$override fun onScanResult(callbackType: Int, result: ScanResult)</ID>
     <ID>LongMethod:BottomActionControls.kt$@Composable fun BottomActionControls( rideStatus: RideStatus, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, modifier: Modifier = Modifier, onResetClick: () -&gt; Unit = {} )</ID>
     <ID>LongMethod:BottomMetricsGrid.kt$@Composable fun BottomMetricsGrid( telemetry: RideTelemetry, unitSystem: UnitSystem, tiles: List&lt;MetricType&gt;, onTileLongClick: (slotIndex: Int) -&gt; Unit = {}, modifier: Modifier = Modifier )</ID>
@@ -255,13 +255,9 @@
     <ID>MagicNumber:TopConnectionPills.kt$2500</ID>
     <ID>MagicNumber:TopConnectionPills.kt$40</ID>
     <ID>MagicNumber:WearCopilotManager.kt$WearCopilotManager$4</ID>
-    <ID>MagicNumber:WearOsManager.kt$WearOsManager$4</ID>
     <ID>MatchingDeclarationName:SettingsScreen.kt$WheelSizePreset</ID>
     <ID>MatchingDeclarationName:TileCustomizationSheet.kt$CompatibleSource</ID>
     <ID>MaxLineLength:BlePairingTest.kt$BlePairingTest$val decathlonBrands = listOf("decathlon", "btwin", "b'twin", "van rysel", "triban", "elops", "rockrider", "geonaute")</ID>
-    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED</ID>
-    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED</ID>
-    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED</ID>
     <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$val hasCadence = activeClients.values.any { it.isConnected &amp;&amp; it.enabledDataTypes.contains(SensorDataType.CADENCE) }</ID>
     <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$val hasHr = activeClients.values.any { it.isConnected &amp;&amp; it.enabledDataTypes.contains(SensorDataType.HEART_RATE) }</ID>
     <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$var onCapabilitiesResolved: ((address: String, detected: Set&lt;SensorDataType&gt;, enabled: Set&lt;SensorDataType&gt;) -&gt; Unit)? = null</ID>
@@ -312,7 +308,7 @@
     <ID>NestedBlockDepth:CscMeasurementParser.kt$CscMeasurementParser$fun parse(rawBytes: ByteArray?): Result?</ID>
     <ID>NestedBlockDepth:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser$fun parse(rawBytes: ByteArray?): Result?</ID>
     <ID>NestedBlockDepth:SingleSensorBleManager.kt$SingleSensorBleManager$@Deprecated("Overriding Nordic BleManager deprecated method") @Suppress("DEPRECATION") override fun getGattCallback(): BleManagerGattCallback</ID>
-    <ID>ReturnCount:BleSensorManager.kt$BleSensorManager$fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
+    <ID>ReturnCount:BleSensorManager.kt$BleSensorManager$open fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
     <ID>ReturnCount:HrmMeasurementParser.kt$HrmMeasurementParser$fun parse(rawBytes: ByteArray?): Result?</ID>
     <ID>ReturnCount:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$fun deserialize(encoded: String?): PairedBleDevice?</ID>
     <ID>ReturnCount:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$fun deserializeLegacy(encoded: String): PairedBleDevice?</ID>
@@ -344,7 +340,6 @@
     <ID>TooManyFunctions:RideViewModel.kt$RideViewModel : AndroidViewModel</ID>
     <ID>TooManyFunctions:SettingsRepository.kt$SettingsRepository</ID>
     <ID>TooManyFunctions:WearCopilotManager.kt$WearCopilotManager : OnMessageReceivedListenerSensorEventListenerCloseable</ID>
-    <ID>UnusedParameter:BleSensorManager.kt$BleSensorManager$name: String</ID>
     <ID>UnusedParameter:BottomMetricsGrid.kt$slotIndex: Int</ID>
     <ID>UnusedParameter:SettingsScreen.kt$isCadenceConnected: Boolean</ID>
     <ID>UnusedParameter:SettingsScreen.kt$isHeartRateConnected: Boolean</ID>

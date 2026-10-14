@@ -15,6 +15,7 @@ import com.velo.app.model.SpeedSource
 import com.velo.app.model.ThemeMode
 import com.velo.app.model.UnitSystem
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "velo_settings")
@@ -85,7 +86,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         } catch (e: Exception) {
             ThemeMode.DARK
         }
-    }
+    }.distinctUntilChanged()
 
     val speedSourceFlow: Flow<SpeedSource> = dataStore.data.map { preferences ->
         val name = preferences[KEY_SPEED_SOURCE] ?: SpeedSource.AUTO.name
@@ -94,11 +95,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         } catch (e: Exception) {
             SpeedSource.AUTO
         }
-    }
+    }.distinctUntilChanged()
 
     val wheelCircumferenceFlow: Flow<Int> = dataStore.data.map { preferences ->
         preferences[KEY_WHEEL_CIRCUMFERENCE_MM] ?: 2105
-    }
+    }.distinctUntilChanged()
 
     val unitSystemFlow: Flow<UnitSystem> = dataStore.data.map { preferences ->
         val name = preferences[KEY_UNIT_SYSTEM] ?: defaultUnitSystem.name
@@ -107,22 +108,22 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         } catch (e: Exception) {
             defaultUnitSystem
         }
-    }
+    }.distinctUntilChanged()
 
     val isMockSimulatorEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_MOCK_SIMULATOR] ?: false
-    }
+    }.distinctUntilChanged()
 
     val isKeepScreenOnEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_KEEP_SCREEN_ON] ?: true
-    }
+    }.distinctUntilChanged()
 
     val pairedBleDevicesFlow: Flow<List<PairedBleDevice>> = dataStore.data.map { preferences ->
         val rawSet = preferences[KEY_PAIRED_BLE_DEVICES] ?: emptySet()
         rawSet.mapNotNull { encoded ->
             PairedBleDeviceStorage.deserialize(encoded)
-        }
-    }
+        }.sortedBy { it.address }
+    }.distinctUntilChanged()
 
     val cockpitTilesFlow: Flow<List<MetricType>> = dataStore.data.map { preferences ->
         val raw = preferences[KEY_COCKPIT_TILES]
@@ -134,7 +135,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             }
             if (list.size >= 6) list.take(6) else DEFAULT_TILES
         }
-    }
+    }.distinctUntilChanged()
 
     val cockpitTileSourcesFlow: Flow<Map<Int, String>> = dataStore.data.map { preferences ->
         val raw = preferences[KEY_COCKPIT_TILE_SOURCES] ?: ""
@@ -149,7 +150,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 } else null
             }.toMap()
         }
-    }
+    }.distinctUntilChanged()
 
     suspend fun setThemeMode(themeMode: ThemeMode) {
         dataStore.edit { preferences ->

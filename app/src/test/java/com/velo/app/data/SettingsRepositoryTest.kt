@@ -13,7 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -213,5 +215,37 @@ class SettingsRepositoryTest {
         assertTrue(repository.isKeepScreenOnEnabled.first())
         repository.setKeepScreenOnEnabled(false)
         assertFalse(repository.isKeepScreenOnEnabled.first())
+    }
+
+    @Test
+    fun testDistinctUntilChangedFlowsSuppressUnchangedEmissions() = runBlocking {
+        val pairedEmissions = mutableListOf<List<PairedBleDevice>>()
+        val unitEmissions = mutableListOf<UnitSystem>()
+
+        val job1 = testScope.launch {
+            repository.pairedBleDevicesFlow.collect { pairedEmissions.add(it) }
+        }
+        val job2 = testScope.launch {
+            repository.unitSystemFlow.collect { unitEmissions.add(it) }
+        }
+
+        // Wait for initial emissions
+        delay(100)
+        assertEquals(1, pairedEmissions.size)
+        assertEquals(1, unitEmissions.size)
+
+        // Mutate unrelated settings (theme, mock, screen on, wheel circumference)
+        repository.setThemeMode(ThemeMode.LIGHT)
+        repository.setMockSimulatorEnabled(true)
+        repository.setKeepScreenOnEnabled(false)
+        repository.setWheelCircumference(2150)
+        delay(150)
+
+        // Unrelated flows must NOT have emitted additional values
+        assertEquals(1, pairedEmissions.size)
+        assertEquals(1, unitEmissions.size)
+
+        job1.cancel()
+        job2.cancel()
     }
 }

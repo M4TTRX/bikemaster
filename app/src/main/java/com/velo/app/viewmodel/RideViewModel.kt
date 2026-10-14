@@ -100,6 +100,14 @@ class RideViewModel(application: Application) : AndroidViewModel(application) {
         rideRepository.unpairSensor(address)
     }
 
+    fun connectSensor(address: String) {
+        rideRepository.connectSensor(address)
+    }
+
+    fun disconnectSensor(address: String) {
+        rideRepository.disconnectSensor(address)
+    }
+
     fun onTileConfigured(slotIndex: Int, metricType: MetricType, sourceId: String?) {
         viewModelScope.launch {
             settingsRepository.setCockpitTile(slotIndex, metricType, sourceId)

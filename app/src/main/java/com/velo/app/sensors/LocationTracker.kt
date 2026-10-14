@@ -14,13 +14,23 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-class LocationTracker(private val context: Context) {
+open class LocationTracker internal constructor(
+    private val context: Context? = null,
+    private val fusedLocationClient: FusedLocationProviderClient? = null
+) {
 
-    private val fusedLocationClient: FusedLocationProviderClient =
-        LocationServices.getFusedLocationProviderClient(context)
+    constructor(context: Context) : this(
+        context = context,
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+    )
 
     @SuppressLint("MissingPermission")
-    fun getLocationFlow(): Flow<Location> = callbackFlow {
+    open fun getLocationFlow(): Flow<Location> = callbackFlow {
+        val client = fusedLocationClient
+        if (client == null) {
+            close()
+            return@callbackFlow
+        }
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1500L)
             .setMinUpdateIntervalMillis(1000L)
             .setMinUpdateDistanceMeters(1.5f)
@@ -35,7 +45,7 @@ class LocationTracker(private val context: Context) {
         }
 
         try {
-            fusedLocationClient.requestLocationUpdates(
+            client.requestLocationUpdates(
                 locationRequest,
                 locationCallback,
                 Looper.getMainLooper()
@@ -45,7 +55,7 @@ class LocationTracker(private val context: Context) {
         }
 
         awaitClose {
-            fusedLocationClient.removeLocationUpdates(locationCallback)
+            client.removeLocationUpdates(locationCallback)
         }
     }
 }
