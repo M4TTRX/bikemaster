@@ -49,7 +49,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [013](tickets/013-wear-permission-prompt-loop.md) | Watch permission prompt loop | bug | P2 | todo | B11 |
 | [014](tickets/014-structured-paired-device-storage.md) | Structured, validated paired-device storage | security | P1 | done | S1 |
 | [015](tickets/015-remove-health-data-logs.md) | Remove health data from logs | security | P1 | done | S2 |
-| [016](tickets/016-trim-permissions.md) | Remove unused / over-broad permissions | security | P1 | todo | S3 |
+| [016](tickets/016-trim-permissions.md) | Remove unused / over-broad permissions | security | P1 | done | S3 |
 | [017](tickets/017-enable-r8-release.md) | Enable R8 for release builds | security | P1 | todo | S4 |
 | [018](tickets/018-backup-rules.md) | Define backup / data-extraction rules | security | P2 | todo | S5 |
 | [019](tickets/019-validate-wear-payloads.md) | Validate Wear Data Layer payloads | security | P2 | todo | S6 |

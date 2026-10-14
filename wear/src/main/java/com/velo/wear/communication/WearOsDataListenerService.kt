@@ -60,18 +60,18 @@ class WearOsDataListenerService : WearableListenerService() {
             startActivity(launchIntent)
             Log.d(TAG, "Direct startActivity succeeded")
         } catch (e: Throwable) {
-            Log.w(TAG, "Direct startActivity failed, falling back to fullScreenIntent", e)
+            Log.w(TAG, "Direct startActivity failed, falling back to notification", e)
         }
 
-        // Post high-priority notification with full-screen intent to ensure wake-up
+        // Post high-priority notification so the user can tap to open companion if direct launch was restricted
         try {
-            showFullScreenNotification(launchIntent)
+            showCompanionNotification(launchIntent)
         } catch (e: Throwable) {
-            Log.w(TAG, "showFullScreenNotification failed", e)
+            Log.w(TAG, "showCompanionNotification failed", e)
         }
     }
 
-    private fun showFullScreenNotification(intent: Intent) {
+    private fun showCompanionNotification(intent: Intent) {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -93,9 +93,9 @@ class WearOsDataListenerService : WearableListenerService() {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("Velo Ride Active")
             .setContentText("Tap to open companion")
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setFullScreenIntent(pendingIntent, true)
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setAutoCancel(true)
             .build()
 
