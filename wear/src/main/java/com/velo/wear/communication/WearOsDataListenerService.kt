@@ -19,6 +19,15 @@ class WearOsDataListenerService : WearableListenerService() {
         const val PATH_OPEN_COMPANION = "/velo/open_companion"
         private const val CHANNEL_ID = "velo_companion_launch"
         const val NOTIFICATION_ID = 2001
+
+        fun cancelNotification(context: Context) {
+            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            notificationManager?.cancel(NOTIFICATION_ID)
+        }
+
+        fun shouldLaunchCompanion(path: String, isActivityForeground: Boolean): Boolean {
+            return path == PATH_OPEN_COMPANION && !isActivityForeground
+        }
     }
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
@@ -26,13 +35,18 @@ class WearOsDataListenerService : WearableListenerService() {
         Log.d(TAG, "onMessageReceived: path=${messageEvent.path}")
         when (messageEvent.path) {
             PATH_OPEN_COMPANION -> {
-                launchCompanionApp()
+                if (shouldLaunchCompanion(messageEvent.path, MainActivity.isForeground)) {
+                    launchCompanionApp()
+                } else {
+                    Log.d(TAG, "MainActivity is already in foreground, skipping companion launch")
+                    cancelNotification(this)
+                }
             }
             PATH_RIDE_STATUS -> {
+                // Treated purely as state, not a launch trigger.
+                // Status changes are received directly by WearCopilotManager when the companion app is running.
                 val status = String(messageEvent.data, Charsets.UTF_8).trim()
-                if (status.equals("RECORDING", ignoreCase = true)) {
-                    launchCompanionApp()
-                }
+                Log.d(TAG, "Received ride status update: $status (state only, not launching)")
             }
         }
     }

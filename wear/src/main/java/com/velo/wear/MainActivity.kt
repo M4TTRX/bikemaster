@@ -1,8 +1,8 @@
 package com.velo.wear
 
 import android.Manifest
-import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +20,12 @@ import com.velo.wear.ui.CopilotScreen
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        @Volatile
+        var isForeground: Boolean = false
+            internal set
+    }
+
     private lateinit var copilotManager: WearCopilotManager
 
     private val permissionLauncher = registerForActivityResult(
@@ -33,8 +39,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         // Cancel any pending launch notifications
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        notificationManager?.cancel(WearOsDataListenerService.NOTIFICATION_ID)
+        WearOsDataListenerService.cancelNotification(this)
 
         copilotManager = WearCopilotManager(this)
 
@@ -46,6 +51,12 @@ class MainActivity : ComponentActivity() {
                 CopilotScreen(status = status)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        WearOsDataListenerService.cancelNotification(this)
     }
 
     private fun checkAndRequestPermissions() {
@@ -63,17 +74,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        isForeground = true
         copilotManager.start()
     }
 
     override fun onResume() {
         super.onResume()
+        WearOsDataListenerService.cancelNotification(this)
         checkAndRequestPermissions()
         copilotManager.registerHeartRateSensor()
     }
 
     override fun onStop() {
         super.onStop()
+        isForeground = false
         copilotManager.stop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isForeground = false
     }
 }

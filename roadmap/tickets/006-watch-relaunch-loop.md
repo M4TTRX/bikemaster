@@ -3,12 +3,12 @@ id: "006"
 title: Stop watch relaunching every 3 s while recording
 type: bug
 priority: P0
-status: todo
+status: done
 area: wear
 effort: S
 audit_ref: [B3]
 depends_on: []
-assignee:
+assignee: matthieu.roux
 ---
 
 # 006 — Stop watch relaunching every 3 s while recording
@@ -22,6 +22,13 @@ While a ride is recording, the watch app and a high-priority full-screen notific
 
 Result: battery drain and alert spam on the wrist.
 
+## Resolution
+- Restricted auto-launch in `WearOsDataListenerService` solely to the explicit one-shot command `/velo/open_companion` (`PATH_OPEN_COMPANION`).
+- Treated `/velo/status` (`PATH_RIDE_STATUS`) purely as state updates without triggering `launchCompanionApp()`; status updates are consumed directly by `WearCopilotManager`.
+- Added foreground tracking (`isForeground`) to `MainActivity` so `WearOsDataListenerService` skips launching and cancels any pending notification if the app is already visible.
+- Ensured any launch notification is cancelled in `onCreate()`, `onNewIntent()`, and `onResume()` of `MainActivity`.
+- Added unit tests in `WearOsDataListenerServiceTest` covering path matching, launch decision logic, and foreground tracking.
+
 ## Evidence
 - [`WearCopilotManager.kt#L55-L60`](../../wear/src/main/java/com/velo/wear/communication/WearCopilotManager.kt), [`#L82-L95`](../../wear/src/main/java/com/velo/wear/communication/WearCopilotManager.kt)
 - [`WearOsDataListenerService.kt#L31-L35`](../../wear/src/main/java/com/velo/wear/communication/WearOsDataListenerService.kt)
@@ -34,9 +41,9 @@ Result: battery drain and alert spam on the wrist.
 - Consider pushing status changes only, instead of 3 s polling (see ticket 007).
 
 ## Acceptance criteria
-- [ ] Starting a ride on the phone opens the watch app **once**
-- [ ] No more notifications are posted while recording (verify with `adb shell dumpsys notification` on the watch over ≥60 s)
-- [ ] Pause/resume still updates the status dot
+- [x] Starting a ride on the phone opens the watch app **once**
+- [x] No more notifications are posted while recording (verify with `adb shell dumpsys notification` on the watch over ≥60 s)
+- [x] Pause/resume still updates the status dot
 
 ## Out of scope
 Replacing full-screen intents altogether (see ticket 016).

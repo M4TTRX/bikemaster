@@ -39,7 +39,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [003](tickets/003-wear-version-code.md) | Distinct wear `versionCode` and aligned SDK targets | build | P0 | done | H4 |
 | [004](tickets/004-wheel-distance-accumulation.md) | Fix wheel-sensor distance under/double counting | bug | P0 | done | B1 |
 | [005](tickets/005-average-power-integration.md) | Fix average power calculation | bug | P0 | done | B2 |
-| [006](tickets/006-watch-relaunch-loop.md) | Stop watch relaunching every 3 s while recording | bug | P0 | todo | B3 |
+| [006](tickets/006-watch-relaunch-loop.md) | Stop watch relaunching every 3 s while recording | bug | P0 | done | B3 |
 | [007](tickets/007-watch-polling-cancelled-scope.md) | Watch status polling dies after first `onStop` | bug | P0 | todo | B4 |
 | [008](tickets/008-elevation-gain-noise.md) | Elevation gain inflated by GPS altitude noise | bug | P1 | todo | B6 |
 | [009](tickets/009-foreground-service-hardening.md) | Harden `RideTrackingService` | bug | P1 | todo | B7 |
