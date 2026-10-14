@@ -3,7 +3,7 @@ id: "034"
 title: Add project README.md
 type: docs
 priority: P1
-status: todo
+status: done
 area: docs
 effort: S
 audit_ref: [D1]
@@ -29,8 +29,17 @@ Create a comprehensive `README.md` containing:
 6. **Mock Simulator Guide**: How to test telemetry and sensor dynamics on Android emulator without hardware.
 
 ## Acceptance criteria
-- [ ] Root `README.md` created and formatted with GitHub Flavored Markdown.
-- [ ] Build and test commands documented accurately.
+- [x] Root `README.md` created and formatted with GitHub Flavored Markdown.
+- [x] Build and test commands documented accurately.
 
 ## Out of scope
 Detailed protocol specification (covered in Ticket 035).
+
+## Resolution
+- Created root `README.md` formatted with GitHub Flavored Markdown documenting:
+  - Velo project overview, architecture, and pitch-black OLED display design principles.
+  - Key capabilities: BLE sensor connectivity (CSC, HRM, CPS), Wear OS wrist PPG companion integration, FusedLocation GPS with noise filtering, and foreground service recording.
+  - Multi-module structure (`:app`, `:wear`, config, roadmap) and shared `applicationId`.
+  - Development prerequisites (JDK 17 via Gradle toolchain, Android SDK 35).
+  - Accurate Gradle commands for compilation (`assembleDebug`), unit testing (`testDebugUnitTest`), static analysis (`detekt`), Android lint (`lintDebug`), and all checks (`check`).
+  - Comprehensive Mock Simulator guide explaining synthetic telemetry dynamics and how to enable the simulator in the Android Emulator via Settings.
