@@ -4,17 +4,36 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.NodeClient
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.Closeable
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
 
-class WearOsManager(private val context: Context) : MessageClient.OnMessageReceivedListener {
+class WearOsManager internal constructor(
+    private val context: Context? = null,
+    private val messageClient: MessageClient? = null,
+    private val nodeClient: NodeClient? = null,
+    private val capabilityClient: CapabilityClient? = null,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val heartbeatTimeoutMs: Long = DEFAULT_HEARTBEAT_TIMEOUT_MS
+) : MessageClient.OnMessageReceivedListener, Closeable {
 
     companion object {
         private const val TAG = "WearOsManager"
@@ -23,11 +42,23 @@ class WearOsManager(private val context: Context) : MessageClient.OnMessageRecei
         const val PATH_RIDE_STATUS = "/velo/status"
         const val PATH_STATUS_REQUEST = "/velo/status_request"
         const val PATH_OPEN_COMPANION = "/velo/open_companion"
+        const val DEFAULT_HEARTBEAT_TIMEOUT_MS = 5000L
+        private const val INT_BYTES = 4
+        private const val BYTE_ONE: Byte = 1
     }
 
-    private val messageClient: MessageClient = Wearable.getMessageClient(context)
-    private val nodeClient = Wearable.getNodeClient(context)
-    private val capabilityClient = Wearable.getCapabilityClient(context)
+    constructor(
+        context: Context,
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        heartbeatTimeoutMs: Long = DEFAULT_HEARTBEAT_TIMEOUT_MS
+    ) : this(
+        context = context,
+        messageClient = Wearable.getMessageClient(context),
+        nodeClient = Wearable.getNodeClient(context),
+        capabilityClient = Wearable.getCapabilityClient(context),
+        scope = scope,
+        heartbeatTimeoutMs = heartbeatTimeoutMs
+    )
 
     private val _wearOsHeartRate = MutableStateFlow(0)
     val wearOsHeartRate: StateFlow<Int> = _wearOsHeartRate.asStateFlow()
@@ -40,47 +71,117 @@ class WearOsManager(private val context: Context) : MessageClient.OnMessageRecei
 
     @Volatile
     private var currentRideStatus: String = "IDLE"
-    private var isListening = false
+
+    private val isListening = AtomicBoolean(false)
+    private var heartbeatJob: Job? = null
+    private val heartbeatLock = Any()
+
+    @get:VisibleForTesting
+    internal val isListeningState: Boolean
+        get() = isListening.get()
+
+    @get:VisibleForTesting
+    internal var registeredCapabilityListenerCount: Int = 0
+        private set
+
+    @get:VisibleForTesting
+    internal val isHeartbeatActive: Boolean
+        get() = synchronized(heartbeatLock) { heartbeatJob?.isActive == true }
+
+    internal val capabilityListener: CapabilityClient.OnCapabilityChangedListener =
+        CapabilityClient.OnCapabilityChangedListener { capabilityInfo ->
+            onCapabilityInfoChanged(capabilityInfo)
+        }
 
     fun startListening() {
-        if (!isListening) {
-            isListening = true
-            messageClient.addListener(this)
-            Log.d(TAG, "startListening: registered message listener")
+        if (isListening.compareAndSet(false, true)) {
+            messageClient?.addListener(this)
+            capabilityClient?.addListener(capabilityListener, CAPABILITY_WEAR_APP)
+            registeredCapabilityListenerCount++
+            Log.d(TAG, "startListening: registered message and capability listeners")
         }
-        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
-            Log.d(TAG, "startListening: connectedNodes count=${nodes.size}")
-            if (nodes.isNotEmpty()) {
-                _isConnected.value = true
-                _isCompanionInstalled.value = true
-            }
-        }
-        capabilityClient.getCapability(CAPABILITY_WEAR_APP, CapabilityClient.FILTER_REACHABLE)
-            .addOnSuccessListener { capabilityInfo ->
-                val hasInstalledNode = capabilityInfo.nodes.isNotEmpty()
-                Log.d(TAG, "getCapability velo_wear_app nodes=${capabilityInfo.nodes.size}")
-                if (hasInstalledNode) {
-                    _isCompanionInstalled.value = true
-                }
-            }
-        capabilityClient.addListener(
-            { info ->
-                val hasInstalled = info.nodes.isNotEmpty()
-                _isCompanionInstalled.value = hasInstalled
-            },
-            CAPABILITY_WEAR_APP
-        )
+        refreshState()
     }
 
     fun stopListening() {
-        if (isListening) {
-            isListening = false
-            messageClient.removeListener(this)
-            Log.d(TAG, "stopListening: removed message listener")
+        if (isListening.compareAndSet(true, false)) {
+            messageClient?.removeListener(this)
+            capabilityClient?.removeListener(capabilityListener)
+            registeredCapabilityListenerCount = 0
+            synchronized(heartbeatLock) {
+                heartbeatJob?.cancel()
+                heartbeatJob = null
+            }
+            _isConnected.value = false
+            _wearOsHeartRate.value = 0
+            Log.d(TAG, "stopListening: removed message and capability listeners")
+        }
+    }
+
+    fun refreshState() {
+        nodeClient?.connectedNodes?.addOnSuccessListener { nodes ->
+            Log.d(TAG, "refreshState: connectedNodes count=${nodes.size}")
+            if (nodes.isEmpty()) {
+                _isConnected.value = false
+                _wearOsHeartRate.value = 0
+                synchronized(heartbeatLock) {
+                    heartbeatJob?.cancel()
+                    heartbeatJob = null
+                }
+            }
+        }?.addOnFailureListener { e ->
+            Log.e(TAG, "refreshState: failed to query connectedNodes", e)
+        }
+
+        capabilityClient?.getCapability(CAPABILITY_WEAR_APP, CapabilityClient.FILTER_REACHABLE)
+            ?.addOnSuccessListener { capabilityInfo ->
+                onCapabilityInfoChanged(capabilityInfo)
+            }
+            ?.addOnFailureListener { e ->
+                Log.e(TAG, "refreshState: failed to get reachable capability $CAPABILITY_WEAR_APP", e)
+            }
+
+        capabilityClient?.getCapability(CAPABILITY_WEAR_APP, CapabilityClient.FILTER_ALL)
+            ?.addOnSuccessListener { capabilityInfo ->
+                if (capabilityInfo.nodes.isNotEmpty()) {
+                    _isCompanionInstalled.value = true
+                }
+            }
+            ?.addOnFailureListener { e ->
+                Log.e(TAG, "refreshState: failed to get all capability $CAPABILITY_WEAR_APP", e)
+            }
+    }
+
+    internal fun onCapabilityInfoChanged(capabilityInfo: CapabilityInfo) {
+        val reachableNodes = capabilityInfo.nodes
+        Log.d(TAG, "onCapabilityChanged: reachableNodes count=${reachableNodes.size}")
+        if (reachableNodes.isNotEmpty()) {
+            _isCompanionInstalled.value = true
+            _isConnected.value = true
+        } else {
+            _isConnected.value = false
+            _wearOsHeartRate.value = 0
+            synchronized(heartbeatLock) {
+                heartbeatJob?.cancel()
+                heartbeatJob = null
+            }
+        }
+    }
+
+    private fun restartHeartbeatTimeout() {
+        synchronized(heartbeatLock) {
+            heartbeatJob?.cancel()
+            heartbeatJob = scope.launch {
+                delay(heartbeatTimeoutMs)
+                Log.d(TAG, "Heartbeat timeout: no HR message received within ${heartbeatTimeoutMs}ms")
+                _isConnected.value = false
+                _wearOsHeartRate.value = 0
+            }
         }
     }
 
     fun installCompanionApp() {
+        val ctx = context ?: return
         val marketUri = Uri.parse("market://details?id=com.velo.app")
         val webUri = Uri.parse("https://play.google.com/store/apps/details?id=com.velo.app")
         val watchIntent = Intent(Intent.ACTION_VIEW)
@@ -88,12 +189,12 @@ class WearOsManager(private val context: Context) : MessageClient.OnMessageRecei
             .setData(marketUri)
 
         // 1. Try launching Play Store remotely on connected watch node
-        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+        nodeClient?.connectedNodes?.addOnSuccessListener { nodes ->
             if (nodes.isNotEmpty()) {
                 for (node in nodes) {
                     try {
-                        val remoteActivityHelper = RemoteActivityHelper(context)
-                        remoteActivityHelper.startRemoteActivity(watchIntent, node.id)
+                        val helper = RemoteActivityHelper(ctx)
+                        helper.startRemoteActivity(watchIntent, node.id)
                         Log.d(TAG, "installCompanionApp: sent remote activity to node ${node.displayName}")
                     } catch (e: Exception) {
                         Log.e(TAG, "installCompanionApp failed on node ${node.id}", e)
@@ -107,21 +208,21 @@ class WearOsManager(private val context: Context) : MessageClient.OnMessageRecei
             val phoneIntent = Intent(Intent.ACTION_VIEW, marketUri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(phoneIntent)
+            ctx.startActivity(phoneIntent)
         } catch (e: Exception) {
             val fallbackIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(fallbackIntent)
+            ctx.startActivity(fallbackIntent)
         }
     }
 
     fun openCompanionApp() {
-        val bytes = byteArrayOf(1)
-        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+        val bytes = byteArrayOf(BYTE_ONE)
+        nodeClient?.connectedNodes?.addOnSuccessListener { nodes ->
             Log.d(TAG, "openCompanionApp: sending OPEN_COMPANION to ${nodes.size} nodes")
             for (node in nodes) {
-                messageClient.sendMessage(node.id, PATH_OPEN_COMPANION, bytes)
+                messageClient?.sendMessage(node.id, PATH_OPEN_COMPANION, bytes)
             }
         }
     }
@@ -129,10 +230,10 @@ class WearOsManager(private val context: Context) : MessageClient.OnMessageRecei
     fun sendRideStatus(status: String) {
         currentRideStatus = status
         val bytes = status.toByteArray(Charsets.UTF_8)
-        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+        nodeClient?.connectedNodes?.addOnSuccessListener { nodes ->
             Log.d(TAG, "sendRideStatus: sending status=$status to ${nodes.size} nodes")
             for (node in nodes) {
-                messageClient.sendMessage(node.id, PATH_RIDE_STATUS, bytes)
+                messageClient?.sendMessage(node.id, PATH_RIDE_STATUS, bytes)
             }
         }
     }
@@ -143,18 +244,24 @@ class WearOsManager(private val context: Context) : MessageClient.OnMessageRecei
                 _isConnected.value = true
                 _isCompanionInstalled.value = true
                 val data = messageEvent.data
-                if (data.size >= 4) {
+                if (data.size >= INT_BYTES) {
                     val hr = ByteBuffer.wrap(data).int
                     _wearOsHeartRate.value = hr
                 }
+                restartHeartbeatTimeout()
             }
             PATH_STATUS_REQUEST -> {
                 _isConnected.value = true
                 _isCompanionInstalled.value = true
                 val bytes = currentRideStatus.toByteArray(Charsets.UTF_8)
-                messageClient.sendMessage(messageEvent.sourceNodeId, PATH_RIDE_STATUS, bytes)
+                messageClient?.sendMessage(messageEvent.sourceNodeId, PATH_RIDE_STATUS, bytes)
                 Log.d(TAG, "Received STATUS_REQUEST from ${messageEvent.sourceNodeId}, replied with $currentRideStatus")
             }
         }
+    }
+
+    override fun close() {
+        stopListening()
+        scope.cancel()
     }
 }
