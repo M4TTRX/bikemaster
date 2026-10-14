@@ -1,5 +1,7 @@
 package com.velo.app.model
 
+import kotlinx.serialization.Serializable
+
 enum class RideStatus {
     IDLE,
     RECORDING,
@@ -25,6 +27,7 @@ enum class SpeedSource(val title: String) {
     GPS("GPS Only")
 }
 
+@Serializable
 enum class SensorDataType(val title: String) {
     SPEED("Speed"),
     CADENCE("Cadence"),

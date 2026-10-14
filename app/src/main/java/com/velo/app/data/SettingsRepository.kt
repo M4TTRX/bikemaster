@@ -19,14 +19,9 @@ import kotlinx.coroutines.flow.map
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "velo_settings")
 
-data class PairedBleDevice(
-    val address: String,
-    val name: String,
-    val detectedCapabilities: Set<SensorDataType> = emptySet(),
-    val enabledDataTypes: Set<SensorDataType> = emptySet()
-)
+class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
-class SettingsRepository(private val context: Context) {
+    constructor(context: Context) : this(context.dataStore)
 
     companion object {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
@@ -80,7 +75,7 @@ class SettingsRepository(private val context: Context) {
 
     val defaultUnitSystem: UnitSystem = getDefaultDeviceUnitSystem()
 
-    val themeModeFlow: Flow<ThemeMode> = context.dataStore.data.map { preferences ->
+    val themeModeFlow: Flow<ThemeMode> = dataStore.data.map { preferences ->
         val name = preferences[KEY_THEME_MODE] ?: ThemeMode.DARK.name
         try {
             ThemeMode.valueOf(name)
@@ -89,7 +84,7 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    val speedSourceFlow: Flow<SpeedSource> = context.dataStore.data.map { preferences ->
+    val speedSourceFlow: Flow<SpeedSource> = dataStore.data.map { preferences ->
         val name = preferences[KEY_SPEED_SOURCE] ?: SpeedSource.AUTO.name
         try {
             SpeedSource.valueOf(name)
@@ -98,11 +93,11 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    val wheelCircumferenceFlow: Flow<Int> = context.dataStore.data.map { preferences ->
+    val wheelCircumferenceFlow: Flow<Int> = dataStore.data.map { preferences ->
         preferences[KEY_WHEEL_CIRCUMFERENCE_MM] ?: 2105
     }
 
-    val unitSystemFlow: Flow<UnitSystem> = context.dataStore.data.map { preferences ->
+    val unitSystemFlow: Flow<UnitSystem> = dataStore.data.map { preferences ->
         val name = preferences[KEY_UNIT_SYSTEM] ?: defaultUnitSystem.name
         try {
             UnitSystem.valueOf(name)
@@ -111,60 +106,22 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    val isMockSimulatorEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
+    val isMockSimulatorEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_MOCK_SIMULATOR] ?: false
     }
 
-    val isKeepScreenOnEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
+    val isKeepScreenOnEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_KEEP_SCREEN_ON] ?: true
     }
 
-    val pairedBleDevicesFlow: Flow<List<PairedBleDevice>> = context.dataStore.data.map { preferences ->
+    val pairedBleDevicesFlow: Flow<List<PairedBleDevice>> = dataStore.data.map { preferences ->
         val rawSet = preferences[KEY_PAIRED_BLE_DEVICES] ?: emptySet()
         rawSet.mapNotNull { encoded ->
-            try {
-                val parts = encoded.split("|")
-                if (parts.size >= 4) {
-                    // New format: address|name|detectedCaps|enabledCaps
-                    val address = parts[0]
-                    val name = parts[1]
-                    val detected = parts[2].split(",").mapNotNull {
-                        try { SensorDataType.valueOf(it.trim()) } catch (e: Exception) { null }
-                    }.toSet()
-                    val enabled = parts[3].split(",").mapNotNull {
-                        try { SensorDataType.valueOf(it.trim()) } catch (e: Exception) { null }
-                    }.toSet()
-                    PairedBleDevice(
-                        address = address,
-                        name = name,
-                        detectedCapabilities = detected,
-                        enabledDataTypes = enabled
-                    )
-                } else if (parts.size == 3) {
-                    // Legacy format: type|address|name
-                    val oldType = parts[0]
-                    val address = parts[1]
-                    val name = parts[2]
-                    val caps = when (oldType) {
-                        "HEART_RATE" -> setOf(SensorDataType.HEART_RATE)
-                        "CADENCE_SPEED" -> setOf(SensorDataType.SPEED, SensorDataType.CADENCE)
-                        "POWER" -> setOf(SensorDataType.POWER, SensorDataType.CADENCE)
-                        else -> setOf(SensorDataType.SPEED, SensorDataType.CADENCE)
-                    }
-                    PairedBleDevice(
-                        address = address,
-                        name = name,
-                        detectedCapabilities = caps,
-                        enabledDataTypes = caps
-                    )
-                } else null
-            } catch (e: Exception) {
-                null
-            }
+            PairedBleDeviceStorage.deserialize(encoded)
         }
     }
 
-    val cockpitTilesFlow: Flow<List<MetricType>> = context.dataStore.data.map { preferences ->
+    val cockpitTilesFlow: Flow<List<MetricType>> = dataStore.data.map { preferences ->
         val raw = preferences[KEY_COCKPIT_TILES]
         if (raw.isNullOrBlank()) {
             DEFAULT_TILES
@@ -176,7 +133,7 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    val cockpitTileSourcesFlow: Flow<Map<Int, String>> = context.dataStore.data.map { preferences ->
+    val cockpitTileSourcesFlow: Flow<Map<Int, String>> = dataStore.data.map { preferences ->
         val raw = preferences[KEY_COCKPIT_TILE_SOURCES] ?: ""
         if (raw.isBlank()) {
             emptyMap()
@@ -192,111 +149,99 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setThemeMode(themeMode: ThemeMode) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[KEY_THEME_MODE] = themeMode.name
         }
     }
 
     suspend fun setUnitSystem(unitSystem: UnitSystem) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[KEY_UNIT_SYSTEM] = unitSystem.name
         }
     }
 
     suspend fun setSpeedSource(speedSource: SpeedSource) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[KEY_SPEED_SOURCE] = speedSource.name
         }
     }
 
     suspend fun setWheelCircumference(circumferenceMm: Int) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[KEY_WHEEL_CIRCUMFERENCE_MM] = circumferenceMm
         }
     }
 
     suspend fun setMockSimulatorEnabled(enabled: Boolean) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[KEY_MOCK_SIMULATOR] = enabled
         }
     }
 
     suspend fun setKeepScreenOnEnabled(enabled: Boolean) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[KEY_KEEP_SCREEN_ON] = enabled
         }
     }
 
     suspend fun savePairedDevice(device: PairedBleDevice) {
-        context.dataStore.edit { preferences ->
+        val sanitized = PairedBleDeviceStorage.sanitizeDevice(device)
+        dataStore.edit { preferences ->
             val current = preferences[KEY_PAIRED_BLE_DEVICES] ?: emptySet()
-            // Filter out existing entries with matching address
-            val filtered = current.filterNot { it.contains(device.address) }
-            val detectedStr = device.detectedCapabilities.joinToString(",") { it.name }
-            val enabledStr = device.enabledDataTypes.joinToString(",") { it.name }
-            val encoded = "${device.address}|${device.name}|$detectedStr|$enabledStr"
-            preferences[KEY_PAIRED_BLE_DEVICES] = (filtered + encoded).toSet()
+            val currentDevices = current.mapNotNull { PairedBleDeviceStorage.deserialize(it) }
+            val updated = currentDevices.filterNot {
+                it.address.equals(sanitized.address, ignoreCase = true)
+            } + sanitized
+            preferences[KEY_PAIRED_BLE_DEVICES] = updated.map { PairedBleDeviceStorage.serialize(it) }.toSet()
         }
     }
 
     suspend fun updateSensorEnabledTypes(address: String, enabledTypes: Set<SensorDataType>) {
-        context.dataStore.edit { preferences ->
+        val targetAddress = address.trim()
+        dataStore.edit { preferences ->
             val current = preferences[KEY_PAIRED_BLE_DEVICES] ?: emptySet()
-            val updated = current.map { encoded ->
-                if (encoded.contains(address)) {
-                    val parts = encoded.split("|")
-                    if (parts.size >= 4) {
-                        val addr = parts[0]
-                        val name = parts[1]
-                        val detected = parts[2]
-                        val newEnabledStr = enabledTypes.joinToString(",") { it.name }
-                        "$addr|$name|$detected|$newEnabledStr"
-                    } else if (parts.size == 3) {
-                        val addr = parts[1]
-                        val name = parts[2]
-                        val newEnabledStr = enabledTypes.joinToString(",") { it.name }
-                        "$addr|$name|$newEnabledStr|$newEnabledStr"
-                    } else encoded
-                } else encoded
-            }.toSet()
-            preferences[KEY_PAIRED_BLE_DEVICES] = updated
+            val currentDevices = current.mapNotNull { PairedBleDeviceStorage.deserialize(it) }
+            val updated = currentDevices.map { dev ->
+                if (dev.address.equals(targetAddress, ignoreCase = true)) {
+                    dev.copy(enabledDataTypes = enabledTypes)
+                } else {
+                    dev
+                }
+            }
+            preferences[KEY_PAIRED_BLE_DEVICES] = updated.map { PairedBleDeviceStorage.serialize(it) }.toSet()
         }
     }
 
     suspend fun updateSensorCapabilities(address: String, detectedCapabilities: Set<SensorDataType>, enabledTypes: Set<SensorDataType>) {
-        context.dataStore.edit { preferences ->
+        val targetAddress = address.trim()
+        dataStore.edit { preferences ->
             val current = preferences[KEY_PAIRED_BLE_DEVICES] ?: emptySet()
-            val updated = current.map { encoded ->
-                if (encoded.contains(address)) {
-                    val parts = encoded.split("|")
-                    if (parts.size >= 4) {
-                        val addr = parts[0]
-                        val name = parts[1]
-                        val detectedStr = detectedCapabilities.joinToString(",") { it.name }
-                        val newEnabledStr = enabledTypes.joinToString(",") { it.name }
-                        "$addr|$name|$detectedStr|$newEnabledStr"
-                    } else if (parts.size == 3) {
-                        val addr = parts[1]
-                        val name = parts[2]
-                        val detectedStr = detectedCapabilities.joinToString(",") { it.name }
-                        val newEnabledStr = enabledTypes.joinToString(",") { it.name }
-                        "$addr|$name|$detectedStr|$newEnabledStr"
-                    } else encoded
-                } else encoded
-            }.toSet()
-            preferences[KEY_PAIRED_BLE_DEVICES] = updated
+            val currentDevices = current.mapNotNull { PairedBleDeviceStorage.deserialize(it) }
+            val updated = currentDevices.map { dev ->
+                if (dev.address.equals(targetAddress, ignoreCase = true)) {
+                    dev.copy(detectedCapabilities = detectedCapabilities, enabledDataTypes = enabledTypes)
+                } else {
+                    dev
+                }
+            }
+            preferences[KEY_PAIRED_BLE_DEVICES] = updated.map { PairedBleDeviceStorage.serialize(it) }.toSet()
         }
     }
 
     suspend fun removePairedDevice(address: String) {
-        context.dataStore.edit { preferences ->
+        val targetAddress = address.trim()
+        dataStore.edit { preferences ->
             val current = preferences[KEY_PAIRED_BLE_DEVICES] ?: emptySet()
-            preferences[KEY_PAIRED_BLE_DEVICES] = current.filterNot { it.contains(address) }.toSet()
+            val currentDevices = current.mapNotNull { PairedBleDeviceStorage.deserialize(it) }
+            val remaining = currentDevices.filterNot {
+                it.address.equals(targetAddress, ignoreCase = true)
+            }
+            preferences[KEY_PAIRED_BLE_DEVICES] = remaining.map { PairedBleDeviceStorage.serialize(it) }.toSet()
         }
     }
 
     suspend fun setCockpitTile(slotIndex: Int, metricType: MetricType, sourceId: String? = null) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             val raw = preferences[KEY_COCKPIT_TILES]
             val currentList = if (raw.isNullOrBlank()) {
                 DEFAULT_TILES.toMutableList()
@@ -333,7 +278,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setCockpitTileSource(slotIndex: Int, sourceId: String) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             val rawSources = preferences[KEY_COCKPIT_TILE_SOURCES] ?: ""
             val currentSources = if (rawSources.isBlank()) {
                 mutableMapOf()
