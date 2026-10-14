@@ -1,0 +1,354 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:SingleSensorBleManager.kt$SingleSensorBleManager.&lt;no name provided&gt;$detected.isNotEmpty() &amp;&amp; (!capabilitiesResolved || (result.hasWheel != enabledDataTypes.contains(SensorDataType.SPEED) &amp;&amp; result.hasCrank != enabledDataTypes.contains(SensorDataType.CADENCE)))</ID>
+    <ID>CyclomaticComplexMethod:BleSensorManager.kt$BleSensorManager$fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
+    <ID>CyclomaticComplexMethod:BottomMetricsGrid.kt$private fun formatMetric( metricType: MetricType, telemetry: RideTelemetry, unitSystem: UnitSystem ): Pair&lt;String, String&gt;</ID>
+    <ID>CyclomaticComplexMethod:RideAccumulator.kt$RideAccumulator$@Synchronized fun onAltitudeSample( altitudeMeters: Double, verticalAccuracyMeters: Float? = null, isRecording: Boolean = (rideStatus == RideStatus.RECORDING) )</ID>
+    <ID>CyclomaticComplexMethod:RideRepository.kt$DefaultRideRepository$private fun startTrackingRealData()</ID>
+    <ID>CyclomaticComplexMethod:RideTrackingService.kt$RideTrackingService$override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int</ID>
+    <ID>CyclomaticComplexMethod:SensorPairingDialog.kt$@Composable fun SensorPairingDialog( discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, onSensorSelected: (DiscoveredSensor) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:SettingsScreen.kt$@Composable fun SettingsScreen( themeMode: ThemeMode = ThemeMode.DARK, onThemeModeChange: (ThemeMode) -&gt; Unit = {}, unitSystem: UnitSystem, onUnitSystemChange: (UnitSystem) -&gt; Unit, speedSource: SpeedSource, onSpeedSourceChange: (SpeedSource) -&gt; Unit, wheelCircumferenceMm: Int, onWheelCircumferenceChange: (Int) -&gt; Unit, pairedBleDevices: List&lt;PairedBleDevice&gt;, onUnpairSensor: (String) -&gt; Unit, onUpdateSensorTypes: (address: String, types: Set&lt;SensorDataType&gt;) -&gt; Unit, isMockSimulatorEnabled: Boolean, onMockSimulatorChange: (Boolean) -&gt; Unit, isKeepScreenOn: Boolean, onKeepScreenOnChange: (Boolean) -&gt; Unit, discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, isWearOsCompanionInstalled: Boolean = false, isWearOsConnected: Boolean = false, onInstallWearOsCompanion: () -&gt; Unit = {}, onStartScan: () -&gt; Unit, onPairSensor: (DiscoveredSensor) -&gt; Unit, isCadenceConnected: Boolean, isSpeedConnected: Boolean, isHeartRateConnected: Boolean, isPowerConnected: Boolean, isEmulator: Boolean, onBackClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>CyclomaticComplexMethod:TileCustomizationSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TileCustomizationSheet( slotIndex: Int, currentMetric: MetricType, currentSourceId: String?, pairedDevices: List&lt;PairedBleDevice&gt;, allCockpitTiles: List&lt;MetricType&gt; = emptyList(), onSave: (MetricType, String?) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:TopConnectionPills.kt$@Composable fun TopConnectionPills( isGpsActive: Boolean, isHeartRateConnected: Boolean, modifier: Modifier = Modifier, isBleCadenceConnected: Boolean = false, isBleSpeedConnected: Boolean = false, isBlePowerConnected: Boolean = false )</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:ButtonGroup.kt$val (targetTopStart, targetBottomStart, targetTopEnd, targetBottomEnd) = when { options.size == 1 -&gt; listOf(24.dp, 24.dp, 24.dp, 24.dp) isSelected -&gt; listOf(24.dp, 24.dp, 24.dp, 24.dp) index == 0 -&gt; listOf(24.dp, 24.dp, 8.dp, 8.dp) index == options.lastIndex -&gt; listOf(8.dp, 8.dp, 24.dp, 24.dp) else -&gt; listOf(8.dp, 8.dp, 8.dp, 8.dp) }</ID>
+    <ID>EmptyFunctionBlock:SingleSensorBleManager.kt$SingleSensorBleManager.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:WearCopilotManager.kt$WearCopilotManager${}</ID>
+    <ID>FunctionNaming:BottomActionControls.kt$@Composable fun BottomActionControls( rideStatus: RideStatus, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, modifier: Modifier = Modifier, onResetClick: () -&gt; Unit = {} )</ID>
+    <ID>FunctionNaming:BottomMetricsGrid.kt$@Composable fun BottomMetricsGrid( telemetry: RideTelemetry, unitSystem: UnitSystem, tiles: List&lt;MetricType&gt;, onTileLongClick: (slotIndex: Int) -&gt; Unit = {}, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:BottomMetricsGrid.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun ConfigurableMetricSlot( slotIndex: Int, metricType: MetricType, telemetry: RideTelemetry, unitSystem: UnitSystem, onLongClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:ButtonGroup.kt$@Composable fun &lt;T&gt; SingleSelectButtonGroup( options: List&lt;T&gt;, selectedOption: T?, onOptionSelected: (T) -&gt; Unit, modifier: Modifier = Modifier, fontSize: TextUnit = 13.sp, labelProvider: (T) -&gt; String = { it.toString() }, iconProvider: ((T) -&gt; ImageVector?)? = null )</ID>
+    <ID>FunctionNaming:ButtonGroup.kt$@Composable private fun RowScope.ButtonGroupItem( label: String, icon: ImageVector?, isSelected: Boolean, shape: RoundedCornerShape, weight: Float, fontSize: TextUnit = 13.sp, onClick: () -&gt; Unit )</ID>
+    <ID>FunctionNaming:CopilotScreen.kt$@Composable fun CopilotScreen( status: WatchRideStatus, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:HeartRateZoneCapsules.kt$@Composable fun HeartRateZoneCapsules( heartRateBpm: Int, zone: HeartRateZone?, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:MainScreen.kt$@Composable fun MainScreen( telemetry: RideTelemetry, themeMode: ThemeMode = ThemeMode.DARK, onThemeModeChange: (ThemeMode) -&gt; Unit = {}, unitSystem: UnitSystem, speedSource: SpeedSource, wheelCircumferenceMm: Int, pairedBleDevices: List&lt;PairedBleDevice&gt;, cockpitTiles: List&lt;MetricType&gt; = SettingsRepository.DEFAULT_TILES, cockpitTileSources: Map&lt;Int, String&gt; = emptyMap(), rideStatus: RideStatus, isMockSimulatorEnabled: Boolean, isKeepScreenOn: Boolean, isEmulator: Boolean, errorMessage: String? = null, onDismissError: () -&gt; Unit = {}, onUnitSystemChange: (UnitSystem) -&gt; Unit, onSpeedSourceChange: (SpeedSource) -&gt; Unit, onWheelCircumferenceChange: (Int) -&gt; Unit, onUnpairSensor: (String) -&gt; Unit, onUpdateSensorTypes: (address: String, types: Set&lt;SensorDataType&gt;) -&gt; Unit, onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -&gt; Unit, onMockSimulatorChange: (Boolean) -&gt; Unit, onKeepScreenOnChange: (Boolean) -&gt; Unit, discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, isWearOsCompanionInstalled: Boolean = false, isWearOsConnected: Boolean = false, onInstallWearOsCompanion: () -&gt; Unit = {}, onStartScan: () -&gt; Unit, onPairSensor: (DiscoveredSensor) -&gt; Unit, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, onResetClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:RideDashboardScreen.kt$@Composable fun RideDashboardScreen( telemetry: RideTelemetry, unitSystem: UnitSystem, rideStatus: RideStatus, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, onResetClick: () -&gt; Unit, modifier: Modifier = Modifier, errorMessage: String? = null, onDismissError: () -&gt; Unit = {}, cockpitTiles: List&lt;MetricType&gt; = SettingsRepository.DEFAULT_TILES, cockpitTileSources: Map&lt;Int, String&gt; = emptyMap(), pairedDevices: List&lt;PairedBleDevice&gt; = emptyList(), onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -&gt; Unit = { _, _, _ -&gt; } )</ID>
+    <ID>FunctionNaming:SensorPairingDialog.kt$@Composable fun SensorPairingDialog( discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, onSensorSelected: (DiscoveredSensor) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable fun SettingsScreen( themeMode: ThemeMode = ThemeMode.DARK, onThemeModeChange: (ThemeMode) -&gt; Unit = {}, unitSystem: UnitSystem, onUnitSystemChange: (UnitSystem) -&gt; Unit, speedSource: SpeedSource, onSpeedSourceChange: (SpeedSource) -&gt; Unit, wheelCircumferenceMm: Int, onWheelCircumferenceChange: (Int) -&gt; Unit, pairedBleDevices: List&lt;PairedBleDevice&gt;, onUnpairSensor: (String) -&gt; Unit, onUpdateSensorTypes: (address: String, types: Set&lt;SensorDataType&gt;) -&gt; Unit, isMockSimulatorEnabled: Boolean, onMockSimulatorChange: (Boolean) -&gt; Unit, isKeepScreenOn: Boolean, onKeepScreenOnChange: (Boolean) -&gt; Unit, discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, isWearOsCompanionInstalled: Boolean = false, isWearOsConnected: Boolean = false, onInstallWearOsCompanion: () -&gt; Unit = {}, onStartScan: () -&gt; Unit, onPairSensor: (DiscoveredSensor) -&gt; Unit, isCadenceConnected: Boolean, isSpeedConnected: Boolean, isHeartRateConnected: Boolean, isPowerConnected: Boolean, isEmulator: Boolean, onBackClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun SettingsButtonGroupRow( title: String, subtitle: String? = null, content: @Composable () -&gt; Unit )</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun SettingsCard( content: @Composable () -&gt; Unit )</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun SettingsSectionHeader(title: String)</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun SettingsSelectRow( title: String, subtitle: String? = null, isSelected: Boolean, onClick: () -&gt; Unit )</ID>
+    <ID>FunctionNaming:SettingsScreen.kt$@Composable private fun SettingsSwitchRow( icon: ImageVector, title: String, subtitle: String, isChecked: Boolean, onCheckedChange: (Boolean) -&gt; Unit )</ID>
+    <ID>FunctionNaming:SpeedDisplay.kt$@Composable fun SpeedDisplay( speedValue: Float, unitSystem: UnitSystem, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:SpeedDisplay.kt$@Composable private fun AnimatedDigit( digit: Char, fontSize: TextUnit, fontWidth: Float, color: Color, modifier: Modifier = Modifier )</ID>
+    <ID>FunctionNaming:Theme.kt$@Composable fun VeloTheme( darkTheme: Boolean = true, dynamicColor: Boolean = true, content: @Composable () -&gt; Unit )</ID>
+    <ID>FunctionNaming:Theme.kt$@Composable fun VeloWearTheme( content: @Composable () -&gt; Unit )</ID>
+    <ID>FunctionNaming:TileCustomizationSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TileCustomizationSheet( slotIndex: Int, currentMetric: MetricType, currentSourceId: String?, pairedDevices: List&lt;PairedBleDevice&gt;, allCockpitTiles: List&lt;MetricType&gt; = emptyList(), onSave: (MetricType, String?) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>FunctionNaming:TopConnectionPills.kt$@Composable fun TopConnectionPills( isGpsActive: Boolean, isHeartRateConnected: Boolean, modifier: Modifier = Modifier, isBleCadenceConnected: Boolean = false, isBleSpeedConnected: Boolean = false, isBlePowerConnected: Boolean = false )</ID>
+    <ID>FunctionNaming:TopConnectionPills.kt$@Composable private fun AnimatedConnectionPill( isConnected: Boolean, isProminent: Boolean, title: String, icon: ImageVector, slotIndex: Int, maxWidth: Dp, prominentY: Dp, prominentWidth: Dp, activeColor: Color, onTap: () -&gt; Unit )</ID>
+    <ID>FunctionNaming:TopConnectionPills.kt$@Composable private fun CollapsedSensorIcon( icon: ImageVector, contentDescription: String, slotIndex: Int, maxWidth: Dp, activeColor: Color )</ID>
+    <ID>LongMethod:BleSensorManager.kt$BleSensorManager$fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
+    <ID>LongMethod:BleSensorManager.kt$BleSensorManager$fun startScanning(isMockEnabled: Boolean = false)</ID>
+    <ID>LongMethod:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$override fun onScanResult(callbackType: Int, result: ScanResult)</ID>
+    <ID>LongMethod:BottomActionControls.kt$@Composable fun BottomActionControls( rideStatus: RideStatus, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, modifier: Modifier = Modifier, onResetClick: () -&gt; Unit = {} )</ID>
+    <ID>LongMethod:BottomMetricsGrid.kt$@Composable fun BottomMetricsGrid( telemetry: RideTelemetry, unitSystem: UnitSystem, tiles: List&lt;MetricType&gt;, onTileLongClick: (slotIndex: Int) -&gt; Unit = {}, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:BottomMetricsGrid.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun ConfigurableMetricSlot( slotIndex: Int, metricType: MetricType, telemetry: RideTelemetry, unitSystem: UnitSystem, onLongClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:BottomMetricsGrid.kt$private fun formatMetric( metricType: MetricType, telemetry: RideTelemetry, unitSystem: UnitSystem ): Pair&lt;String, String&gt;</ID>
+    <ID>LongMethod:ButtonGroup.kt$@Composable private fun RowScope.ButtonGroupItem( label: String, icon: ImageVector?, isSelected: Boolean, shape: RoundedCornerShape, weight: Float, fontSize: TextUnit = 13.sp, onClick: () -&gt; Unit )</ID>
+    <ID>LongMethod:CscMeasurementParser.kt$CscMeasurementParser$fun parse(rawBytes: ByteArray?): Result?</ID>
+    <ID>LongMethod:HeartRateZoneCapsules.kt$@Composable fun HeartRateZoneCapsules( heartRateBpm: Int, zone: HeartRateZone?, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:MainActivity.kt$MainActivity$override fun onCreate(savedInstanceState: Bundle?)</ID>
+    <ID>LongMethod:MainScreen.kt$@Composable fun MainScreen( telemetry: RideTelemetry, themeMode: ThemeMode = ThemeMode.DARK, onThemeModeChange: (ThemeMode) -&gt; Unit = {}, unitSystem: UnitSystem, speedSource: SpeedSource, wheelCircumferenceMm: Int, pairedBleDevices: List&lt;PairedBleDevice&gt;, cockpitTiles: List&lt;MetricType&gt; = SettingsRepository.DEFAULT_TILES, cockpitTileSources: Map&lt;Int, String&gt; = emptyMap(), rideStatus: RideStatus, isMockSimulatorEnabled: Boolean, isKeepScreenOn: Boolean, isEmulator: Boolean, errorMessage: String? = null, onDismissError: () -&gt; Unit = {}, onUnitSystemChange: (UnitSystem) -&gt; Unit, onSpeedSourceChange: (SpeedSource) -&gt; Unit, onWheelCircumferenceChange: (Int) -&gt; Unit, onUnpairSensor: (String) -&gt; Unit, onUpdateSensorTypes: (address: String, types: Set&lt;SensorDataType&gt;) -&gt; Unit, onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -&gt; Unit, onMockSimulatorChange: (Boolean) -&gt; Unit, onKeepScreenOnChange: (Boolean) -&gt; Unit, discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, isWearOsCompanionInstalled: Boolean = false, isWearOsConnected: Boolean = false, onInstallWearOsCompanion: () -&gt; Unit = {}, onStartScan: () -&gt; Unit, onPairSensor: (DiscoveredSensor) -&gt; Unit, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, onResetClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:RideDashboardScreen.kt$@Composable fun RideDashboardScreen( telemetry: RideTelemetry, unitSystem: UnitSystem, rideStatus: RideStatus, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, onResetClick: () -&gt; Unit, modifier: Modifier = Modifier, errorMessage: String? = null, onDismissError: () -&gt; Unit = {}, cockpitTiles: List&lt;MetricType&gt; = SettingsRepository.DEFAULT_TILES, cockpitTileSources: Map&lt;Int, String&gt; = emptyMap(), pairedDevices: List&lt;PairedBleDevice&gt; = emptyList(), onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -&gt; Unit = { _, _, _ -&gt; } )</ID>
+    <ID>LongMethod:RideRepository.kt$DefaultRideRepository$private fun startTrackingRealData()</ID>
+    <ID>LongMethod:RideTrackingService.kt$RideTrackingService$override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int</ID>
+    <ID>LongMethod:RideTrackingService.kt$RideTrackingService$private fun buildNotification(telemetry: RideTelemetry?, isPaused: Boolean): Notification</ID>
+    <ID>LongMethod:SensorPairingDialog.kt$@Composable fun SensorPairingDialog( discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, onSensorSelected: (DiscoveredSensor) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>LongMethod:SettingsScreen.kt$@Composable fun SettingsScreen( themeMode: ThemeMode = ThemeMode.DARK, onThemeModeChange: (ThemeMode) -&gt; Unit = {}, unitSystem: UnitSystem, onUnitSystemChange: (UnitSystem) -&gt; Unit, speedSource: SpeedSource, onSpeedSourceChange: (SpeedSource) -&gt; Unit, wheelCircumferenceMm: Int, onWheelCircumferenceChange: (Int) -&gt; Unit, pairedBleDevices: List&lt;PairedBleDevice&gt;, onUnpairSensor: (String) -&gt; Unit, onUpdateSensorTypes: (address: String, types: Set&lt;SensorDataType&gt;) -&gt; Unit, isMockSimulatorEnabled: Boolean, onMockSimulatorChange: (Boolean) -&gt; Unit, isKeepScreenOn: Boolean, onKeepScreenOnChange: (Boolean) -&gt; Unit, discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, isWearOsCompanionInstalled: Boolean = false, isWearOsConnected: Boolean = false, onInstallWearOsCompanion: () -&gt; Unit = {}, onStartScan: () -&gt; Unit, onPairSensor: (DiscoveredSensor) -&gt; Unit, isCadenceConnected: Boolean, isSpeedConnected: Boolean, isHeartRateConnected: Boolean, isPowerConnected: Boolean, isEmulator: Boolean, onBackClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:SpeedDisplay.kt$@Composable fun SpeedDisplay( speedValue: Float, unitSystem: UnitSystem, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:TileCustomizationSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TileCustomizationSheet( slotIndex: Int, currentMetric: MetricType, currentSourceId: String?, pairedDevices: List&lt;PairedBleDevice&gt;, allCockpitTiles: List&lt;MetricType&gt; = emptyList(), onSave: (MetricType, String?) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>LongMethod:TopConnectionPills.kt$@Composable fun TopConnectionPills( isGpsActive: Boolean, isHeartRateConnected: Boolean, modifier: Modifier = Modifier, isBleCadenceConnected: Boolean = false, isBleSpeedConnected: Boolean = false, isBlePowerConnected: Boolean = false )</ID>
+    <ID>LongMethod:TopConnectionPills.kt$@Composable private fun AnimatedConnectionPill( isConnected: Boolean, isProminent: Boolean, title: String, icon: ImageVector, slotIndex: Int, maxWidth: Dp, prominentY: Dp, prominentWidth: Dp, activeColor: Color, onTap: () -&gt; Unit )</ID>
+    <ID>LongParameterList:BottomActionControls.kt$( rideStatus: RideStatus, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, modifier: Modifier = Modifier, onResetClick: () -&gt; Unit = {} )</ID>
+    <ID>LongParameterList:BottomMetricsGrid.kt$( slotIndex: Int, metricType: MetricType, telemetry: RideTelemetry, unitSystem: UnitSystem, onLongClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:ButtonGroup.kt$( label: String, icon: ImageVector?, isSelected: Boolean, shape: RoundedCornerShape, weight: Float, fontSize: TextUnit = 13.sp, onClick: () -&gt; Unit )</ID>
+    <ID>LongParameterList:ButtonGroup.kt$( options: List&lt;T&gt;, selectedOption: T?, onOptionSelected: (T) -&gt; Unit, modifier: Modifier = Modifier, fontSize: TextUnit = 13.sp, labelProvider: (T) -&gt; String = { it.toString() }, iconProvider: ((T) -&gt; ImageVector?)? = null )</ID>
+    <ID>LongParameterList:CyclingPowerMeasurementParserTest.kt$CyclingPowerMeasurementParserTest$( powerWatts: Int, hasPedalBalance: Boolean = false, pedalBalanceByte: Int = 100, // 50% hasAccumulatedTorque: Boolean = false, torqueUnits: Int = 320, // 10.0 Nm hasWheelData: Boolean = false, wheelRevs: Long = 1000L, wheelTime: Int = 1024, hasCrankData: Boolean = false, crankRevs: Int = 0, crankTime: Int = 0 )</ID>
+    <ID>LongParameterList:MainScreen.kt$( telemetry: RideTelemetry, themeMode: ThemeMode = ThemeMode.DARK, onThemeModeChange: (ThemeMode) -&gt; Unit = {}, unitSystem: UnitSystem, speedSource: SpeedSource, wheelCircumferenceMm: Int, pairedBleDevices: List&lt;PairedBleDevice&gt;, cockpitTiles: List&lt;MetricType&gt; = SettingsRepository.DEFAULT_TILES, cockpitTileSources: Map&lt;Int, String&gt; = emptyMap(), rideStatus: RideStatus, isMockSimulatorEnabled: Boolean, isKeepScreenOn: Boolean, isEmulator: Boolean, errorMessage: String? = null, onDismissError: () -&gt; Unit = {}, onUnitSystemChange: (UnitSystem) -&gt; Unit, onSpeedSourceChange: (SpeedSource) -&gt; Unit, onWheelCircumferenceChange: (Int) -&gt; Unit, onUnpairSensor: (String) -&gt; Unit, onUpdateSensorTypes: (address: String, types: Set&lt;SensorDataType&gt;) -&gt; Unit, onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -&gt; Unit, onMockSimulatorChange: (Boolean) -&gt; Unit, onKeepScreenOnChange: (Boolean) -&gt; Unit, discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, isWearOsCompanionInstalled: Boolean = false, isWearOsConnected: Boolean = false, onInstallWearOsCompanion: () -&gt; Unit = {}, onStartScan: () -&gt; Unit, onPairSensor: (DiscoveredSensor) -&gt; Unit, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, onResetClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:RideDashboardScreen.kt$( telemetry: RideTelemetry, unitSystem: UnitSystem, rideStatus: RideStatus, onStartClick: () -&gt; Unit, onPauseClick: () -&gt; Unit, onResumeClick: () -&gt; Unit, onFinishClick: () -&gt; Unit, onResetClick: () -&gt; Unit, modifier: Modifier = Modifier, errorMessage: String? = null, onDismissError: () -&gt; Unit = {}, cockpitTiles: List&lt;MetricType&gt; = SettingsRepository.DEFAULT_TILES, cockpitTileSources: Map&lt;Int, String&gt; = emptyMap(), pairedDevices: List&lt;PairedBleDevice&gt; = emptyList(), onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -&gt; Unit = { _, _, _ -&gt; } )</ID>
+    <ID>LongParameterList:SettingsScreen.kt$( themeMode: ThemeMode = ThemeMode.DARK, onThemeModeChange: (ThemeMode) -&gt; Unit = {}, unitSystem: UnitSystem, onUnitSystemChange: (UnitSystem) -&gt; Unit, speedSource: SpeedSource, onSpeedSourceChange: (SpeedSource) -&gt; Unit, wheelCircumferenceMm: Int, onWheelCircumferenceChange: (Int) -&gt; Unit, pairedBleDevices: List&lt;PairedBleDevice&gt;, onUnpairSensor: (String) -&gt; Unit, onUpdateSensorTypes: (address: String, types: Set&lt;SensorDataType&gt;) -&gt; Unit, isMockSimulatorEnabled: Boolean, onMockSimulatorChange: (Boolean) -&gt; Unit, isKeepScreenOn: Boolean, onKeepScreenOnChange: (Boolean) -&gt; Unit, discoveredSensors: List&lt;DiscoveredSensor&gt;, isScanning: Boolean, isWearOsCompanionInstalled: Boolean = false, isWearOsConnected: Boolean = false, onInstallWearOsCompanion: () -&gt; Unit = {}, onStartScan: () -&gt; Unit, onPairSensor: (DiscoveredSensor) -&gt; Unit, isCadenceConnected: Boolean, isSpeedConnected: Boolean, isHeartRateConnected: Boolean, isPowerConnected: Boolean, isEmulator: Boolean, onBackClick: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongParameterList:SingleSensorBleManager.kt$SingleSensorBleManager$( context: Context, wheelCircumferenceMm: Int = 2105, var enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ), private val onCadenceUpdate: (Int) -&gt; Unit = {}, private val onSpeedUpdate: (speedKmh: Float, distanceDeltaMeters: Double) -&gt; Unit = { _, _ -&gt; }, private val onPowerUpdate: (Int) -&gt; Unit = {}, private val onHeartRateUpdate: (Int) -&gt; Unit = {}, private val onConnectionStateChange: (Boolean) -&gt; Unit = {}, private val onDetectedCapabilities: (Set&lt;SensorDataType&gt;) -&gt; Unit = {} )</ID>
+    <ID>LongParameterList:TileCustomizationSheet.kt$( slotIndex: Int, currentMetric: MetricType, currentSourceId: String?, pairedDevices: List&lt;PairedBleDevice&gt;, allCockpitTiles: List&lt;MetricType&gt; = emptyList(), onSave: (MetricType, String?) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>LongParameterList:TopConnectionPills.kt$( isConnected: Boolean, isProminent: Boolean, title: String, icon: ImageVector, slotIndex: Int, maxWidth: Dp, prominentY: Dp, prominentWidth: Dp, activeColor: Color, onTap: () -&gt; Unit )</ID>
+    <ID>LongParameterList:TopConnectionPills.kt$( isGpsActive: Boolean, isHeartRateConnected: Boolean, modifier: Modifier = Modifier, isBleCadenceConnected: Boolean = false, isBleSpeedConnected: Boolean = false, isBlePowerConnected: Boolean = false )</ID>
+    <ID>MagicNumber:BleSensorManager.kt$BleSensorManager$15000L</ID>
+    <ID>MagicNumber:BleSensorManager.kt$BleSensorManager$2105</ID>
+    <ID>MagicNumber:BleSensorManager.kt$BleSensorManager$3000L</ID>
+    <ID>MagicNumber:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$5</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$0.621371</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$0.621371f</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$1000.0</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$3</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$3.28084f</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$3600</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$4</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$5</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$6</ID>
+    <ID>MagicNumber:BottomMetricsGrid.kt$60</ID>
+    <ID>MagicNumber:ButtonGroup.kt$0.5f</ID>
+    <ID>MagicNumber:ButtonGroup.kt$0xFF1B1E22</ID>
+    <ID>MagicNumber:ButtonGroup.kt$0xFF383C44</ID>
+    <ID>MagicNumber:ButtonGroup.kt$0xFFD6DBE2</ID>
+    <ID>MagicNumber:ButtonGroup.kt$0xFFF1F3F7</ID>
+    <ID>MagicNumber:ButtonGroup.kt$1.25f</ID>
+    <ID>MagicNumber:ButtonGroup.kt$1.3f</ID>
+    <ID>MagicNumber:Color.kt$0xFF000000</ID>
+    <ID>MagicNumber:Color.kt$0xFF001E36</ID>
+    <ID>MagicNumber:Color.kt$0xFF111418</ID>
+    <ID>MagicNumber:Color.kt$0xFF121C28</ID>
+    <ID>MagicNumber:Color.kt$0xFF12324C</ID>
+    <ID>MagicNumber:Color.kt$0xFF191C1F</ID>
+    <ID>MagicNumber:Color.kt$0xFF1E2125</ID>
+    <ID>MagicNumber:Color.kt$0xFF22C55E</ID>
+    <ID>MagicNumber:Color.kt$0xFF231633</ID>
+    <ID>MagicNumber:Color.kt$0xFF27313C</ID>
+    <ID>MagicNumber:Color.kt$0xFF282B30</ID>
+    <ID>MagicNumber:Color.kt$0xFF284863</ID>
+    <ID>MagicNumber:Color.kt$0xFF2C3035</ID>
+    <ID>MagicNumber:Color.kt$0xFF382A48</ID>
+    <ID>MagicNumber:Color.kt$0xFF38BDF8</ID>
+    <ID>MagicNumber:Color.kt$0xFF3E4853</ID>
+    <ID>MagicNumber:Color.kt$0xFF410002</ID>
+    <ID>MagicNumber:Color.kt$0xFF41607B</ID>
+    <ID>MagicNumber:Color.kt$0xFF42474E</ID>
+    <ID>MagicNumber:Color.kt$0xFF444444</ID>
+    <ID>MagicNumber:Color.kt$0xFF4F4060</ID>
+    <ID>MagicNumber:Color.kt$0xFF555F6D</ID>
+    <ID>MagicNumber:Color.kt$0xFF5A1D1D</ID>
+    <ID>MagicNumber:Color.kt$0xFF68587A</ID>
+    <ID>MagicNumber:Color.kt$0xFF690005</ID>
+    <ID>MagicNumber:Color.kt$0xFF73777F</ID>
+    <ID>MagicNumber:Color.kt$0xFF8C9199</ID>
+    <ID>MagicNumber:Color.kt$0xFFA8C8E8</ID>
+    <ID>MagicNumber:Color.kt$0xFFBA1A1A</ID>
+    <ID>MagicNumber:Color.kt$0xFFBDC7D5</ID>
+    <ID>MagicNumber:Color.kt$0xFFC2C7CF</ID>
+    <ID>MagicNumber:Color.kt$0xFFCCE5FF</ID>
+    <ID>MagicNumber:Color.kt$0xFFD2BFE5</ID>
+    <ID>MagicNumber:Color.kt$0xFFD4D8E0</ID>
+    <ID>MagicNumber:Color.kt$0xFFD9E3F1</ID>
+    <ID>MagicNumber:Color.kt$0xFFDFE3EB</ID>
+    <ID>MagicNumber:Color.kt$0xFFE2E2E6</ID>
+    <ID>MagicNumber:Color.kt$0xFFE6E8ED</ID>
+    <ID>MagicNumber:Color.kt$0xFFEEDDFB</ID>
+    <ID>MagicNumber:Color.kt$0xFFEEF0F4</ID>
+    <ID>MagicNumber:Color.kt$0xFFEF4444</ID>
+    <ID>MagicNumber:Color.kt$0xFFF97316</ID>
+    <ID>MagicNumber:Color.kt$0xFFF9F9FC</ID>
+    <ID>MagicNumber:Color.kt$0xFFFACC15</ID>
+    <ID>MagicNumber:Color.kt$0xFFFFB4AB</ID>
+    <ID>MagicNumber:Color.kt$0xFFFFDAD6</ID>
+    <ID>MagicNumber:Color.kt$0xFFFFFFFF</ID>
+    <ID>MagicNumber:CopilotScreen.kt$1000L</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser$0.5f</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser$150f</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser$220</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$0xFF</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$0xFFFF</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$0xFFFFFFFFL</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$1000.0</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$1024.0</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$16</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$24</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$3</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$3.6</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$4</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$5</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$6</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$60.0</ID>
+    <ID>MagicNumber:CscMeasurementParser.kt$CscMeasurementParser.Companion$8</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser$220</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$0.5f</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$0x0004</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$0x0010</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$0x0020</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$0xFF</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$0xFFFF</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$1024.0</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$3</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$32.0f</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$4</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$6</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$60.0</ID>
+    <ID>MagicNumber:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser.Companion$8</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$0x04</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$0x08</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$0x10</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$0xFF</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$1000.0</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$1024.0</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$3</ID>
+    <ID>MagicNumber:HrmMeasurementParser.kt$HrmMeasurementParser$8</ID>
+    <ID>MagicNumber:LocationTracker.kt$LocationTracker$1.5f</ID>
+    <ID>MagicNumber:LocationTracker.kt$LocationTracker$1000L</ID>
+    <ID>MagicNumber:LocationTracker.kt$LocationTracker$1500L</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$34</ID>
+    <ID>MagicNumber:MainScreen.kt$0xFF000000</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$0.05</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$0.07</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$0.08</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$0.09</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$10</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$1000L</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$110</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$12.0</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$120</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$135</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$185</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$210</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$3.6</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$32.0f</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$35</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$380</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$5</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$60</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$85</ID>
+    <ID>MagicNumber:MockRideSimulator.kt$MockRideSimulator$90</ID>
+    <ID>MagicNumber:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$3</ID>
+    <ID>MagicNumber:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$4</ID>
+    <ID>MagicNumber:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$5</ID>
+    <ID>MagicNumber:RideAccumulator.kt$RideAccumulator$1000.0</ID>
+    <ID>MagicNumber:RideAccumulator.kt$RideAccumulator$3600.0</ID>
+    <ID>MagicNumber:RideDashboardScreen.kt$6</ID>
+    <ID>MagicNumber:RideRepository.kt$DefaultRideRepository$1.5</ID>
+    <ID>MagicNumber:RideRepository.kt$DefaultRideRepository$1.5f</ID>
+    <ID>MagicNumber:RideRepository.kt$DefaultRideRepository$1000L</ID>
+    <ID>MagicNumber:RideRepository.kt$DefaultRideRepository$25f</ID>
+    <ID>MagicNumber:RideRepository.kt$DefaultRideRepository$3.6f</ID>
+    <ID>MagicNumber:RideTelemetry.kt$RideTelemetry$115</ID>
+    <ID>MagicNumber:RideTelemetry.kt$RideTelemetry$140</ID>
+    <ID>MagicNumber:RideTelemetry.kt$RideTelemetry$165</ID>
+    <ID>MagicNumber:RideTrackingService.kt$RideTrackingService$1000L</ID>
+    <ID>MagicNumber:RideTrackingService.kt$RideTrackingService$3</ID>
+    <ID>MagicNumber:RideTrackingService.kt$RideTrackingService.Companion$0.621371</ID>
+    <ID>MagicNumber:RideTrackingService.kt$RideTrackingService.Companion$0.621371f</ID>
+    <ID>MagicNumber:RideTrackingService.kt$RideTrackingService.Companion$1000.0</ID>
+    <ID>MagicNumber:RideTrackingService.kt$RideTrackingService.Companion$3600</ID>
+    <ID>MagicNumber:RideTrackingService.kt$RideTrackingService.Companion$60</ID>
+    <ID>MagicNumber:RideViewModel.kt$RideViewModel$2105</ID>
+    <ID>MagicNumber:RideViewModel.kt$RideViewModel$5000</ID>
+    <ID>MagicNumber:SettingsRepository.kt$SettingsRepository$2105</ID>
+    <ID>MagicNumber:SettingsRepository.kt$SettingsRepository$6</ID>
+    <ID>MagicNumber:SettingsScreen.kt$2096</ID>
+    <ID>MagicNumber:SettingsScreen.kt$2105</ID>
+    <ID>MagicNumber:SettingsScreen.kt$2136</ID>
+    <ID>MagicNumber:SettingsScreen.kt$2155</ID>
+    <ID>MagicNumber:SettingsScreen.kt$2298</ID>
+    <ID>MagicNumber:SingleSensorBleManager.kt$SingleSensorBleManager$2500L</ID>
+    <ID>MagicNumber:SingleSensorBleManager.kt$SingleSensorBleManager$3</ID>
+    <ID>MagicNumber:SingleSensorBleManager.kt$SingleSensorBleManager$500</ID>
+    <ID>MagicNumber:SpeedDisplay.kt$0.621371f</ID>
+    <ID>MagicNumber:SpeedDisplay.kt$10</ID>
+    <ID>MagicNumber:SpeedDisplay.kt$26f</ID>
+    <ID>MagicNumber:SpeedDisplay.kt$3</ID>
+    <ID>MagicNumber:SpeedDisplay.kt$38f</ID>
+    <ID>MagicNumber:SpeedDisplay.kt$75f</ID>
+    <ID>MagicNumber:Theme.kt$0xFF000000</ID>
+    <ID>MagicNumber:TileCustomizationSheet.kt$0xFF2E2010</ID>
+    <ID>MagicNumber:TileCustomizationSheet.kt$0xFFF97316</ID>
+    <ID>MagicNumber:TileCustomizationSheet.kt$0xFFFFCC80</ID>
+    <ID>MagicNumber:TileCustomizationSheet.kt$5</ID>
+    <ID>MagicNumber:TopConnectionPills.kt$0.01f</ID>
+    <ID>MagicNumber:TopConnectionPills.kt$0.05f</ID>
+    <ID>MagicNumber:TopConnectionPills.kt$2500</ID>
+    <ID>MagicNumber:TopConnectionPills.kt$40</ID>
+    <ID>MagicNumber:WearCopilotManager.kt$WearCopilotManager$4</ID>
+    <ID>MagicNumber:WearOsManager.kt$WearOsManager$4</ID>
+    <ID>MatchingDeclarationName:SettingsScreen.kt$WheelSizePreset</ID>
+    <ID>MatchingDeclarationName:TileCustomizationSheet.kt$CompatibleSource</ID>
+    <ID>MaxLineLength:BlePairingTest.kt$BlePairingTest$val decathlonBrands = listOf("decathlon", "btwin", "b'twin", "van rysel", "triban", "elops", "rockrider", "geonaute")</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$val hasCadence = activeClients.values.any { it.isConnected &amp;&amp; it.enabledDataTypes.contains(SensorDataType.CADENCE) }</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$val hasHr = activeClients.values.any { it.isConnected &amp;&amp; it.enabledDataTypes.contains(SensorDataType.HEART_RATE) }</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager$var onCapabilitiesResolved: ((address: String, detected: Set&lt;SensorDataType&gt;, enabled: Set&lt;SensorDataType&gt;) -&gt; Unit)? = null</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$"decathlon"</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$// 3. ALLOW unknown devices as long as they have a name or advertised services (filter out blank ghost noise)</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$// If recognized as cycling brand but specific capabilities weren't in advertising packet, default to speed &amp; cadence for preview</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$list.toMutableList().apply { set(existingIndex, discovered.copy(detectedCapabilities = mergedCaps)) }</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$listOf("heart", "hrm", "polar", "tickr", "whoop", "h10", "h9", "h7", "moofit", "coospo h", "hrm808", "hrm-pro", "hrm dual").any { lowerName.contains(it) }</ID>
+    <ID>MaxLineLength:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$listOf("power", "stages", "assioma", "4iiii", "quarq", "rotor", "favero", "inpeak", "srm").any { lowerName.contains(it) }</ID>
+    <ID>MaxLineLength:BottomMetricsGrid.kt$val dist = if (isMetric) telemetry.distanceMeters / 1000.0 else (telemetry.distanceMeters / 1000.0) * 0.621371</ID>
+    <ID>MaxLineLength:BottomMetricsGrid.kt$val ele = if (isMetric) telemetry.elevationGainMeters.toInt() else (telemetry.elevationGainMeters * 3.28084f).toInt()</ID>
+    <ID>MaxLineLength:ButtonGroup.kt$val animatedBottomEnd by animateDpAsState(targetValue = targetBottomEnd, animationSpec = cornerSpring, label = "bottomEnd")</ID>
+    <ID>MaxLineLength:ButtonGroup.kt$val animatedBottomStart by animateDpAsState(targetValue = targetBottomStart, animationSpec = cornerSpring, label = "bottomStart")</ID>
+    <ID>MaxLineLength:ButtonGroup.kt$val animatedTopEnd by animateDpAsState(targetValue = targetTopEnd, animationSpec = cornerSpring, label = "topEnd")</ID>
+    <ID>MaxLineLength:ButtonGroup.kt$val animatedTopStart by animateDpAsState(targetValue = targetTopStart, animationSpec = cornerSpring, label = "topStart")</ID>
+    <ID>MaxLineLength:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser$*</ID>
+    <ID>MaxLineLength:CyclingPowerMeasurementParserTest.kt$CyclingPowerMeasurementParserTest$val result = parser.parse(buildPowerPacket(powerWatts = 0, hasCrankData = true, crankRevs = 50, crankTime = 2048))</ID>
+    <ID>MaxLineLength:CyclingPowerMeasurementParserTest.kt$CyclingPowerMeasurementParserTest$val result = parser.parse(buildPowerPacket(powerWatts = 180, hasCrankData = true, crankRevs = 51, crankTime = 1000))</ID>
+    <ID>MaxLineLength:CyclingPowerMeasurementParserTest.kt$CyclingPowerMeasurementParserTest$val result = parser.parse(buildPowerPacket(powerWatts = 210, hasCrankData = true, crankRevs = 52, crankTime = 2048))</ID>
+    <ID>MaxLineLength:PairedBleDeviceStorageTest.kt$PairedBleDeviceStorageTest$val json = """{"address":"aa:bb:cc:dd:ee:ff","name":"My Sensor","detectedCapabilities":["SPEED"],"enabledDataTypes":["SPEED"]}"""</ID>
+    <ID>MaxLineLength:RideAccumulator.kt$RideAccumulator$*</ID>
+    <ID>MaxLineLength:RideAccumulator.kt$RideAccumulator$fun</ID>
+    <ID>MaxLineLength:RideAccumulator.kt$RideAccumulator$if</ID>
+    <ID>MaxLineLength:RideTrackingService.kt$RideTrackingService$repo?.reportError("Permission error starting ride service: ${e.localizedMessage ?: "Missing permissions"}")</ID>
+    <ID>MaxLineLength:RideTrackingService.kt$RideTrackingService.Companion$val dist = if (isMetric) telemetry.distanceMeters / 1000.0 else (telemetry.distanceMeters / 1000.0) * 0.621371</ID>
+    <ID>MaxLineLength:SensorPairingDialog.kt$color = if (isScanning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:SensorPairingDialog.kt$sensor.detectedCapabilities.contains(SensorDataType.CADENCE)</ID>
+    <ID>MaxLineLength:SettingsRepository.kt$SettingsRepository$preferences[KEY_COCKPIT_TILE_SOURCES] = currentSources.entries.joinToString(";") { "${it.key}=${it.value}" }</ID>
+    <ID>MaxLineLength:SettingsRepository.kt$SettingsRepository$suspend</ID>
+    <ID>MaxLineLength:SettingsRepositoryTest.kt$SettingsRepositoryTest$preferences[SettingsRepository.KEY_COCKPIT_TILE_SOURCES] = "malformed;not_kv=foo=bar;invalid_idx=abc;1=valid_mac"</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$device.detectedCapabilities.contains(SensorDataType.CADENCE)</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$device.detectedCapabilities.contains(SensorDataType.HEART_RATE) -&gt; Icons.Default.Favorite</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$fontFamily = getRobotoFlexFont(width = 90f, weight = if (isEnabled) 700 else 400)</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$text = if (isWearOsConnected) "Connected • Optical HR Ready" else "Installed • Optical HR Ready"</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$CompatibleSource("ALTIMETER", "Barometer / GPS Altitude", "Cumulative elevation gain", Icons.Default.Terrain)</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$CompatibleSource("AUTO", "Auto (Sensor Priority)", "Uses speed sensor if connected, falls back to GPS", Icons.Default.Speed)</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$CompatibleSource("CALCULATED", "Ride Distance", "Accumulated from active Speed / GPS source", Icons.Default.Route)</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$CompatibleSource("GPS", "Phone GPS", "Tracks velocity and location via phone GPS", Icons.Default.LocationOn)</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$list.add(CompatibleSource("AUTO", "Auto (Connected Power Meter)", "Uses any connected Cycling Power sensor (0x1818)", Icons.Default.Bolt))</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$list.add(CompatibleSource("AUTO", "Auto (Connected Sensor)", "Uses any connected cadence or power crank sensor", Icons.AutoMirrored.Filled.DirectionsBike))</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$list.add(CompatibleSource("AUTO", "Auto (HRM / Watch)", "Uses any connected BLE Heart Rate monitor or Smartwatch", Icons.Default.Favorite))</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$list.add(CompatibleSource(dev.address, dev.name, "BLE Heart Rate Strap (${dev.address.takeLast(5)})", Icons.Default.Favorite))</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$list.add(CompatibleSource(dev.address, dev.name, "Cadence Provider (${dev.address.takeLast(5)})", Icons.AutoMirrored.Filled.DirectionsBike))</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$list.add(CompatibleSource(dev.address, dev.name, "Physical Wheel Speed Sensor (${dev.address.takeLast(5)})", Icons.AutoMirrored.Filled.DirectionsBike))</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$list.add(CompatibleSource(dev.address, dev.name, "Power Meter (${dev.address.takeLast(5)})", Icons.Default.Bolt))</ID>
+    <ID>MaxLineLength:TileCustomizationSheet.kt$tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.outline</ID>
+    <ID>NestedBlockDepth:CscMeasurementParser.kt$CscMeasurementParser$fun parse(rawBytes: ByteArray?): Result?</ID>
+    <ID>NestedBlockDepth:CyclingPowerMeasurementParser.kt$CyclingPowerMeasurementParser$fun parse(rawBytes: ByteArray?): Result?</ID>
+    <ID>NestedBlockDepth:SingleSensorBleManager.kt$SingleSensorBleManager$@Deprecated("Overriding Nordic BleManager deprecated method") @Suppress("DEPRECATION") override fun getGattCallback(): BleManagerGattCallback</ID>
+    <ID>ReturnCount:BleSensorManager.kt$BleSensorManager$fun connectDevice( address: String, name: String, enabledDataTypes: Set&lt;SensorDataType&gt; = setOf( SensorDataType.SPEED, SensorDataType.CADENCE, SensorDataType.POWER, SensorDataType.HEART_RATE ) )</ID>
+    <ID>ReturnCount:HrmMeasurementParser.kt$HrmMeasurementParser$fun parse(rawBytes: ByteArray?): Result?</ID>
+    <ID>ReturnCount:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$fun deserialize(encoded: String?): PairedBleDevice?</ID>
+    <ID>ReturnCount:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$fun deserializeLegacy(encoded: String): PairedBleDevice?</ID>
+    <ID>ReturnCount:RideAccumulator.kt$RideAccumulator$@Synchronized fun onAltitudeSample( altitudeMeters: Double, verticalAccuracyMeters: Float? = null, isRecording: Boolean = (rideStatus == RideStatus.RECORDING) )</ID>
+    <ID>ReturnCount:RideTrackingService.kt$RideTrackingService$override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int</ID>
+    <ID>ReturnCount:SettingsRepository.kt$SettingsRepository.Companion$fun getDefaultDeviceUnitSystem(): UnitSystem</ID>
+    <ID>SwallowedException:BleSensorManager.kt$BleSensorManager$e: Exception</ID>
+    <ID>SwallowedException:BleSensorManager.kt$BleSensorManager$e: IllegalArgumentException</ID>
+    <ID>SwallowedException:BleSensorManager.kt$BleSensorManager$e: SecurityException</ID>
+    <ID>SwallowedException:BleSensorManager.kt$BleSensorManager.&lt;no name provided&gt;$e: SecurityException</ID>
+    <ID>SwallowedException:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$e: Exception</ID>
+    <ID>SwallowedException:SettingsRepository.kt$SettingsRepository$e: Exception</ID>
+    <ID>SwallowedException:SettingsRepository.kt$SettingsRepository.Companion$e2: Throwable</ID>
+    <ID>SwallowedException:SettingsRepository.kt$SettingsRepository.Companion$e: Throwable</ID>
+    <ID>SwallowedException:SingleSensorBleManager.kt$SingleSensorBleManager$e: Exception</ID>
+    <ID>SwallowedException:WearOsManager.kt$WearOsManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BleSensorManager.kt$BleSensorManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PairedBleDeviceStorage.kt$PairedBleDeviceStorage$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RideTrackingService.kt$RideTrackingService$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RideViewModel.kt$RideViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsRepository.kt$SettingsRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsRepository.kt$SettingsRepository.Companion$e2: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SettingsRepository.kt$SettingsRepository.Companion$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SingleSensorBleManager.kt$SingleSensorBleManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WearOsDataListenerService.kt$WearOsDataListenerService$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:WearOsManager.kt$WearOsManager$e: Exception</ID>
+    <ID>TooManyFunctions:RideRepository.kt$DefaultRideRepository : RideRepository</ID>
+    <ID>TooManyFunctions:RideRepository.kt$RideRepository</ID>
+    <ID>TooManyFunctions:RideViewModel.kt$RideViewModel : AndroidViewModel</ID>
+    <ID>TooManyFunctions:SettingsRepository.kt$SettingsRepository</ID>
+    <ID>TooManyFunctions:WearCopilotManager.kt$WearCopilotManager : OnMessageReceivedListenerSensorEventListenerCloseable</ID>
+    <ID>UnusedParameter:BleSensorManager.kt$BleSensorManager$name: String</ID>
+    <ID>UnusedParameter:BottomMetricsGrid.kt$slotIndex: Int</ID>
+    <ID>UnusedParameter:SettingsScreen.kt$isCadenceConnected: Boolean</ID>
+    <ID>UnusedParameter:SettingsScreen.kt$isHeartRateConnected: Boolean</ID>
+    <ID>UnusedParameter:SettingsScreen.kt$isPowerConnected: Boolean</ID>
+    <ID>UnusedParameter:SettingsScreen.kt$isSpeedConnected: Boolean</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -333,6 +333,8 @@ class BleSensorManager(private val context: Context) {
                 if (hasScanPermission()) {
                     bluetoothAdapter?.bluetoothLeScanner?.stopScan(callback)
                 }
+            } catch (e: SecurityException) {
+                // Ignore scanner stop security exceptions
             } catch (e: Exception) {
                 // Ignore scanner stop exceptions
             }

@@ -48,27 +48,30 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
          * falling back to country code detection (US/LR/MM/GB -> IMPERIAL), and defaulting to METRIC.
          */
         fun getDefaultDeviceUnitSystem(): UnitSystem {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                try {
+                    val uLocale = android.icu.util.ULocale.getDefault()
+                    val measurementSystem = android.icu.util.LocaleData.getMeasurementSystem(uLocale)
+                    if (measurementSystem == android.icu.util.LocaleData.MeasurementSystem.US ||
+                        measurementSystem == android.icu.util.LocaleData.MeasurementSystem.UK
+                    ) {
+                        return UnitSystem.IMPERIAL
+                    } else {
+                        return UnitSystem.METRIC
+                    }
+                } catch (e: Throwable) {
+                    // Fall back to country detection below
+                }
+            }
             return try {
-                val uLocale = android.icu.util.ULocale.getDefault()
-                val measurementSystem = android.icu.util.LocaleData.getMeasurementSystem(uLocale)
-                if (measurementSystem == android.icu.util.LocaleData.MeasurementSystem.US ||
-                    measurementSystem == android.icu.util.LocaleData.MeasurementSystem.UK
-                ) {
+                val country = java.util.Locale.getDefault().country.uppercase(java.util.Locale.US)
+                if (country in listOf("US", "LR", "MM", "GB")) {
                     UnitSystem.IMPERIAL
                 } else {
                     UnitSystem.METRIC
                 }
-            } catch (e: Throwable) {
-                try {
-                    val country = java.util.Locale.getDefault().country.uppercase(java.util.Locale.US)
-                    if (country in listOf("US", "LR", "MM", "GB")) {
-                        UnitSystem.IMPERIAL
-                    } else {
-                        UnitSystem.METRIC
-                    }
-                } catch (e2: Throwable) {
-                    UnitSystem.METRIC
-                }
+            } catch (e2: Throwable) {
+                UnitSystem.METRIC
             }
         }
     }
