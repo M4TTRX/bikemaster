@@ -69,7 +69,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [033](tickets/033-kdoc-public-apis.md) | KDoc for public APIs and GATT parsing | docs | P2 | todo | C7 |
 | [034](tickets/034-readme.md) | Add project `README.md` | docs | P1 | done | D1 |
 | [035](tickets/035-wear-protocol-spec.md) | Document phone↔watch protocol | docs | P1 | done | D2 |
-| [036](tickets/036-correct-wear-roadmap.md) | Correct `WEAR_OS_ROADMAP.md` | docs | P1 | todo | D3 |
+| [036](tickets/036-correct-wear-roadmap.md) | Correct `WEAR_OS_ROADMAP.md` | docs | P1 | done | D3 |
 | [037](tickets/037-architecture-doc.md) | Phone data-pipeline architecture doc | docs | P2 | todo | D4 |
 | [038](tickets/038-license-changelog-privacy.md) | LICENSE, CHANGELOG, privacy note | docs | P2 | todo | D5 |
 | [039](tickets/039-agents-md.md) | Add root `AGENTS.md` | agents | P1 | todo | A1, A4 |

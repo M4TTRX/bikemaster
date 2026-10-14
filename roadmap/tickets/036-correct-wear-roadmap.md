@@ -3,12 +3,12 @@ id: "036"
 title: Correct WEAR_OS_ROADMAP.md
 type: docs
 priority: P1
-status: todo
+status: done
 area: docs
 effort: S
 audit_ref: [D3]
 depends_on: ["006"]
-assignee:
+assignee: matthieu.roux
 ---
 
 # 036 — Correct WEAR_OS_ROADMAP.md
@@ -31,8 +31,15 @@ assignee:
 4. Update the roadmap phase list with completed vs upcoming items.
 
 ## Acceptance criteria
-- [ ] `WEAR_OS_ROADMAP.md` accurately describes actual implemented behavior.
-- [ ] Mermaid syntax validated and rendering cleanly.
+- [x] `WEAR_OS_ROADMAP.md` accurately describes actual implemented behavior.
+- [x] Mermaid syntax validated and rendering cleanly.
 
 ## Out of scope
 Adding new Wear features.
+
+## Resolution
+- Corrected status to "In active development / Local test builds verified on hardware", removing inaccurate "Deployed Live" claim.
+- Accurately documented optical PPG heart rate streaming: `Sensor.TYPE_HEART_RATE` with `SENSOR_DELAY_NORMAL` forwards raw events directly without software decimation (hardware sensor driver typically samples at ~1 Hz).
+- Documented auto-launch decoupling and notification lifecycle per Ticket 006, eliminating the 3-second relaunch alert loop.
+- Fixed the Mermaid architecture diagram: replaced invalid internal edges and confusing endpoint labels with clean directional flows across the Wearable Data Layer and within each module.
+- Refreshed milestones (adding completed Phase 5 protocol & test verification) and organized upcoming quality/hardening backlog items.
