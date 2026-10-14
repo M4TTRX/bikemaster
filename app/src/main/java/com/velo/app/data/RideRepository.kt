@@ -283,7 +283,6 @@ class DefaultRideRepository(
                 val prev = lastLocation
                 val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
                 var addedDistance = 0.0
-                var addedElevation = 0f
 
                 if (prev != null && (!location.hasAccuracy() || location.accuracy < 25f)) {
                     val deltaDist = prev.distanceTo(location).toDouble()
@@ -291,11 +290,17 @@ class DefaultRideRepository(
                     if (deltaDist > 1.5 && gpsSpeedKmh > 1.5f) {
                         addedDistance = deltaDist
                     }
-                    if (location.hasAltitude() && prev.hasAltitude()) {
-                        val deltaAlt = (location.altitude - prev.altitude).toFloat()
-                        if (deltaAlt > 0.5f) addedElevation = deltaAlt
-                    }
                 }
+
+                if (location.hasAltitude()) {
+                    val verticalAccuracy = if (location.hasVerticalAccuracy()) {
+                        location.verticalAccuracyMeters
+                    } else {
+                        null
+                    }
+                    accumulator.onAltitudeSample(location.altitude, verticalAccuracy)
+                }
+
                 lastLocation = location
 
                 val useSensor = shouldUseSpeedSensor()
@@ -311,7 +316,7 @@ class DefaultRideRepository(
                         maxSpeedKmh = accumulator.maxSpeedKmh,
                         distanceMeters = accumulator.distanceMeters,
                         avgSpeedKmh = accumulator.avgSpeedKmh,
-                        elevationGainMeters = cur.elevationGainMeters + addedElevation,
+                        elevationGainMeters = accumulator.elevationGainMeters,
                         isGpsActive = true
                     )
                 }

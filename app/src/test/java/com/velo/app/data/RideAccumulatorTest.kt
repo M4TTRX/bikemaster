@@ -3,8 +3,11 @@ package com.velo.app.data
 import com.velo.app.model.RideStatus
 import com.velo.app.model.WheelSample
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.random.Random
 
 class RideAccumulatorTest {
 
@@ -159,6 +162,10 @@ class RideAccumulatorTest {
         accumulator.onWheelSample(WheelSample(speedKmh = 30.0f, distanceDeltaM = 500.0))
         accumulator.onPowerSample(250)
         repeat(50) { accumulator.onTimerTick() }
+        // 600-step climb produces ~96m gain
+        for (i in 0..600) {
+            accumulator.onAltitudeSample(100.0 + (100.0 * i / 600.0))
+        }
 
         assertEquals(500.0, accumulator.distanceMeters, 0.001)
         assertEquals(50L, accumulator.elapsedTimeSeconds)
@@ -166,6 +173,7 @@ class RideAccumulatorTest {
         assertEquals(250, accumulator.maxPowerWatts)
         assertEquals(250, accumulator.avgPowerWatts)
         assertEquals(12500L, accumulator.energyJoules)
+        assertTrue(accumulator.elevationGainMeters > 90.0f)
 
         accumulator.reset()
 
@@ -178,6 +186,8 @@ class RideAccumulatorTest {
         assertEquals(0, accumulator.avgPowerWatts)
         assertEquals(0L, accumulator.energyJoules)
         assertEquals(0L, accumulator.elapsedTimeSeconds)
+        assertEquals(0.0f, accumulator.elevationGainMeters, 0.001f)
+        assertNull(accumulator.smoothedAltitudeMeters)
         assertEquals(RideStatus.IDLE, accumulator.rideStatus)
     }
 
@@ -362,5 +372,168 @@ class RideAccumulatorTest {
 
         accumulator.onPowerSample(420)
         assertEquals(420, accumulator.maxPowerWatts)
+    }
+
+    @Test
+    fun flatRouteWithAltitudeNoiseOver30MinGivesLessThan10mGain() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+        // 30 minutes at 1 Hz GPS update rate = 1800 samples
+        val random = Random(42)
+        repeat(1800) {
+            val noise = (random.nextDouble() * 16.0) - 8.0 // [-8.0, +8.0]
+            accumulator.onAltitudeSample(100.0 + noise)
+        }
+
+        assertTrue(
+            "Expected elevation gain < 10m on flat road with noise, but was ${accumulator.elevationGainMeters}m",
+            accumulator.elevationGainMeters < 10.0f
+        )
+    }
+
+    @Test
+    fun steady100mClimbGivesBetween95And105mGain() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+        // 10-minute steady climb (600 GPS fixes at 1 Hz) from 100m to 200m
+        for (i in 0..600) {
+            val altitude = 100.0 + (100.0 * i / 600.0)
+            accumulator.onAltitudeSample(altitude)
+        }
+
+        assertTrue(
+            "Expected elevation gain between 95m and 105m, but was ${accumulator.elevationGainMeters}m",
+            accumulator.elevationGainMeters in 95.0f..105.0f
+        )
+    }
+
+    @Test
+    fun steady100mClimbWithAltitudeNoiseGivesBetween95And105mGain() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+        val random = Random(12345)
+        for (i in 0..600) {
+            val noise = (random.nextDouble() * 16.0) - 8.0
+            val altitude = 100.0 + (100.0 * i / 600.0) + noise
+            accumulator.onAltitudeSample(altitude)
+        }
+        // Rider reaches summit and continues riding on flat plateau
+        repeat(30) {
+            val noise = (random.nextDouble() * 16.0) - 8.0
+            accumulator.onAltitudeSample(200.0 + noise)
+        }
+
+        assertTrue(
+            "Expected elevation gain between 95m and 105m on noisy climb, but was ${accumulator.elevationGainMeters}m",
+            accumulator.elevationGainMeters in 95.0f..105.0f
+        )
+    }
+
+    @Test
+    fun altitudeSamplesWhileNotRecordingAreIgnored() {
+        // While IDLE
+        accumulator.onAltitudeSample(100.0)
+        assertEquals(0.0f, accumulator.elevationGainMeters, 0.001f)
+        assertNull(accumulator.smoothedAltitudeMeters)
+
+        // While RECORDING
+        accumulator.setRideStatus(RideStatus.RECORDING)
+        for (i in 0..600) {
+            accumulator.onAltitudeSample(100.0 + (100.0 * i / 600.0))
+        }
+        val recordedGain = accumulator.elevationGainMeters
+        assertTrue(recordedGain > 90.0f)
+
+        // While PAUSED
+        accumulator.setRideStatus(RideStatus.PAUSED)
+        for (i in 0..100) {
+            accumulator.onAltitudeSample(300.0 + i)
+        }
+        assertEquals(recordedGain, accumulator.elevationGainMeters, 0.001f)
+
+        // While FINISHED
+        accumulator.setRideStatus(RideStatus.FINISHED)
+        for (i in 0..100) {
+            accumulator.onAltitudeSample(500.0 + i)
+        }
+        assertEquals(recordedGain, accumulator.elevationGainMeters, 0.001f)
+    }
+
+    @Test
+    fun poorVerticalAccuracySamplesAreDiscarded() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // Good fix accepted
+        repeat(5) {
+            accumulator.onAltitudeSample(100.0, verticalAccuracyMeters = 5.0f)
+        }
+        assertEquals(100.0, accumulator.smoothedAltitudeMeters ?: 0.0, 0.001)
+
+        // Poor vertical accuracy (> 25m) discarded
+        accumulator.onAltitudeSample(200.0, verticalAccuracyMeters = 35.0f)
+        assertEquals(100.0, accumulator.smoothedAltitudeMeters ?: 0.0, 0.001)
+        assertEquals(0.0f, accumulator.elevationGainMeters, 0.001f)
+
+        // Negative vertical accuracy discarded
+        accumulator.onAltitudeSample(200.0, verticalAccuracyMeters = -1.0f)
+        assertEquals(100.0, accumulator.smoothedAltitudeMeters ?: 0.0, 0.001)
+
+        // NaN vertical accuracy discarded
+        accumulator.onAltitudeSample(200.0, verticalAccuracyMeters = Float.NaN)
+        assertEquals(100.0, accumulator.smoothedAltitudeMeters ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun nonFiniteAltitudesAreDiscarded() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+        accumulator.onAltitudeSample(Double.NaN)
+        accumulator.onAltitudeSample(Double.POSITIVE_INFINITY)
+        accumulator.onAltitudeSample(Double.NEGATIVE_INFINITY)
+
+        assertEquals(0.0f, accumulator.elevationGainMeters, 0.001f)
+        assertNull(accumulator.smoothedAltitudeMeters)
+    }
+
+    @Test
+    fun subHysteresisOscillationsDoNotAccumulateGain() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+        // Oscillating +/- 1.5m around 100m (below 4.5m hysteresis threshold)
+        repeat(100) { step ->
+            val alt = if (step % 2 == 0) 98.5 else 101.5
+            accumulator.onAltitudeSample(alt)
+        }
+        assertEquals(0.0f, accumulator.elevationGainMeters, 0.001f)
+    }
+
+    @Test
+    fun steadyClimbFollowedByDescentDoesNotCountDescentTowardsGain() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // Climb 100m to 160m (60m climb)
+        for (i in 0..600) {
+            accumulator.onAltitudeSample(100.0 + (60.0 * i / 600.0))
+        }
+        repeat(100) {
+            accumulator.onAltitudeSample(160.0)
+        }
+        val climbGain = accumulator.elevationGainMeters
+        assertTrue("Climb gain should be around 60m, was $climbGain", climbGain in 58.0f..62.0f)
+
+        // Descent 160m down to 120m (40m descent)
+        for (i in 0..600) {
+            accumulator.onAltitudeSample(160.0 - (40.0 * i / 600.0))
+        }
+        repeat(100) {
+            accumulator.onAltitudeSample(120.0)
+        }
+        // Elevation gain must not increase during descent
+        assertEquals(climbGain, accumulator.elevationGainMeters, 0.01f)
+
+        // Second climb from 120m to 180m (60m climb)
+        for (i in 0..600) {
+            accumulator.onAltitudeSample(120.0 + (60.0 * i / 600.0))
+        }
+        repeat(100) {
+            accumulator.onAltitudeSample(180.0)
+        }
+        val totalGain = accumulator.elevationGainMeters
+        assertTrue("Total gain should be around 120m (60+60), was $totalGain", totalGain in 116.0f..124.0f)
     }
 }

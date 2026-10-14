@@ -43,12 +43,32 @@ class RideAccumulator {
         private set
 
     @Volatile
+    var elevationGainMeters: Float = 0.0f
+        private set
+
+    @Volatile
+    var smoothedAltitudeMeters: Double? = null
+        private set
+
+    @Volatile
     var energyJoules: Long = 0L
         private set
 
     @Volatile
     var elapsedTimeSeconds: Long = 0L
         private set
+
+    private var altitudeValleyMeters: Double? = null
+    private var altitudePeakMeters: Double? = null
+    private var isClimbing: Boolean = false
+    private val altitudeInitBuffer = mutableListOf<Double>()
+
+    companion object {
+        const val ALTITUDE_SMOOTHING_ALPHA = 0.04
+        const val ELEVATION_HYSTERESIS_METERS = 4.5
+        const val MAX_VERTICAL_ACCURACY_METERS = 25.0f
+        const val ALTITUDE_INIT_SAMPLE_COUNT = 5
+    }
 
     @Synchronized
     fun setRideStatus(status: RideStatus) {
@@ -159,6 +179,69 @@ class RideAccumulator {
         }
     }
 
+    /**
+     * Consumes an altitude sample in meters (from GPS or barometer) with optional vertical accuracy.
+     * Poor fixes (vertical accuracy > [MAX_VERTICAL_ACCURACY_METERS], NaN, or negative) are discarded.
+     * Non-finite altitudes (NaN, Infinite) are discarded.
+     * Samples are smoothed using an exponential moving average (EMA) to attenuate high-frequency GPS altitude jitter.
+     * Elevation gain is accumulated using hysteresis: only when smoothed altitude rises >= [ELEVATION_HYSTERESIS_METERS]
+     * above the last low point (valley) is a climb recognized. Subsequent gains in the climb are accumulated.
+     * If smoothed altitude drops by [ELEVATION_HYSTERESIS_METERS] below the peak, the climb ends and a new valley is tracked.
+     */
+    @Synchronized
+    fun onAltitudeSample(
+        altitudeMeters: Double,
+        verticalAccuracyMeters: Float? = null,
+        isRecording: Boolean = (rideStatus == RideStatus.RECORDING)
+    ) {
+        if (!isRecording) return
+        if (altitudeMeters.isNaN() || altitudeMeters.isInfinite()) return
+
+        if (verticalAccuracyMeters != null) {
+            if (verticalAccuracyMeters.isNaN() || verticalAccuracyMeters < 0.0f || verticalAccuracyMeters > MAX_VERTICAL_ACCURACY_METERS) {
+                return
+            }
+        }
+
+        if (altitudeInitBuffer.size < ALTITUDE_INIT_SAMPLE_COUNT) {
+            altitudeInitBuffer.add(altitudeMeters)
+            val currentAvg = altitudeInitBuffer.average()
+            smoothedAltitudeMeters = currentAvg
+            if (altitudeInitBuffer.size == ALTITUDE_INIT_SAMPLE_COUNT) {
+                altitudeValleyMeters = currentAvg
+                altitudePeakMeters = currentAvg
+            }
+            return
+        }
+
+        val currentSmoothed = smoothedAltitudeMeters ?: altitudeMeters
+        val newSmoothed = ALTITUDE_SMOOTHING_ALPHA * altitudeMeters + (1.0 - ALTITUDE_SMOOTHING_ALPHA) * currentSmoothed
+        smoothedAltitudeMeters = newSmoothed
+
+        val valley = altitudeValleyMeters ?: newSmoothed
+        val peak = altitudePeakMeters ?: newSmoothed
+
+        if (!isClimbing) {
+            if (newSmoothed < valley) {
+                altitudeValleyMeters = newSmoothed
+            } else if (newSmoothed >= valley + ELEVATION_HYSTERESIS_METERS) {
+                isClimbing = true
+                val climbDelta = (newSmoothed - valley).toFloat()
+                elevationGainMeters += climbDelta
+                altitudePeakMeters = newSmoothed
+            }
+        } else {
+            if (newSmoothed > peak) {
+                val climbDelta = (newSmoothed - peak).toFloat()
+                elevationGainMeters += climbDelta
+                altitudePeakMeters = newSmoothed
+            } else if (newSmoothed <= peak - ELEVATION_HYSTERESIS_METERS) {
+                isClimbing = false
+                altitudeValleyMeters = newSmoothed
+            }
+        }
+    }
+
     @Synchronized
     fun reset() {
         distanceMeters = 0.0
@@ -170,6 +253,12 @@ class RideAccumulator {
         avgPowerWatts = 0
         energyJoules = 0L
         elapsedTimeSeconds = 0L
+        elevationGainMeters = 0.0f
+        smoothedAltitudeMeters = null
+        altitudeValleyMeters = null
+        altitudePeakMeters = null
+        isClimbing = false
+        altitudeInitBuffer.clear()
         rideStatus = RideStatus.IDLE
     }
 }
