@@ -23,7 +23,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -58,6 +59,7 @@ dependencies {
     implementation(libs.androidx.wear.compose.foundation)
 
     // Play Services & Health Services
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.play.services.wearable)
     implementation(libs.androidx.health.services.client)
 

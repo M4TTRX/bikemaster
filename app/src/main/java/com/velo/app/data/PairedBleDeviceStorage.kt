@@ -1,11 +1,13 @@
 package com.velo.app.data
 
+import androidx.annotation.Keep
 import com.velo.app.model.SensorDataType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+@Keep
 @Serializable
 data class PairedBleDevice(
     val address: String,

@@ -1,10 +1,19 @@
 # Proguard rules for Velo
 
-# Keep Nordic BLE Library
--keep class no.nordicsemi.android.ble.** { *; }
+# Tighten Nordic BLE Library: retain public and protected API surface and callbacks
+-keep class no.nordicsemi.android.ble.** {
+    public protected *;
+}
+-keep interface no.nordicsemi.android.ble.** {
+    public protected *;
+}
 
-# Keep DataStore & Kotlin serialization
+# Keep models and members annotated with @androidx.annotation.Keep for DataStore / serialization
+-keep @androidx.annotation.Keep class * { *; }
 -keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
+-keepclassmembers enum * {
     @androidx.annotation.Keep *;
 }
 
@@ -14,3 +23,4 @@
     public static int v(...);
     public static int d(...);
 }
+

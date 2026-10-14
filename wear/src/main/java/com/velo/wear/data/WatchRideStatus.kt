@@ -1,10 +1,12 @@
 package com.velo.wear.data
 
+import androidx.annotation.Keep
 import androidx.compose.ui.graphics.Color
 import com.velo.wear.theme.StatusConnected
 import com.velo.wear.theme.StatusNotConnected
 import com.velo.wear.theme.StatusPaused
 
+@Keep
 enum class WatchRideStatus(val dotColor: Color) {
     CONNECTED(StatusConnected),       // Green
     PAUSED(StatusPaused),             // Yellow

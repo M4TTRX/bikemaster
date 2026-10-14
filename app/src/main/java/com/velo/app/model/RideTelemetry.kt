@@ -1,7 +1,9 @@
 package com.velo.app.model
 
+import androidx.annotation.Keep
 import kotlinx.serialization.Serializable
 
+@Keep
 enum class RideStatus {
     IDLE,
     RECORDING,
@@ -9,11 +11,13 @@ enum class RideStatus {
     FINISHED
 }
 
+@Keep
 enum class UnitSystem {
     METRIC,    // km, km/h, meters
     IMPERIAL   // mi, mph, feet
 }
 
+@Keep
 enum class HeartRateZone(val title: String) {
     WARMUP("Warmup"),
     AEROBIC("Aerobic"),
@@ -21,12 +25,14 @@ enum class HeartRateZone(val title: String) {
     PEAK("Peak")
 }
 
+@Keep
 enum class SpeedSource(val title: String) {
     AUTO("Auto (Sensor Priority)"),
     SPEED_SENSOR("Speed Sensor Only"),
     GPS("GPS Only")
 }
 
+@Keep
 @Serializable
 enum class SensorDataType(val title: String) {
     SPEED("Speed"),
@@ -35,6 +41,7 @@ enum class SensorDataType(val title: String) {
     HEART_RATE("Heart Rate")
 }
 
+@Keep
 enum class MetricType(val title: String, val defaultUnitMetric: String, val defaultUnitImperial: String) {
     SPEED("Speed", "km/h", "mph"),
     CADENCE("Cadence", "rpm", "rpm"),
@@ -49,6 +56,7 @@ enum class MetricType(val title: String, val defaultUnitMetric: String, val defa
     ELEVATION("Elevation", "m", "ft")
 }
 
+@Keep
 data class RideTelemetry(
     val speedKmh: Float = 0.0f,
     val maxSpeedKmh: Float = 0.0f,
