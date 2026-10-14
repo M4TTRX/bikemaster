@@ -152,7 +152,6 @@ class WearCopilotManager internal constructor(
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type == Sensor.TYPE_HEART_RATE && event.values.isNotEmpty()) {
             val bpm = event.values[0].toInt()
-            Log.d(TAG, "SensorManager HR event: $bpm bpm (accuracy=${event.accuracy})")
             if (bpm > 0) {
                 broadcastHeartRate(bpm)
             }
@@ -166,7 +165,6 @@ class WearCopilotManager internal constructor(
         val mc = messageClient ?: return
         val bytes = ByteBuffer.allocate(4).putInt(bpm).array()
         nc.connectedNodes.addOnSuccessListener { nodes ->
-            Log.d(TAG, "Broadcasting HR $bpm to ${nodes.size} nodes")
             for (node in nodes) {
                 mc.sendMessage(node.id, PATH_HEART_RATE, bytes)
             }

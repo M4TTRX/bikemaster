@@ -146,7 +146,6 @@ class WearOsManager(private val context: Context) : MessageClient.OnMessageRecei
                 if (data.size >= 4) {
                     val hr = ByteBuffer.wrap(data).int
                     _wearOsHeartRate.value = hr
-                    Log.d(TAG, "Received HR from watch: $hr bpm")
                 }
             }
             PATH_STATUS_REQUEST -> {
