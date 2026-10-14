@@ -157,10 +157,15 @@ class RideAccumulatorTest {
     fun resetClearsAllMetrics() {
         accumulator.setRideStatus(RideStatus.RECORDING)
         accumulator.onWheelSample(WheelSample(speedKmh = 30.0f, distanceDeltaM = 500.0))
+        accumulator.onPowerSample(250)
         repeat(50) { accumulator.onTimerTick() }
 
         assertEquals(500.0, accumulator.distanceMeters, 0.001)
         assertEquals(50L, accumulator.elapsedTimeSeconds)
+        assertEquals(250, accumulator.currentPowerWatts)
+        assertEquals(250, accumulator.maxPowerWatts)
+        assertEquals(250, accumulator.avgPowerWatts)
+        assertEquals(12500L, accumulator.energyJoules)
 
         accumulator.reset()
 
@@ -168,6 +173,10 @@ class RideAccumulatorTest {
         assertEquals(0.0f, accumulator.currentSpeedKmh, 0.001f)
         assertEquals(0.0f, accumulator.maxSpeedKmh, 0.001f)
         assertEquals(0.0f, accumulator.avgSpeedKmh, 0.001f)
+        assertEquals(0, accumulator.currentPowerWatts)
+        assertEquals(0, accumulator.maxPowerWatts)
+        assertEquals(0, accumulator.avgPowerWatts)
+        assertEquals(0L, accumulator.energyJoules)
         assertEquals(0L, accumulator.elapsedTimeSeconds)
         assertEquals(RideStatus.IDLE, accumulator.rideStatus)
     }
@@ -183,5 +192,175 @@ class RideAccumulatorTest {
         }
 
         assertEquals(87.5, accumulator.distanceMeters, 0.001)
+    }
+
+    @Test
+    fun constant200WAt1HzYields200WAvgAfter60Ticks() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // 1 Hz notification rate: 1 power sample per 1-second timer tick
+        repeat(60) {
+            accumulator.onPowerSample(200)
+            accumulator.onTimerTick()
+        }
+
+        assertEquals(60L, accumulator.elapsedTimeSeconds)
+        assertEquals(12000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+        assertEquals(200, accumulator.maxPowerWatts)
+        assertEquals(200, accumulator.currentPowerWatts)
+    }
+
+    @Test
+    fun constant200WAt2HzYields200WAvgAfter60Ticks() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // 2 Hz notification rate: 2 power samples per 1-second timer tick
+        repeat(60) {
+            accumulator.onPowerSample(200)
+            accumulator.onPowerSample(200)
+            accumulator.onTimerTick()
+        }
+
+        assertEquals(60L, accumulator.elapsedTimeSeconds)
+        assertEquals(12000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+        assertEquals(200, accumulator.maxPowerWatts)
+        assertEquals(200, accumulator.currentPowerWatts)
+    }
+
+    @Test
+    fun constant200WAt4HzYields200WAvgAfter60Ticks() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // 4 Hz notification rate: 4 power samples per 1-second timer tick
+        repeat(60) {
+            repeat(4) {
+                accumulator.onPowerSample(200)
+            }
+            accumulator.onTimerTick()
+        }
+
+        assertEquals(60L, accumulator.elapsedTimeSeconds)
+        assertEquals(12000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+        assertEquals(200, accumulator.maxPowerWatts)
+        assertEquals(200, accumulator.currentPowerWatts)
+    }
+
+    @Test
+    fun constant200WWithRepeatedConflatedValuesYields200WAvgAfter60Ticks() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // Simulating StateFlow dropping repeated values: only a single emission at start
+        accumulator.onPowerSample(200)
+
+        repeat(60) {
+            accumulator.onTimerTick()
+        }
+
+        assertEquals(60L, accumulator.elapsedTimeSeconds)
+        assertEquals(12000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+        assertEquals(200, accumulator.maxPowerWatts)
+        assertEquals(200, accumulator.currentPowerWatts)
+    }
+
+    @Test
+    fun pausedTimeDoesNotCountTowardsPowerMetrics() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // 30 seconds at 200W while RECORDING
+        accumulator.onPowerSample(200)
+        repeat(30) {
+            accumulator.onTimerTick()
+        }
+        assertEquals(30L, accumulator.elapsedTimeSeconds)
+        assertEquals(6000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+
+        // Pause ride for 30 ticks; incoming power samples and ticks during pause are ignored
+        accumulator.setRideStatus(RideStatus.PAUSED)
+        repeat(30) {
+            accumulator.onPowerSample(350)
+            accumulator.onTimerTick()
+        }
+        assertEquals(30L, accumulator.elapsedTimeSeconds)
+        assertEquals(6000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+        // Max power remains from the recording interval, not the paused interval
+        assertEquals(200, accumulator.maxPowerWatts)
+
+        // Resume ride: 30 more seconds at 200W while RECORDING
+        accumulator.setRideStatus(RideStatus.RECORDING)
+        accumulator.onPowerSample(200)
+        repeat(30) {
+            accumulator.onTimerTick()
+        }
+        assertEquals(60L, accumulator.elapsedTimeSeconds)
+        assertEquals(12000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+        assertEquals(200, accumulator.maxPowerWatts)
+    }
+
+    @Test
+    fun coastingZerosCountTowardsAveragePower() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        // 30 seconds at 200W = 6000 Joules
+        accumulator.onPowerSample(200)
+        repeat(30) {
+            accumulator.onTimerTick()
+        }
+        assertEquals(30L, accumulator.elapsedTimeSeconds)
+        assertEquals(6000L, accumulator.energyJoules)
+        assertEquals(200, accumulator.avgPowerWatts)
+
+        // 30 seconds coasting (0W) = 0 additional Joules
+        accumulator.onPowerSample(0)
+        repeat(30) {
+            accumulator.onTimerTick()
+        }
+        assertEquals(60L, accumulator.elapsedTimeSeconds)
+        assertEquals(6000L, accumulator.energyJoules)
+        // Industry standard: zeros count -> 6000 J / 60 s = 100 W
+        assertEquals(100, accumulator.avgPowerWatts)
+    }
+
+    @Test
+    fun powerSamplesWhileIdleDoNotUpdateMaxPowerOrEnergy() {
+        assertEquals(RideStatus.IDLE, accumulator.rideStatus)
+
+        // Power sample before ride starts (e.g. clipping in, calibration)
+        accumulator.onPowerSample(500)
+        assertEquals(500, accumulator.currentPowerWatts)
+        assertEquals(0, accumulator.maxPowerWatts)
+        assertEquals(0L, accumulator.energyJoules)
+        assertEquals(0, accumulator.avgPowerWatts)
+
+        // Timer ticks while IDLE do not accumulate
+        repeat(10) {
+            accumulator.onTimerTick()
+        }
+        assertEquals(0L, accumulator.elapsedTimeSeconds)
+        assertEquals(0L, accumulator.energyJoules)
+        assertEquals(0, accumulator.avgPowerWatts)
+    }
+
+    @Test
+    fun maxPowerTracksPeakDuringRecording() {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        accumulator.onPowerSample(150)
+        assertEquals(150, accumulator.maxPowerWatts)
+
+        accumulator.onPowerSample(380)
+        assertEquals(380, accumulator.maxPowerWatts)
+
+        accumulator.onPowerSample(220)
+        assertEquals(380, accumulator.maxPowerWatts)
+
+        accumulator.onPowerSample(420)
+        assertEquals(420, accumulator.maxPowerWatts)
     }
 }

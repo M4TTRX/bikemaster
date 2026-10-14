@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.max
 
 interface RideRepository {
     val telemetry: StateFlow<RideTelemetry>
@@ -88,7 +87,6 @@ class DefaultRideRepository(
     )
 
     private val _useSimulator = MutableStateFlow(false)
-    private var totalPowerJoules: Long = 0L
 
     private var locationJob: Job? = null
     private var speedSensorJob: Job? = null
@@ -152,16 +150,12 @@ class DefaultRideRepository(
         scope.launch {
             bleSensorManager.powerFlow.collect { watts ->
                 if (!_useSimulator.value) {
-                    if (_rideStatus.value == RideStatus.RECORDING && watts > 0) {
-                        totalPowerJoules += watts
-                    }
+                    accumulator.onPowerSample(watts)
                     _realTelemetry.update { cur ->
-                        val newMax = max(cur.maxPowerWatts, watts)
-                        val newAvg = if (cur.elapsedTimeSeconds > 0) (totalPowerJoules / cur.elapsedTimeSeconds).toInt() else 0
                         cur.copy(
-                            powerWatts = watts,
-                            maxPowerWatts = newMax,
-                            avgPowerWatts = newAvg
+                            powerWatts = accumulator.currentPowerWatts,
+                            maxPowerWatts = accumulator.maxPowerWatts,
+                            avgPowerWatts = accumulator.avgPowerWatts
                         )
                     }
                 }
@@ -252,7 +246,7 @@ class DefaultRideRepository(
                     _realTelemetry.update { cur ->
                         val elapsed = accumulator.elapsedTimeSeconds
                         val avgSpeed = accumulator.avgSpeedKmh
-                        val avgPower = if (elapsed > 0) (totalPowerJoules / elapsed).toInt() else 0
+                        val avgPower = accumulator.avgPowerWatts
                         cur.copy(
                             elapsedTimeSeconds = elapsed,
                             avgSpeedKmh = avgSpeed,
@@ -350,6 +344,7 @@ class DefaultRideRepository(
             simulator.start()
         } else {
             simulator.stop()
+            accumulator.onPowerSample(bleSensorManager.powerFlow.value)
             startTrackingRealData()
         }
     }
@@ -374,6 +369,7 @@ class DefaultRideRepository(
             simulator.start()
         } else {
             simulator.stop()
+            accumulator.onPowerSample(bleSensorManager.powerFlow.value)
             startTrackingRealData()
         }
     }
@@ -392,7 +388,6 @@ class DefaultRideRepository(
         simulator.reset()
         wearOsManager.sendRideStatus("IDLE")
         wearOsManager.startListening()
-        totalPowerJoules = 0L
         _rideStatus.value = RideStatus.IDLE
         accumulator.reset()
         _realTelemetry.value = RideTelemetry(

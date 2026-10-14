@@ -31,6 +31,22 @@ class RideAccumulator {
         private set
 
     @Volatile
+    var currentPowerWatts: Int = 0
+        private set
+
+    @Volatile
+    var maxPowerWatts: Int = 0
+        private set
+
+    @Volatile
+    var avgPowerWatts: Int = 0
+        private set
+
+    @Volatile
+    var energyJoules: Long = 0L
+        private set
+
+    @Volatile
     var elapsedTimeSeconds: Long = 0L
         private set
 
@@ -93,7 +109,25 @@ class RideAccumulator {
     }
 
     /**
-     * Advances the recording clock by 1 second and recalculates average speed.
+     * Consumes an instantaneous power sample (in watts).
+     * Current power is always updated.
+     * Max power only updates when [isRecording] is true.
+     * Energy and average power are integrated over time in [onTimerTick] rather than
+     * on every sample emission, preventing notification rate skew.
+     */
+    @Synchronized
+    fun onPowerSample(watts: Int, isRecording: Boolean = (rideStatus == RideStatus.RECORDING)) {
+        val safeWatts = max(0, watts)
+        currentPowerWatts = safeWatts
+        if (isRecording && safeWatts > maxPowerWatts) {
+            maxPowerWatts = safeWatts
+        }
+    }
+
+    /**
+     * Advances the recording clock by 1 second and recalculates average speed and average power.
+     * Integrates power (currentPowerWatts × 1s = joules) into [energyJoules].
+     * Zeroes (coasting) are included in the average power calculation following cycling industry standards.
      * Only increments when [isRecording] is true.
      */
     @Synchronized
@@ -101,7 +135,12 @@ class RideAccumulator {
         if (!isRecording) return
 
         elapsedTimeSeconds++
+        energyJoules += currentPowerWatts
+        if (currentPowerWatts > maxPowerWatts) {
+            maxPowerWatts = currentPowerWatts
+        }
         updateAvgSpeed()
+        updateAvgPower()
     }
 
     private fun updateAvgSpeed() {
@@ -112,12 +151,24 @@ class RideAccumulator {
         }
     }
 
+    private fun updateAvgPower() {
+        avgPowerWatts = if (elapsedTimeSeconds > 0) {
+            (energyJoules / elapsedTimeSeconds).toInt()
+        } else {
+            0
+        }
+    }
+
     @Synchronized
     fun reset() {
         distanceMeters = 0.0
         currentSpeedKmh = 0.0f
         maxSpeedKmh = 0.0f
         avgSpeedKmh = 0.0f
+        currentPowerWatts = 0
+        maxPowerWatts = 0
+        avgPowerWatts = 0
+        energyJoules = 0L
         elapsedTimeSeconds = 0L
         rideStatus = RideStatus.IDLE
     }
