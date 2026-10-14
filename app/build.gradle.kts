@@ -9,11 +9,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // applicationId must match :wear exactly for Google Play Services Wearable Data Layer
+        // routing (capabilities, messages, data items). Do not change without updating :wear.
         applicationId = "com.velo.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = libs.versions.versionCode.get().toInt()
+        versionName = libs.versions.versionName.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

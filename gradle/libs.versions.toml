@@ -17,6 +17,8 @@ fragmentKtx = "1.8.6"
 wearCompose = "1.4.1"
 wearComposeMaterial3 = "1.0.0-alpha30"
 healthServices = "1.1.0-rc02"
+versionCode = "1"
+versionName = "1.0.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
