@@ -72,5 +72,5 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [036](tickets/036-correct-wear-roadmap.md) | Correct `WEAR_OS_ROADMAP.md` | docs | P1 | done | D3 |
 | [037](tickets/037-architecture-doc.md) | Phone data-pipeline architecture doc | docs | P2 | todo | D4 |
 | [038](tickets/038-license-changelog-privacy.md) | LICENSE, CHANGELOG, privacy note | docs | P2 | todo | D5 |
-| [039](tickets/039-agents-md.md) | Add root `AGENTS.md` | agents | P1 | todo | A1, A4 |
+| [039](tickets/039-agents-md.md) | Add root `AGENTS.md` | agents | P1 | done | A1, A4 |
 | [040](tickets/040-align-oled-skill.md) | Align `compose-oled-ui` skill with code | agents | P1 | todo | A3 |

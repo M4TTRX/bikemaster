@@ -3,7 +3,7 @@ id: "039"
 title: Add root AGENTS.md
 type: agents
 priority: P1
-status: todo
+status: done
 area: agents
 effort: S
 audit_ref: [A1, A4]
@@ -32,8 +32,15 @@ Create `AGENTS.md`:
 5. **Skill Integration**: Reference `.agents/skills/compose-oled-ui/SKILL.md`.
 
 ## Acceptance criteria
-- [ ] `AGENTS.md` created in root directory.
-- [ ] Invariants clearly stated with do's and don'ts.
+- [x] `AGENTS.md` created in root directory.
+- [x] Invariants clearly stated with do's and don'ts.
 
 ## Out of scope
 Tool-specific configuration files.
+
+## Resolution
+- Created root `AGENTS.md` detailing project architecture, module hierarchy (`:app`, `:wear`, `.agents`, `roadmap`), and inter-module Data Layer communication.
+- Documented core invariants and explicit Do's and Don'ts: shared `applicationId`, intentional mock simulator behavior on hardware, pure pitch-black OLED `#000000` background, zero-border policy, and thread-safe font caching (`ConcurrentHashMap`).
+- Provided essential Gradle build, test, lint, and ADB runbooks, including container sandbox bypass notes.
+- Documented codebase conventions for UDF / StateFlow exposure, exception handling hygiene, coroutine sensor pipelines, and dynamic variable typography.
+- Linked `.agents/skills/compose-oled-ui/SKILL.md` and the roadmap agent contribution workflow.
