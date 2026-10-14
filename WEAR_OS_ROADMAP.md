@@ -21,6 +21,9 @@ This document outlines the architecture, implementation milestones, and future e
 
 ## 2. Architecture & Data Flow
 
+> [!NOTE]
+> For the complete endpoint specifications, wire encoding formats, and sequence diagrams, see the [Wear OS Protocol Specification](docs/wear-protocol.md).
+
 ```mermaid
 flowchart LR
     subgraph Watch["Wear OS Smartwatch (:wear)"]

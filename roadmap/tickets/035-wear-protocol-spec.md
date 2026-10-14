@@ -3,7 +3,7 @@ id: "035"
 title: Document phone-watch protocol
 type: docs
 priority: P1
-status: todo
+status: done
 area: docs
 effort: S
 audit_ref: [D2]
@@ -32,8 +32,19 @@ Create `docs/wear-protocol.md`:
 3. **Sequence Diagrams**: Mermaid diagrams depicting connection handshake and ride lifecycle sync.
 
 ## Acceptance criteria
-- [ ] `docs/wear-protocol.md` created with complete endpoint specifications and payload formats.
-- [ ] Linked from `WEAR_OS_ROADMAP.md` and `README.md`.
+- [x] `docs/wear-protocol.md` created with complete endpoint specifications and payload formats.
+- [x] Linked from `WEAR_OS_ROADMAP.md` and `README.md`.
 
 ## Out of scope
 Protocol refactoring into a shared module (covered in Ticket 030).
+
+## Resolution
+- Created comprehensive `docs/wear-protocol.md` specifying:
+  - Architecture overview of Google Play Services Wearable Data Layer (`MessageClient`, `NodeClient`, `CapabilityClient`, `WearableListenerService`).
+  - Package identity and signing requirements (`applicationId = "com.velo.app"`).
+  - Capability discovery (`velo_wear_app`) and remote Play Store installation flows.
+  - Complete endpoint specifications with wire formats, triggers, and receiving behavior for `/velo/heart_rate`, `/velo/status`, `/velo/status_request`, and `/velo/open_companion`.
+  - Mermaid sequence diagrams for connection handshake & 3s polling, ride start remote wake-up, ride pause/resume/finish lifecycle, and disconnection/reconnection.
+  - Implementation references to relevant source files and unit tests across `:app` and `:wear`.
+- Linked `docs/wear-protocol.md` from `README.md` and `WEAR_OS_ROADMAP.md`.
+

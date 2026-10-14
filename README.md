@@ -18,7 +18,7 @@
   - **Cycling Power Meters (CPS)**: Cycling power measurement (`0x1818`) with 1 Hz energy integration for accurate average and peak power calculations.
   - **Persistent Sensor Pairing**: Structured, validated device storage powered by AndroidX DataStore with automatic background reconnection.
 - **Wear OS Wrist PPG Companion**:
-  - Dedicated Wear OS companion app (`:wear`) streaming real-time optical PPG heart rate over the Wearable Data Layer API at 1 Hz.
+  - Dedicated Wear OS companion app (`:wear`) streaming real-time optical PPG heart rate over the Wearable Data Layer API at 1 Hz. See [Wear Protocol Specification](docs/wear-protocol.md) for endpoint specifications, wire format, and sequence diagrams.
   - Automatic companion app wake-up and launch when recording starts on the phone.
   - Bi-directional ride state synchronization (Recording, Paused, Idle) with a low-power 3-state cockpit display.
 - **FusedLocation GPS & Elevation**:
@@ -53,6 +53,7 @@ velo/
 │   │   └── service/       # WearableListenerService for phone commands
 │   └── src/test/java/     # Wear OS unit tests
 ├── config/            # Detekt static analysis rules and baselines
+├── docs/              # Protocol specifications and architecture docs (wear-protocol.md)
 ├── gradle/            # Gradle wrapper and version catalog (libs.versions.toml)
 └── roadmap/           # Architecture backlog and roadmap tracking tickets
 ```
