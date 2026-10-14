@@ -51,7 +51,8 @@ class DefaultRideRepository(
     private val locationTracker: LocationTracker,
     private val bleSensorManager: BleSensorManager,
     private val wearOsManager: WearOsManager,
-    private val settingsRepository: SettingsRepository? = null
+    private val settingsRepository: SettingsRepository? = null,
+    private val accumulator: RideAccumulator = RideAccumulator()
 ) : RideRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -247,9 +248,10 @@ class DefaultRideRepository(
             while (isActive) {
                 delay(1000L)
                 if (_rideStatus.value == RideStatus.RECORDING) {
+                    accumulator.onTimerTick()
                     _realTelemetry.update { cur ->
-                        val elapsed = cur.elapsedTimeSeconds + 1
-                        val avgSpeed = if (elapsed > 0) ((cur.distanceMeters / 1000.0) / (elapsed / 3600.0)).toFloat() else 0f
+                        val elapsed = accumulator.elapsedTimeSeconds
+                        val avgSpeed = accumulator.avgSpeedKmh
                         val avgPower = if (elapsed > 0) (totalPowerJoules / elapsed).toInt() else 0
                         cur.copy(
                             elapsedTimeSeconds = elapsed,
@@ -263,19 +265,18 @@ class DefaultRideRepository(
 
         // Wheel sensor speed & distance accumulation: ONLY while RECORDING
         speedSensorJob = scope.launch {
-            combine(bleSensorManager.speedFlow, bleSensorManager.distanceDeltaFlow) { speed, deltaDist ->
-                Pair(speed, deltaDist)
-            }.collect { (speedKmh, deltaDist) ->
+            bleSensorManager.wheelSampleFlow.collect { sample ->
                 if (_rideStatus.value != RideStatus.RECORDING) return@collect
                 if (!shouldUseSpeedSensor()) return@collect
 
+                accumulator.onWheelSample(sample)
+
                 _realTelemetry.update { cur ->
-                    val newDist = cur.distanceMeters + deltaDist
-                    val newMax = max(cur.maxSpeedKmh, speedKmh)
                     cur.copy(
-                        speedKmh = speedKmh,
-                        maxSpeedKmh = newMax,
-                        distanceMeters = newDist
+                        speedKmh = accumulator.currentSpeedKmh,
+                        maxSpeedKmh = accumulator.maxSpeedKmh,
+                        distanceMeters = accumulator.distanceMeters,
+                        avgSpeedKmh = accumulator.avgSpeedKmh
                     )
                 }
             }
@@ -305,14 +306,17 @@ class DefaultRideRepository(
 
                 val useSensor = shouldUseSpeedSensor()
 
+                if (!useSensor) {
+                    accumulator.onGpsUpdate(addedDistance, gpsSpeedKmh)
+                }
+
                 _realTelemetry.update { cur ->
-                    val newDist = if (useSensor) cur.distanceMeters else cur.distanceMeters + addedDistance
-                    val activeSpeed = if (useSensor) cur.speedKmh else gpsSpeedKmh
-                    val newMax = max(cur.maxSpeedKmh, activeSpeed)
+                    val activeSpeed = if (useSensor) cur.speedKmh else accumulator.currentSpeedKmh
                     cur.copy(
                         speedKmh = activeSpeed,
-                        maxSpeedKmh = newMax,
-                        distanceMeters = newDist,
+                        maxSpeedKmh = accumulator.maxSpeedKmh,
+                        distanceMeters = accumulator.distanceMeters,
+                        avgSpeedKmh = accumulator.avgSpeedKmh,
                         elevationGainMeters = cur.elevationGainMeters + addedElevation,
                         isGpsActive = true
                     )
@@ -333,7 +337,11 @@ class DefaultRideRepository(
 
     override fun startRide(useSimulator: Boolean) {
         _useSimulator.value = useSimulator
+        if (_rideStatus.value == RideStatus.IDLE) {
+            accumulator.reset()
+        }
         _rideStatus.value = RideStatus.RECORDING
+        accumulator.setRideStatus(RideStatus.RECORDING)
         wearOsManager.startListening()
         wearOsManager.openCompanionApp()
         wearOsManager.sendRideStatus("RECORDING")
@@ -348,6 +356,7 @@ class DefaultRideRepository(
 
     override fun pauseRide() {
         _rideStatus.value = RideStatus.PAUSED
+        accumulator.setRideStatus(RideStatus.PAUSED)
         wearOsManager.sendRideStatus("PAUSED")
         simulator.stop()
         stopTrackingRealData()
@@ -356,6 +365,7 @@ class DefaultRideRepository(
     override fun resumeRide(useSimulator: Boolean) {
         _useSimulator.value = useSimulator
         _rideStatus.value = RideStatus.RECORDING
+        accumulator.setRideStatus(RideStatus.RECORDING)
         wearOsManager.startListening()
         wearOsManager.openCompanionApp()
         wearOsManager.sendRideStatus("RECORDING")
@@ -370,6 +380,7 @@ class DefaultRideRepository(
 
     override fun finishRide() {
         _rideStatus.value = RideStatus.FINISHED
+        accumulator.setRideStatus(RideStatus.FINISHED)
         wearOsManager.sendRideStatus("FINISHED")
         simulator.stop()
         stopTrackingRealData()
@@ -383,6 +394,7 @@ class DefaultRideRepository(
         wearOsManager.startListening()
         totalPowerJoules = 0L
         _rideStatus.value = RideStatus.IDLE
+        accumulator.reset()
         _realTelemetry.value = RideTelemetry(
             speedKmh = 0f,
             maxSpeedKmh = 0f,

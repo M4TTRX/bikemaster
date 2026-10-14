@@ -12,13 +12,18 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.velo.app.model.SensorDataType
+import com.velo.app.model.WheelSample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,8 +46,11 @@ class BleSensorManager(private val context: Context) {
     private val _powerFlow = MutableStateFlow(0)
     val powerFlow: StateFlow<Int> = _powerFlow.asStateFlow()
 
-    private val _distanceDeltaFlow = MutableStateFlow(0.0)
-    val distanceDeltaFlow: StateFlow<Double> = _distanceDeltaFlow.asStateFlow()
+    private val _wheelSampleFlow = MutableSharedFlow<WheelSample>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val wheelSampleFlow: SharedFlow<WheelSample> = _wheelSampleFlow.asSharedFlow()
 
     private val _heartRateFlow = MutableStateFlow(0)
     val heartRateFlow: StateFlow<Int> = _heartRateFlow.asStateFlow()
@@ -393,7 +401,12 @@ class BleSensorManager(private val context: Context) {
             onSpeedUpdate = { speedKmh, distDelta ->
                 if (activeClients[address]?.enabledDataTypes?.contains(SensorDataType.SPEED) == true) {
                     _speedFlow.value = speedKmh
-                    _distanceDeltaFlow.value = distDelta
+                    _wheelSampleFlow.tryEmit(
+                        WheelSample(
+                            speedKmh = speedKmh,
+                            distanceDeltaM = distDelta
+                        )
+                    )
                 }
             },
             onPowerUpdate = { watts ->
