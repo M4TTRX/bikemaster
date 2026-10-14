@@ -8,10 +8,12 @@ import android.hardware.SensorManager
 import android.util.Log
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.NodeClient
 import com.google.android.gms.wearable.Wearable
 import com.velo.wear.data.WatchRideStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -20,42 +22,67 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.Closeable
 import java.nio.ByteBuffer
 
-class WearCopilotManager(private val context: Context) : MessageClient.OnMessageReceivedListener, SensorEventListener {
+class WearCopilotManager internal constructor(
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val messageClient: MessageClient? = null,
+    private val nodeClient: NodeClient? = null,
+    private val sensorManager: SensorManager? = null
+) : MessageClient.OnMessageReceivedListener, SensorEventListener, Closeable {
 
     companion object {
         private const val TAG = "WearCopilotManager"
         const val PATH_HEART_RATE = "/velo/heart_rate"
         const val PATH_RIDE_STATUS = "/velo/status"
         const val PATH_STATUS_REQUEST = "/velo/status_request"
+        const val POLLING_INTERVAL_MS = 3000L
     }
 
-    private val messageClient: MessageClient = Wearable.getMessageClient(context)
-    private val nodeClient = Wearable.getNodeClient(context)
-    private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-    private val hrSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_HEART_RATE)
+    @JvmOverloads
+    constructor(
+        context: Context,
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    ) : this(
+        scope = scope,
+        messageClient = Wearable.getMessageClient(context),
+        nodeClient = Wearable.getNodeClient(context),
+        sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    )
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val hrSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_HEART_RATE)
 
     private val _status = MutableStateFlow(WatchRideStatus.NOT_CONNECTED)
     val status: StateFlow<WatchRideStatus> = _status.asStateFlow()
 
     private var isListening = false
     private var isSensorRegistered = false
+    private var pollingJob: Job? = null
+
+    internal val isPolling: Boolean
+        get() = pollingJob?.isActive == true
+
+    internal val isListeningState: Boolean
+        get() = isListening
+
+    internal val isScopeActive: Boolean
+        get() = scope.isActive
 
     fun start() {
+        if (!scope.isActive) return
         if (isListening) return
         isListening = true
 
-        messageClient.addListener(this)
+        messageClient?.addListener(this)
         registerHeartRateSensor()
 
         // Periodically verify connection and request status
-        scope.launch {
+        pollingJob?.cancel()
+        pollingJob = scope.launch {
             while (isActive) {
                 checkConnectionAndRequestStatus()
-                delay(3000L)
+                delay(POLLING_INTERVAL_MS)
             }
         }
     }
@@ -73,14 +100,30 @@ class WearCopilotManager(private val context: Context) : MessageClient.OnMessage
         if (!isListening) return
         isListening = false
 
-        messageClient.removeListener(this)
+        messageClient?.removeListener(this)
         sensorManager?.unregisterListener(this)
         isSensorRegistered = false
+        pollingJob?.cancel()
+        pollingJob = null
+    }
+
+    fun destroy() {
+        stop()
         scope.cancel()
     }
 
-    private fun checkConnectionAndRequestStatus() {
-        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+    override fun close() {
+        destroy()
+    }
+
+    internal fun updateStatusFromString(statusString: String?) {
+        _status.value = WatchRideStatus.fromRideStatusString(statusString)
+    }
+
+    internal fun checkConnectionAndRequestStatus() {
+        val nc = nodeClient ?: return
+        val mc = messageClient ?: return
+        nc.connectedNodes.addOnSuccessListener { nodes ->
             if (nodes.isEmpty()) {
                 _status.value = WatchRideStatus.NOT_CONNECTED
             } else {
@@ -90,7 +133,7 @@ class WearCopilotManager(private val context: Context) : MessageClient.OnMessage
                 // Connected to phone, request current ride status
                 val bytes = byteArrayOf(1)
                 for (node in nodes) {
-                    messageClient.sendMessage(node.id, PATH_STATUS_REQUEST, bytes)
+                    mc.sendMessage(node.id, PATH_STATUS_REQUEST, bytes)
                 }
             }
         }.addOnFailureListener {
@@ -101,9 +144,8 @@ class WearCopilotManager(private val context: Context) : MessageClient.OnMessage
     override fun onMessageReceived(messageEvent: MessageEvent) {
         if (messageEvent.path == PATH_RIDE_STATUS) {
             val statusString = String(messageEvent.data, Charsets.UTF_8)
-            val newStatus = WatchRideStatus.fromRideStatusString(statusString)
-            _status.value = newStatus
-            Log.d(TAG, "Received ride status: $statusString -> $newStatus")
+            updateStatusFromString(statusString)
+            Log.d(TAG, "Received ride status: $statusString -> ${_status.value}")
         }
     }
 
@@ -120,11 +162,13 @@ class WearCopilotManager(private val context: Context) : MessageClient.OnMessage
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     private fun broadcastHeartRate(bpm: Int) {
+        val nc = nodeClient ?: return
+        val mc = messageClient ?: return
         val bytes = ByteBuffer.allocate(4).putInt(bpm).array()
-        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+        nc.connectedNodes.addOnSuccessListener { nodes ->
             Log.d(TAG, "Broadcasting HR $bpm to ${nodes.size} nodes")
             for (node in nodes) {
-                messageClient.sendMessage(node.id, PATH_HEART_RATE, bytes)
+                mc.sendMessage(node.id, PATH_HEART_RATE, bytes)
             }
         }
     }

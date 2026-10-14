@@ -94,5 +94,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         isForeground = false
+        if (::copilotManager.isInitialized) {
+            copilotManager.destroy()
+        }
     }
 }
