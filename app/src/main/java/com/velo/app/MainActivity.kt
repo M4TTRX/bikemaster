@@ -4,6 +4,8 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,8 +26,12 @@ class MainActivity : ComponentActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        // Permissions granted/denied handled gracefully by service & location tracker
+    ) { permissions ->
+        val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (!fineGranted && !coarseGranted) {
+            viewModel.reportError("Location permission is needed to record GPS rides.")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +75,13 @@ class MainActivity : ComponentActivity() {
                 val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
                 val isWearOsCompanionInstalled by viewModel.isWearOsCompanionInstalled.collectAsStateWithLifecycle()
                 val isWearOsConnected by viewModel.isWearOsConnected.collectAsStateWithLifecycle()
+                val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+
+                LaunchedEffect(errorMessage) {
+                    errorMessage?.let { msg ->
+                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
 
                 DisposableEffect(isKeepScreenOn) {
                     if (isKeepScreenOn) {
@@ -82,6 +95,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 MainScreen(
+                    errorMessage = errorMessage,
+                    onDismissError = { viewModel.clearError() },
                     telemetry = telemetry,
                     themeMode = themeMode,
                     onThemeModeChange = { viewModel.onThemeModeChange(it) },

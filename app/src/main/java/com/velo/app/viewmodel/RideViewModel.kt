@@ -1,7 +1,10 @@
 package com.velo.app.viewmodel
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -63,6 +66,15 @@ class RideViewModel(application: Application) : AndroidViewModel(application) {
     val isScanning: StateFlow<Boolean> = rideRepository.isScanning
     val isWearOsCompanionInstalled: StateFlow<Boolean> = rideRepository.isWearOsCompanionInstalled
     val isWearOsConnected: StateFlow<Boolean> = rideRepository.isWearOsConnected
+    val errorMessage: StateFlow<String?> = rideRepository.errorMessage
+
+    fun reportError(message: String) {
+        rideRepository.reportError(message)
+    }
+
+    fun clearError() {
+        rideRepository.clearError()
+    }
 
     fun onInstallWearOsCompanion() {
         rideRepository.installWearOsCompanion()
@@ -106,9 +118,22 @@ class RideViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun hasLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            getApplication(), Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+            getApplication(), Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     fun onStartClick() {
         // Only run simulator if on emulator AND mock switch is enabled
         val useSim = isEmulator && isMockSimulatorEnabled.value
+        if (!useSim && !hasLocationPermission()) {
+            rideRepository.reportError("Location permission is required to track a ride.")
+            return
+        }
+        rideRepository.clearError()
         rideRepository.startRide(useSim)
         sendServiceAction(RideTrackingService.ACTION_START)
     }
@@ -120,6 +145,11 @@ class RideViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onResumeClick() {
         val useSim = isEmulator && isMockSimulatorEnabled.value
+        if (!useSim && !hasLocationPermission()) {
+            rideRepository.reportError("Location permission is required to track a ride.")
+            return
+        }
+        rideRepository.clearError()
         rideRepository.resumeRide(useSim)
         sendServiceAction(RideTrackingService.ACTION_RESUME)
     }
@@ -171,8 +201,12 @@ class RideViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 getApplication<Application>().startService(intent)
             }
+        } catch (e: SecurityException) {
+            Log.e("RideViewModel", "SecurityException starting RideTrackingService", e)
+            rideRepository.reportError("Permission denied: ${e.localizedMessage ?: "Missing required permissions"}")
         } catch (e: Exception) {
-            // Guard against background start restrictions
+            Log.e("RideViewModel", "Failed to start RideTrackingService", e)
+            rideRepository.reportError("Unable to start tracking service: ${e.localizedMessage ?: "Unknown error"}")
         }
     }
 }

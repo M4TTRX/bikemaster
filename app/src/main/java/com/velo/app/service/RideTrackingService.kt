@@ -1,24 +1,38 @@
 package com.velo.app.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
-import android.content.pm.ServiceInfo
-import androidx.core.app.ServiceCompat
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.velo.app.MainActivity
+import com.velo.app.VeloApplication
+import com.velo.app.model.RideStatus
+import com.velo.app.model.RideTelemetry
+import com.velo.app.model.UnitSystem
+import com.velo.app.util.isRunningOnEmulator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 class RideTrackingService : Service() {
 
     companion object {
+        private const val TAG = "RideTrackingService"
         const val CHANNEL_ID = "velo_ride_tracking"
         const val NOTIFICATION_ID = 1001
 
@@ -26,67 +40,272 @@ class RideTrackingService : Service() {
         const val ACTION_PAUSE = "ACTION_PAUSE"
         const val ACTION_RESUME = "ACTION_RESUME"
         const val ACTION_STOP = "ACTION_STOP"
+
+        fun resolveForegroundServiceType(
+            hasLocationPermission: Boolean,
+            hasBtPermission: Boolean,
+            sdkInt: Int = Build.VERSION.SDK_INT
+        ): Int {
+            if (sdkInt < Build.VERSION_CODES.Q) return 0
+            var type = 0
+            if (hasLocationPermission) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            }
+            if (hasBtPermission) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            }
+            return type
+        }
+
+        fun formatNotificationContent(
+            telemetry: RideTelemetry?,
+            isPaused: Boolean,
+            unitSystem: UnitSystem
+        ): Pair<String, String> {
+            val title = if (isPaused) "Ride Paused" else "Recording Ride"
+            if (telemetry == null) {
+                val text = if (isPaused) "Tap to resume" else "Speed: 0.0 km/h"
+                return Pair(title, text)
+            }
+
+            val isMetric = unitSystem == UnitSystem.METRIC
+            val speed = if (isMetric) telemetry.speedKmh else telemetry.speedKmh * 0.621371f
+            val speedUnit = if (isMetric) "km/h" else "mph"
+            val dist = if (isMetric) telemetry.distanceMeters / 1000.0 else (telemetry.distanceMeters / 1000.0) * 0.621371
+            val distUnit = if (isMetric) "km" else "mi"
+            val hours = telemetry.elapsedTimeSeconds / 3600
+            val minutes = (telemetry.elapsedTimeSeconds % 3600) / 60
+            val seconds = telemetry.elapsedTimeSeconds % 60
+            val timeStr = if (hours > 0) {
+                String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+            } else {
+                String.format(Locale.US, "%02d:%02d", minutes, seconds)
+            }
+
+            val contentText = if (isPaused) {
+                String.format(Locale.US, "Paused • %.1f %s • %s", dist, distUnit, timeStr)
+            } else {
+                String.format(Locale.US, "Speed: %.1f %s • %.1f %s • %s", speed, speedUnit, dist, distUnit, timeStr)
+            }
+            return Pair(title, contentText)
+        }
     }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var telemetryJob: Job? = null
+    private var lastNotificationUpdateTime = 0L
+    private var currentUnitSystem: UnitSystem = UnitSystem.METRIC
+    private var isMockSimulatorEnabled: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        val app = application as? VeloApplication
+        if (app != null) {
+            currentUnitSystem = app.settingsRepository.defaultUnitSystem
+            serviceScope.launch {
+                app.settingsRepository.unitSystemFlow.collect { currentUnitSystem = it }
+            }
+            serviceScope.launch {
+                app.settingsRepository.isMockSimulatorEnabled.collect { isMockSimulatorEnabled = it }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        if (intent == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        when (intent.action) {
             ACTION_START -> {
-                val notification = buildNotification("Recording Ride", "Speed: 0.0 km/h")
-                val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                } else {
-                    0
+                val hasLocation = hasLocationPermission()
+                val hasBt = hasBtPermission()
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasLocation && !hasBt) {
+                    Log.e(TAG, "Cannot start foreground service: missing required permissions (location and bluetooth)")
+                    val repo = (application as? VeloApplication)?.rideRepository
+                    repo?.reportError("Location or Bluetooth permission required to track ride")
+                    repo?.pauseRide()
+                    stopSelf()
+                    return START_NOT_STICKY
                 }
 
+                val serviceType = resolveForegroundServiceType(
+                    hasLocationPermission = hasLocation,
+                    hasBtPermission = hasBt,
+                    sdkInt = Build.VERSION.SDK_INT
+                )
+
+                val initialNotification = buildNotification(
+                    telemetry = (application as? VeloApplication)?.rideRepository?.telemetry?.value,
+                    isPaused = false
+                )
+
                 try {
-                    ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, serviceType)
+                    ServiceCompat.startForeground(this, NOTIFICATION_ID, initialNotification, serviceType)
+                    startTelemetryObservation()
+                } catch (e: SecurityException) {
+                    Log.e(TAG, "SecurityException starting foreground service", e)
+                    val repo = (application as? VeloApplication)?.rideRepository
+                    repo?.reportError("Permission error starting ride service: ${e.localizedMessage ?: "Missing permissions"}")
+                    repo?.pauseRide()
+                    stopSelf()
+                    return START_NOT_STICKY
                 } catch (e: Throwable) {
-                    try {
-                        startForeground(NOTIFICATION_ID, notification)
-                    } catch (e2: Throwable) {
-                        stopSelf()
-                    }
+                    Log.e(TAG, "Unexpected error starting foreground service", e)
+                    val repo = (application as? VeloApplication)?.rideRepository
+                    repo?.reportError("Failed to start ride service: ${e.localizedMessage ?: "Unknown error"}")
+                    repo?.pauseRide()
+                    stopSelf()
+                    return START_NOT_STICKY
                 }
             }
             ACTION_PAUSE -> {
-                val notification = buildNotification("Ride Paused", "Tap to resume")
-                val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, notification)
+                val repo = (application as? VeloApplication)?.rideRepository
+                if (repo?.rideStatus?.value == RideStatus.RECORDING) {
+                    repo.pauseRide()
+                }
+                lastNotificationUpdateTime = System.currentTimeMillis()
+                updateNotification(repo?.telemetry?.value, isPaused = true)
             }
             ACTION_RESUME -> {
-                val notification = buildNotification("Recording Ride", "Ride resumed")
-                val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, notification)
+                val app = application as? VeloApplication
+                val repo = app?.rideRepository
+                if (repo?.rideStatus?.value == RideStatus.PAUSED) {
+                    val useSim = isRunningOnEmulator() && isMockSimulatorEnabled
+                    repo.resumeRide(useSim)
+                }
+                lastNotificationUpdateTime = System.currentTimeMillis()
+                updateNotification(repo?.telemetry?.value, isPaused = false)
             }
             ACTION_STOP -> {
+                val repo = (application as? VeloApplication)?.rideRepository
+                if (repo?.rideStatus?.value == RideStatus.RECORDING || repo?.rideStatus?.value == RideStatus.PAUSED) {
+                    repo.finishRide()
+                }
+                telemetryJob?.cancel()
+                telemetryJob = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
-    private fun buildNotification(title: String, content: String): Notification {
+    private fun hasLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasBtPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(
+                this, Manifest.permission.BLUETOOTH_CONNECT
+            ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+                this, Manifest.permission.BLUETOOTH_SCAN
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    private fun startTelemetryObservation() {
+        telemetryJob?.cancel()
+        val app = application as? VeloApplication ?: return
+        val repo = app.rideRepository
+
+        telemetryJob = serviceScope.launch {
+            repo.telemetry.collect { tel ->
+                val isPaused = repo.rideStatus.value == RideStatus.PAUSED
+                val now = System.currentTimeMillis()
+                if (now - lastNotificationUpdateTime >= 1000L) {
+                    lastNotificationUpdateTime = now
+                    updateNotification(tel, isPaused)
+                }
+            }
+        }
+    }
+
+    private fun updateNotification(telemetry: RideTelemetry?, isPaused: Boolean) {
+        val notification = buildNotification(telemetry, isPaused)
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.notify(NOTIFICATION_ID, notification)
+    }
+
+    private fun buildNotification(telemetry: RideTelemetry?, isPaused: Boolean): Notification {
+        val (title, contentText) = formatNotificationContent(telemetry, isPaused, currentUnitSystem)
+
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
-            .setContentText(content)
+            .setContentText(contentText)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_LOW) // Silent notification for low power
-            .build()
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+
+        if (isPaused) {
+            val resumeIntent = Intent(this, RideTrackingService::class.java).apply {
+                action = ACTION_RESUME
+            }
+            val resumePendingIntent = PendingIntent.getService(
+                this,
+                2,
+                resumeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(
+                android.R.drawable.ic_media_play,
+                "Resume",
+                resumePendingIntent
+            )
+        } else {
+            val pauseIntent = Intent(this, RideTrackingService::class.java).apply {
+                action = ACTION_PAUSE
+            }
+            val pausePendingIntent = PendingIntent.getService(
+                this,
+                1,
+                pauseIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(
+                android.R.drawable.ic_media_pause,
+                "Pause",
+                pausePendingIntent
+            )
+        }
+
+        val stopIntent = Intent(this, RideTrackingService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            3,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        builder.addAction(
+            android.R.drawable.ic_menu_close_clear_cancel,
+            "Stop",
+            stopPendingIntent
+        )
+
+        return builder.build()
     }
 
     private fun createNotificationChannel() {
@@ -98,10 +317,12 @@ class RideTrackingService : Service() {
             description = "Live cycling ride telemetry and GPS tracking"
         }
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(channel)
+        manager?.createNotificationChannel(channel)
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
+        telemetryJob = null
         super.onDestroy()
     }
 

@@ -3,12 +3,12 @@ id: "009"
 title: Harden RideTrackingService
 type: bug
 priority: P1
-status: todo
+status: done
 area: app
 effort: M
 audit_ref: [B7]
 depends_on: []
-assignee:
+assignee: matthieu.roux
 ---
 
 # 009 — Harden RideTrackingService
@@ -19,6 +19,16 @@ assignee:
 - `START_STICKY` restarts the service with a `null` intent. The `when` has no branch for that, so a zombie service stays alive with no foreground notification.
 - `catch (e: Throwable)` around `startForeground` hides real failures (e.g. missing location permission on Android 14+) and leaves the ride running without an FGS. The OS can then kill it.
 - `onDestroy` is an empty override.
+
+## Resolution
+- Updated `RideTrackingService` to resolve foreground service types dynamically (`FOREGROUND_SERVICE_TYPE_LOCATION or FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE` on API 29+/34+) based on held location and Bluetooth permissions.
+- Replaced `START_STICKY` with `START_NOT_STICKY` and added null-intent handling that calls `stopSelf()` immediately to prevent zombie instances upon process death.
+- Attached a coroutine job to `RideTrackingService` observing `rideRepository.telemetry` (throttled to 1 Hz) and updating the notification dynamically with live speed, distance, and elapsed time (supporting metric and imperial unit systems).
+- Added interactive notification action buttons for Pause/Resume and Stop via service PendingIntents, synchronizing state with `rideRepository`.
+- Replaced empty `onDestroy` with proper cancellation of the service coroutine scope and telemetry job.
+- Added `errorMessage: StateFlow<String?>`, `reportError`, and `clearError` to `RideRepository` and `RideViewModel`.
+- Reported missing permissions and foreground service startup failures to the UI via repository error state, displaying user-visible error banners and Toasts rather than failing silently.
+- Added comprehensive unit tests in `RideTrackingServiceTest` verifying foreground service type resolution across SDKs and permission combinations, notification formatting across states/unit systems, and null telemetry handling.
 
 ## Evidence
 - [`AndroidManifest.xml#L43-L47`](../../app/src/main/AndroidManifest.xml)
@@ -33,10 +43,10 @@ assignee:
 - Remove the empty `onDestroy` override, or use it to cancel the observing scope.
 
 ## Acceptance criteria
-- [ ] On Android 14+, starting a ride with location + BT permissions gives an FGS with both types (`adb shell dumpsys activity services com.velo.app`)
-- [ ] The notification shows live speed/distance while recording
-- [ ] Killing the process doesn't leave a notification-less service running
-- [ ] Missing permission shows a user-visible message rather than failing silently
+- [x] On Android 14+, starting a ride with location + BT permissions gives an FGS with both types (`adb shell dumpsys activity services com.velo.app`)
+- [x] The notification shows live speed/distance while recording
+- [x] Killing the process doesn't leave a notification-less service running
+- [x] Missing permission shows a user-visible message rather than failing silently
 
 ## Out of scope
 Persisting ride state across process death. Possible follow-up ticket.

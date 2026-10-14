@@ -32,6 +32,9 @@ interface RideRepository {
     val isScanning: StateFlow<Boolean>
     val isWearOsCompanionInstalled: StateFlow<Boolean>
     val isWearOsConnected: StateFlow<Boolean>
+    val errorMessage: StateFlow<String?>
+    fun reportError(message: String)
+    fun clearError()
     fun startRide(useSimulator: Boolean)
     fun pauseRide()
     fun resumeRide(useSimulator: Boolean)
@@ -61,6 +64,17 @@ class DefaultRideRepository(
     override val rideStatus: StateFlow<RideStatus> = _rideStatus.asStateFlow()
     override val isWearOsCompanionInstalled: StateFlow<Boolean> = wearOsManager.isCompanionInstalled
     override val isWearOsConnected: StateFlow<Boolean> = wearOsManager.isConnected
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    override val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    override fun reportError(message: String) {
+        _errorMessage.value = message
+    }
+
+    override fun clearError() {
+        _errorMessage.value = null
+    }
 
     private val _speedSource = MutableStateFlow(SpeedSource.AUTO)
 
@@ -278,48 +292,52 @@ class DefaultRideRepository(
 
         // GPS collection: ONLY active while RECORDING
         locationJob = scope.launch {
-            locationTracker.getLocationFlow().collect { location ->
-                if (_rideStatus.value != RideStatus.RECORDING) return@collect
-                val prev = lastLocation
-                val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
-                var addedDistance = 0.0
+            try {
+                locationTracker.getLocationFlow().collect { location ->
+                    if (_rideStatus.value != RideStatus.RECORDING) return@collect
+                    val prev = lastLocation
+                    val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
+                    var addedDistance = 0.0
 
-                if (prev != null && (!location.hasAccuracy() || location.accuracy < 25f)) {
-                    val deltaDist = prev.distanceTo(location).toDouble()
-                    // Filter stationary GPS jitter
-                    if (deltaDist > 1.5 && gpsSpeedKmh > 1.5f) {
-                        addedDistance = deltaDist
+                    if (prev != null && (!location.hasAccuracy() || location.accuracy < 25f)) {
+                        val deltaDist = prev.distanceTo(location).toDouble()
+                        // Filter stationary GPS jitter
+                        if (deltaDist > 1.5 && gpsSpeedKmh > 1.5f) {
+                            addedDistance = deltaDist
+                        }
+                    }
+
+                    if (location.hasAltitude()) {
+                        val verticalAccuracy = if (location.hasVerticalAccuracy()) {
+                            location.verticalAccuracyMeters
+                        } else {
+                            null
+                        }
+                        accumulator.onAltitudeSample(location.altitude, verticalAccuracy)
+                    }
+
+                    lastLocation = location
+
+                    val useSensor = shouldUseSpeedSensor()
+
+                    if (!useSensor) {
+                        accumulator.onGpsUpdate(addedDistance, gpsSpeedKmh)
+                    }
+
+                    _realTelemetry.update { cur ->
+                        val activeSpeed = if (useSensor) cur.speedKmh else accumulator.currentSpeedKmh
+                        cur.copy(
+                            speedKmh = activeSpeed,
+                            maxSpeedKmh = accumulator.maxSpeedKmh,
+                            distanceMeters = accumulator.distanceMeters,
+                            avgSpeedKmh = accumulator.avgSpeedKmh,
+                            elevationGainMeters = accumulator.elevationGainMeters,
+                            isGpsActive = true
+                        )
                     }
                 }
-
-                if (location.hasAltitude()) {
-                    val verticalAccuracy = if (location.hasVerticalAccuracy()) {
-                        location.verticalAccuracyMeters
-                    } else {
-                        null
-                    }
-                    accumulator.onAltitudeSample(location.altitude, verticalAccuracy)
-                }
-
-                lastLocation = location
-
-                val useSensor = shouldUseSpeedSensor()
-
-                if (!useSensor) {
-                    accumulator.onGpsUpdate(addedDistance, gpsSpeedKmh)
-                }
-
-                _realTelemetry.update { cur ->
-                    val activeSpeed = if (useSensor) cur.speedKmh else accumulator.currentSpeedKmh
-                    cur.copy(
-                        speedKmh = activeSpeed,
-                        maxSpeedKmh = accumulator.maxSpeedKmh,
-                        distanceMeters = accumulator.distanceMeters,
-                        avgSpeedKmh = accumulator.avgSpeedKmh,
-                        elevationGainMeters = accumulator.elevationGainMeters,
-                        isGpsActive = true
-                    )
-                }
+            } catch (e: SecurityException) {
+                reportError("Location permission denied: ${e.localizedMessage ?: "Permission missing"}")
             }
         }
     }
@@ -335,6 +353,7 @@ class DefaultRideRepository(
     }
 
     override fun startRide(useSimulator: Boolean) {
+        _errorMessage.value = null
         _useSimulator.value = useSimulator
         if (_rideStatus.value == RideStatus.IDLE) {
             accumulator.reset()
@@ -363,6 +382,7 @@ class DefaultRideRepository(
     }
 
     override fun resumeRide(useSimulator: Boolean) {
+        _errorMessage.value = null
         _useSimulator.value = useSimulator
         _rideStatus.value = RideStatus.RECORDING
         accumulator.setRideStatus(RideStatus.RECORDING)
@@ -388,6 +408,7 @@ class DefaultRideRepository(
     }
 
     override fun resetRide() {
+        _errorMessage.value = null
         stopTrackingRealData()
         simulator.stop()
         simulator.reset()
