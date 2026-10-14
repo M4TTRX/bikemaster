@@ -3,12 +3,12 @@ id: "040"
 title: Align compose-oled-ui skill with code
 type: agents
 priority: P1
-status: todo
+status: done
 area: agents
 effort: S
 audit_ref: [A3]
 depends_on: []
-assignee:
+assignee: matthieu.roux
 ---
 
 # 040 — Align compose-oled-ui skill with code
@@ -27,8 +27,13 @@ The agent skill [`.agents/skills/compose-oled-ui/SKILL.md`](../../.agents/skills
 2. Clarify section 3 on telemetry throttling to match actual repository architecture (1Hz timer loop + sensor flows).
 
 ## Acceptance criteria
-- [ ] Code snippets in `SKILL.md` are thread-safe and match current production practices.
-- [ ] Telemetry pipeline description in `SKILL.md` aligns with implementation.
+- [x] Code snippets in `SKILL.md` are thread-safe and match current production practices.
+- [x] Telemetry pipeline description in `SKILL.md` aligns with implementation.
 
 ## Out of scope
 Adding new skills.
+
+## Resolution
+- Updated `.agents/skills/compose-oled-ui/SKILL.md` section 2 to recommend `ConcurrentHashMap` with atomic `computeIfAbsent`, directly matching production code in `Theme.kt`.
+- Updated section 3 to accurately describe the architecture: a 1 Hz timer loop driving elapsed time and aggregations, asynchronous sensor event flows, and conflated `StateFlow<RideTelemetry>` combining them for lifecycle-aware UI consumption without ad-hoc `sample(1000)` or `throttleFirst` operators.
+

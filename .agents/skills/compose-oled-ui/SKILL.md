@@ -36,19 +36,35 @@ When using continuous parametric variable fonts (such as Google Fonts' **Roboto 
    - Three-digit speeds (e.g., `104.2`): Ultra-condensed (`wdth = 26`, `fontSize = 145.sp`) to prevent line wrapping without shrinking the visual height.
 2. **Font Family Allocation Caching**:
    - Creating `FontFamily(Font(..., variationSettings))` inside composables on every 1Hz redraw causes continuous object allocation and Garbage Collection (GC) pauses.
-   - **Rule**: Always cache variations using a memoized lookup table:
+   - **Rule**: Always cache variations using a thread-safe memoized lookup table (`ConcurrentHashMap` with `computeIfAbsent`):
      ```kotlin
-     private val fontCache = mutableMapOf<Pair<Float, Int>, FontFamily>()
-     fun getRobotoFlexFont(width: Float, weight: Int): FontFamily =
-         fontCache.getOrPut(Pair(width, weight)) { ... }
+     private val fontCache = ConcurrentHashMap<Pair<Float, Int>, FontFamily>()
+
+     @OptIn(ExperimentalTextApi::class)
+     fun getRobotoFlexFont(width: Float = 100f, weight: Int = 400): FontFamily {
+         val key = Pair(width, weight)
+         return fontCache.computeIfAbsent(key) {
+             FontFamily(
+                 Font(
+                     resId = R.font.roboto_flex,
+                     variationSettings = FontVariation.Settings(
+                         FontVariation.width(width),
+                         FontVariation.weight(weight)
+                     )
+                 )
+             )
+         }
+     }
      ```
 
 ---
 
 ## 3. Battery-Preserving Lifecycle & State Invalidation
 
-1. **Throttled 1Hz Telemetry Pipeline**:
-   - Even if sensors provide high-frequency raw data (e.g. 10Hz GPS or 20Hz accelerometers), downsample UI emissions to **1 Hz** via `combine` and `throttleFirst`/`sample(1000)`.
+1. **1Hz Timer Loop + Sensor-Driven StateFlow Pipeline**:
+   - The repository drives ride duration, elapsed time, and periodic aggregations (such as average speed and average power) with a dedicated **1 Hz timer loop** (`delay(1000L)`).
+   - Sensor inputs (GPS location, BLE cadence, power, wheel revolutions, optical HR) arrive asynchronously as individual event flows and update accumulation state and `_realTelemetry` upon arrival.
+   - The combined telemetry is exposed via `StateFlow<RideTelemetry>` using `combine(...)` and `stateIn(scope, SharingStarted.Eagerly, ...)`. Because `StateFlow` conflates emissions and deduplicates identical states, the UI is never overwhelmed by high-frequency events, eliminating the need for ad-hoc `sample(1000)` or `throttleFirst` operators.
 2. **Lifecycle-Aware Flow Collection**:
    - Always use `collectAsStateWithLifecycle()` from `androidx.lifecycle:lifecycle-runtime-compose` instead of standard `collectAsState()`. This stops background collection when the screen turns off.
 3. **Disposable Window Flags**:
