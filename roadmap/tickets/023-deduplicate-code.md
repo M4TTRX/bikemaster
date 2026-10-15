@@ -3,7 +3,7 @@ id: "023"
 title: Remove duplicated code and magic numbers
 type: refactor
 priority: P2
-status: todo
+status: done
 area: app, wear
 effort: S
 audit_ref: [H6, H10]
@@ -35,9 +35,17 @@ Several pieces of logic and magic literals are duplicated throughout the codebas
 5. Have `RideViewModel` inject or read `VeloApplication.settingsRepository`.
 
 ## Acceptance criteria
-- [ ] Central constant for default wheel circumference.
-- [ ] No duplicated `RideTelemetry` zero-initialization boilerplate.
-- [ ] `RideViewModel` uses the single application-scoped `SettingsRepository` instance.
+- [x] Central constant for default wheel circumference.
+- [x] No duplicated `RideTelemetry` zero-initialization boilerplate.
+- [x] `RideViewModel` uses the single application-scoped `SettingsRepository` instance.
 
 ## Out of scope
 Full dependency injection framework (Hilt/Koin).
+
+## Resolution
+- Defined `DEFAULT_WHEEL_CIRCUMFERENCE_MM = 2105` centrally in `com.velo.app.model.RideConstants.kt` and re-exported it in `SettingsRepository.DEFAULT_WHEEL_CIRCUMFERENCE_MM`. Replaced all magic `2105` literals across `SettingsRepository`, `BleSensorManager`, `SingleSensorBleManager`, `CscMeasurementParser`, `SettingsScreen`, and `RideViewModel`.
+- Added `RideTelemetry.initial()` companion factory to `RideTelemetry` and eliminated all 4 duplicated 17-parameter zero-initialization blocks across `RideRepository` and `MockRideSimulator`.
+- Consolidated duplicated recording start/resume logic between `startRide` and `resumeRide` in `RideRepository` into `startOrResumeRecording`.
+- Extracted `parseTileSources` and `formatTileSources` helper functions in `SettingsRepository.Companion` to deduplicate tile sources parsing and formatting across 3 locations.
+- Updated `RideViewModel` to obtain the single application-scoped `SettingsRepository` from `VeloApplication` by default, while supporting constructor injection.
+- Added unit tests for `RideTelemetry.initial()`, `DEFAULT_WHEEL_CIRCUMFERENCE_MM`, `parseTileSources`, and `formatTileSources`.

@@ -116,27 +116,7 @@ class DefaultRideRepository(
 
     private val _speedSource = MutableStateFlow(SpeedSource.AUTO)
 
-    private val _realTelemetry = MutableStateFlow(
-        RideTelemetry(
-            speedKmh = 0f,
-            maxSpeedKmh = 0f,
-            heartRateBpm = 0,
-            distanceMeters = 0.0,
-            elapsedTimeSeconds = 0L,
-            cadenceRpm = 0,
-            avgSpeedKmh = 0f,
-            elevationGainMeters = 0f,
-            powerWatts = 0,
-            avgPowerWatts = 0,
-            maxPowerWatts = 0,
-            isGpsActive = false,
-            isHeartRateConnected = false,
-            isBleCadenceConnected = false,
-            isBleSpeedConnected = false,
-            isBlePowerConnected = false,
-            speedSource = SpeedSource.AUTO
-        )
-    )
+    private val _realTelemetry = MutableStateFlow(RideTelemetry.initial())
 
     private val _useSimulator = MutableStateFlow(false)
 
@@ -435,12 +415,9 @@ class DefaultRideRepository(
         lastLocation = null
     }
 
-    override fun startRide(useSimulator: Boolean) = synchronized(trackingLock) {
+    private fun startOrResumeRecording(useSimulator: Boolean) {
         _errorMessage.value = null
         _useSimulator.value = useSimulator
-        if (_rideStatus.value == RideStatus.IDLE) {
-            accumulator.reset()
-        }
         _rideStatus.value = RideStatus.RECORDING
         accumulator.setRideStatus(RideStatus.RECORDING)
         wearOsManager.startListening()
@@ -454,6 +431,13 @@ class DefaultRideRepository(
             accumulator.onPowerSample(bleSensorManager.powerFlow.value)
             startTrackingRealData()
         }
+    }
+
+    override fun startRide(useSimulator: Boolean) = synchronized(trackingLock) {
+        if (_rideStatus.value == RideStatus.IDLE) {
+            accumulator.reset()
+        }
+        startOrResumeRecording(useSimulator)
     }
 
     override fun pauseRide() = synchronized(trackingLock) {
@@ -465,21 +449,7 @@ class DefaultRideRepository(
     }
 
     override fun resumeRide(useSimulator: Boolean) = synchronized(trackingLock) {
-        _errorMessage.value = null
-        _useSimulator.value = useSimulator
-        _rideStatus.value = RideStatus.RECORDING
-        accumulator.setRideStatus(RideStatus.RECORDING)
-        wearOsManager.startListening()
-        wearOsManager.openCompanionApp()
-        wearOsManager.sendRideStatus("RECORDING")
-        if (useSimulator) {
-            stopTrackingRealData()
-            simulator.start()
-        } else {
-            simulator.stop()
-            accumulator.onPowerSample(bleSensorManager.powerFlow.value)
-            startTrackingRealData()
-        }
+        startOrResumeRecording(useSimulator)
     }
 
     override fun finishRide() = synchronized(trackingLock) {
@@ -499,25 +469,7 @@ class DefaultRideRepository(
         wearOsManager.startListening()
         _rideStatus.value = RideStatus.IDLE
         accumulator.reset()
-        _realTelemetry.value = RideTelemetry(
-            speedKmh = 0f,
-            maxSpeedKmh = 0f,
-            heartRateBpm = 0,
-            distanceMeters = 0.0,
-            elapsedTimeSeconds = 0L,
-            cadenceRpm = 0,
-            avgSpeedKmh = 0f,
-            elevationGainMeters = 0f,
-            powerWatts = 0,
-            avgPowerWatts = 0,
-            maxPowerWatts = 0,
-            isGpsActive = false,
-            isHeartRateConnected = false,
-            isBleCadenceConnected = false,
-            isBleSpeedConnected = false,
-            isBlePowerConnected = false,
-            speedSource = _speedSource.value
-        )
+        _realTelemetry.value = RideTelemetry.initial(speedSource = _speedSource.value)
     }
 
     override fun startSensorScan() {

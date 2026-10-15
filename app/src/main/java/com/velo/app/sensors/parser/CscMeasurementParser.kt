@@ -1,5 +1,7 @@
 package com.velo.app.sensors.parser
 
+import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
+
 /**
  * Parser for Bluetooth SIG Cycling Speed and Cadence (CSC) Measurement characteristic (0x2A5B).
  *
@@ -24,7 +26,7 @@ package com.velo.app.sensors.parser
  *   - Last Crank Event Time: 2 octets (uint16, little-endian, unit: 1/1024 s)
  */
 class CscMeasurementParser(
-    @Volatile var wheelCircumferenceMm: Int = 2105
+    @Volatile var wheelCircumferenceMm: Int = DEFAULT_WHEEL_CIRCUMFERENCE_MM
 ) {
     data class WheelData(
         val cumulativeRevolutions: Long, // uint32 (0..4294967295)

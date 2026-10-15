@@ -30,24 +30,7 @@ class MockRideSimulator(private val scope: CoroutineScope) {
     private val stateLock = Any()
     private val simulatorDispatcher = Dispatchers.Default.limitedParallelism(1)
 
-    private val _telemetry = MutableStateFlow(
-        RideTelemetry(
-            speedKmh = 0.0f,
-            maxSpeedKmh = 0.0f,
-            heartRateBpm = 0,
-            distanceMeters = 0.0,
-            elapsedTimeSeconds = 0L,
-            cadenceRpm = 0,
-            avgSpeedKmh = 0.0f,
-            elevationGainMeters = 0f,
-            powerWatts = 0,
-            avgPowerWatts = 0,
-            maxPowerWatts = 0,
-            isGpsActive = false,
-            isHeartRateConnected = false,
-            isBlePowerConnected = false
-        )
-    )
+    private val _telemetry = MutableStateFlow(RideTelemetry.initial())
     val telemetry: StateFlow<RideTelemetry> = _telemetry.asStateFlow()
 
     /** Running simulation job handle. Guarded by [stateLock]. */
@@ -121,21 +104,6 @@ class MockRideSimulator(private val scope: CoroutineScope) {
         stop()
         tick = 0
         totalPowerJoules = 0L
-        _telemetry.value = RideTelemetry(
-            speedKmh = 0.0f,
-            maxSpeedKmh = 0.0f,
-            heartRateBpm = 0,
-            distanceMeters = 0.0,
-            elapsedTimeSeconds = 0L,
-            cadenceRpm = 0,
-            avgSpeedKmh = 0.0f,
-            elevationGainMeters = 0.0f,
-            powerWatts = 0,
-            avgPowerWatts = 0,
-            maxPowerWatts = 0,
-            isGpsActive = false,
-            isHeartRateConnected = false,
-            isBlePowerConnected = false
-        )
+        _telemetry.value = RideTelemetry.initial()
     }
 }

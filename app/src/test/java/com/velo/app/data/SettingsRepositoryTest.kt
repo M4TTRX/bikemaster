@@ -127,6 +127,19 @@ class SettingsRepositoryTest {
         assertEquals("valid_mac", sources[1])
     }
 
+    @Test
+    fun testParseAndFormatTileSourcesHelpers() {
+        assertTrue(SettingsRepository.parseTileSources(null).isEmpty())
+        assertTrue(SettingsRepository.parseTileSources("").isEmpty())
+        assertTrue(SettingsRepository.parseTileSources("   ").isEmpty())
+
+        val parsed = SettingsRepository.parseTileSources("0=dev1;invalid;2=dev2;abc=foo")
+        assertEquals(mapOf(0 to "dev1", 2 to "dev2"), parsed)
+
+        val formatted = SettingsRepository.formatTileSources(mapOf(0 to "dev1", 2 to "dev2"))
+        assertEquals("0=dev1;2=dev2", formatted)
+    }
+
     // --- Paired Devices Persistence via Repository ---
 
     @Test
@@ -200,7 +213,7 @@ class SettingsRepositoryTest {
 
     @Test
     fun testWheelCircumferencePersistence() = runBlocking {
-        assertEquals(2105, repository.wheelCircumferenceFlow.first())
+        assertEquals(SettingsRepository.DEFAULT_WHEEL_CIRCUMFERENCE_MM, repository.wheelCircumferenceFlow.first())
 
         repository.setWheelCircumference(2125)
         assertEquals(2125, repository.wheelCircumferenceFlow.first())

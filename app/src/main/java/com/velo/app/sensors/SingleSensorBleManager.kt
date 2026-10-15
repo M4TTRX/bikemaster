@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.SensorDataType
 import com.velo.app.sensors.parser.CscMeasurementParser
 import com.velo.app.sensors.parser.CyclingPowerMeasurementParser
@@ -36,9 +37,10 @@ private const val TAG = "SingleSensorBleManager"
  *   [cscCharacteristic], [hrmCharacteristic], [powerCharacteristic], and [wheelCircumferenceMm] are
  *   marked `@Volatile` for immediate cross-thread visibility.
  */
+@Suppress("LongParameterList")
 class SingleSensorBleManager(
     context: Context,
-    wheelCircumferenceMm: Int = 2105,
+    wheelCircumferenceMm: Int = DEFAULT_WHEEL_CIRCUMFERENCE_MM,
     var enabledDataTypes: Set<SensorDataType> = setOf(
         SensorDataType.SPEED,
         SensorDataType.CADENCE,

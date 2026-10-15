@@ -15,10 +15,10 @@ import kotlinx.coroutines.launch
 class VeloApplication : Application() {
 
     lateinit var settingsRepository: SettingsRepository
-        private set
+        internal set
 
     lateinit var rideRepository: RideRepository
-        private set
+        internal set
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

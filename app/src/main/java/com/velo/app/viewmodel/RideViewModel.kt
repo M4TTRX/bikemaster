@@ -10,7 +10,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velo.app.VeloApplication
 import com.velo.app.data.PairedBleDevice
+import com.velo.app.data.RideRepository
 import com.velo.app.data.SettingsRepository
+import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.MetricType
 import com.velo.app.model.RideStatus
 import com.velo.app.model.RideTelemetry
@@ -28,11 +30,17 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "RideViewModel"
 
-class RideViewModel(application: Application) : AndroidViewModel(application) {
+class RideViewModel(
+    application: Application,
+    private val settingsRepository: SettingsRepository,
+    private val rideRepository: RideRepository
+) : AndroidViewModel(application) {
 
-    private val settingsRepository =
-        (application as? VeloApplication)?.settingsRepository ?: SettingsRepository(application)
-    private val rideRepository = (application as VeloApplication).rideRepository
+    constructor(application: Application) : this(
+        application,
+        (application as VeloApplication).settingsRepository,
+        (application as VeloApplication).rideRepository
+    )
 
     val isEmulator: Boolean = isRunningOnEmulator()
 
@@ -46,7 +54,7 @@ class RideViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SpeedSource.AUTO)
 
     val wheelCircumferenceMm: StateFlow<Int> = settingsRepository.wheelCircumferenceFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2105)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DEFAULT_WHEEL_CIRCUMFERENCE_MM)
 
     val pairedBleDevices: StateFlow<List<PairedBleDevice>> = settingsRepository.pairedBleDevicesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

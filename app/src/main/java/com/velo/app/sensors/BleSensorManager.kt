@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.WheelSample
 import kotlinx.coroutines.CoroutineScope
@@ -76,7 +77,7 @@ open class BleSensorManager(private val context: Context? = null) {
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
-    private var currentWheelCircumferenceMm: Int = 2105
+    private var currentWheelCircumferenceMm: Int = DEFAULT_WHEEL_CIRCUMFERENCE_MM
     private val activeClients = ConcurrentHashMap<String, SingleSensorBleManager>()
     private val scanLock = Any()
     private var scanCallback: ScanCallback? = null

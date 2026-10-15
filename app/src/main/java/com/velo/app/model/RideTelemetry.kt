@@ -84,4 +84,9 @@ data class RideTelemetry(
             heartRateBpm < 165 -> HeartRateZone.CARDIO
             else -> HeartRateZone.PEAK
         }
+
+    companion object {
+        fun initial(speedSource: SpeedSource = SpeedSource.AUTO): RideTelemetry =
+            RideTelemetry(speedSource = speedSource)
+    }
 }

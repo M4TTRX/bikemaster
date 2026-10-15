@@ -61,6 +61,23 @@ class SettingsRepository(
             MetricType.MAX_SPEED
         )
 
+        const val DEFAULT_WHEEL_CIRCUMFERENCE_MM = com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
+
+        fun parseTileSources(raw: String?): Map<Int, String> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return raw.split(";").mapNotNull { entry ->
+                val parts = entry.split("=")
+                if (parts.size == 2) {
+                    val idx = parts[0].toIntOrNull()
+                    if (idx != null) idx to parts[1] else null
+                } else null
+            }.toMap()
+        }
+
+        fun formatTileSources(sources: Map<Int, String>): String {
+            return sources.entries.joinToString(";") { "${it.key}=${it.value}" }
+        }
+
         /**
          * Determines the device default unit system using Android ICU LocaleData if available,
          * falling back to country code detection (US/LR/MM/GB -> IMPERIAL), and defaulting to METRIC.
@@ -117,7 +134,7 @@ class SettingsRepository(
     }.distinctUntilChanged()
 
     val wheelCircumferenceFlow: Flow<Int> = dataStore.data.map { preferences ->
-        preferences[KEY_WHEEL_CIRCUMFERENCE_MM] ?: 2105
+        preferences[KEY_WHEEL_CIRCUMFERENCE_MM] ?: DEFAULT_WHEEL_CIRCUMFERENCE_MM
     }.distinctUntilChanged()
 
     val unitSystemFlow: Flow<UnitSystem> = dataStore.data.map { preferences ->
@@ -179,18 +196,7 @@ class SettingsRepository(
     }.distinctUntilChanged()
 
     val cockpitTileSourcesFlow: Flow<Map<Int, String>> = dataStore.data.map { preferences ->
-        val raw = preferences[KEY_COCKPIT_TILE_SOURCES] ?: ""
-        if (raw.isBlank()) {
-            emptyMap()
-        } else {
-            raw.split(";").mapNotNull { entry ->
-                val parts = entry.split("=")
-                if (parts.size == 2) {
-                    val idx = parts[0].toIntOrNull()
-                    if (idx != null) idx to parts[1] else null
-                } else null
-            }.toMap()
-        }
+        parseTileSources(preferences[KEY_COCKPIT_TILE_SOURCES])
     }.distinctUntilChanged()
 
     suspend fun setThemeMode(themeMode: ThemeMode) {
@@ -360,40 +366,18 @@ class SettingsRepository(
             }
 
             if (sourceId != null) {
-                val rawSources = preferences[KEY_COCKPIT_TILE_SOURCES] ?: ""
-                val currentSources = if (rawSources.isBlank()) {
-                    mutableMapOf()
-                } else {
-                    rawSources.split(";").mapNotNull { entry ->
-                        val parts = entry.split("=")
-                        if (parts.size == 2) {
-                            val idx = parts[0].toIntOrNull()
-                            if (idx != null) idx to parts[1] else null
-                        } else null
-                    }.toMap().toMutableMap()
-                }
+                val currentSources = parseTileSources(preferences[KEY_COCKPIT_TILE_SOURCES]).toMutableMap()
                 currentSources[slotIndex] = sourceId
-                preferences[KEY_COCKPIT_TILE_SOURCES] = currentSources.entries.joinToString(";") { "${it.key}=${it.value}" }
+                preferences[KEY_COCKPIT_TILE_SOURCES] = formatTileSources(currentSources)
             }
         }
     }
 
     suspend fun setCockpitTileSource(slotIndex: Int, sourceId: String) {
         dataStore.edit { preferences ->
-            val rawSources = preferences[KEY_COCKPIT_TILE_SOURCES] ?: ""
-            val currentSources = if (rawSources.isBlank()) {
-                mutableMapOf()
-            } else {
-                rawSources.split(";").mapNotNull { entry ->
-                    val parts = entry.split("=")
-                    if (parts.size == 2) {
-                        val idx = parts[0].toIntOrNull()
-                        if (idx != null) idx to parts[1] else null
-                    } else null
-                }.toMap().toMutableMap()
-            }
+            val currentSources = parseTileSources(preferences[KEY_COCKPIT_TILE_SOURCES]).toMutableMap()
             currentSources[slotIndex] = sourceId
-            preferences[KEY_COCKPIT_TILE_SOURCES] = currentSources.entries.joinToString(";") { "${it.key}=${it.value}" }
+            preferences[KEY_COCKPIT_TILE_SOURCES] = formatTileSources(currentSources)
         }
     }
 }

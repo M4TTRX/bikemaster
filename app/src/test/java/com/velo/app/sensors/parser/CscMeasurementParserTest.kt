@@ -1,5 +1,6 @@
 package com.velo.app.sensors.parser
 
+import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -14,7 +15,7 @@ class CscMeasurementParserTest {
 
     @Before
     fun setUp() {
-        parser = CscMeasurementParser(wheelCircumferenceMm = 2105)
+        parser = CscMeasurementParser(wheelCircumferenceMm = DEFAULT_WHEEL_CIRCUMFERENCE_MM)
     }
 
     // Helper to build CSC packet bytes

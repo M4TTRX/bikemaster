@@ -76,4 +76,17 @@ class RideTelemetryTest {
         )
         assertEquals(false, disconnectedWatchTelemetry.isHeartRateConnected)
     }
+
+    @Test
+    fun testRideTelemetryInitialFactory() {
+        val initialTelemetry = RideTelemetry.initial()
+        assertEquals(RideTelemetry(), initialTelemetry)
+        val customSource = RideTelemetry.initial(speedSource = SpeedSource.GPS)
+        assertEquals(SpeedSource.GPS, customSource.speedSource)
+    }
+
+    @Test
+    fun testDefaultWheelCircumferenceConstant() {
+        assertEquals(2105, DEFAULT_WHEEL_CIRCUMFERENCE_MM)
+    }
 }

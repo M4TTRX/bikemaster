@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.data.PairedBleDevice
+import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.SpeedSource
 import com.velo.app.model.ThemeMode
@@ -71,7 +72,7 @@ data class WheelSizePreset(
 )
 
 val WHEEL_SIZE_PRESETS = listOf(
-    WheelSizePreset("Standard Road", "700 x 25c", 2105),
+    WheelSizePreset("Standard Road", "700 x 25c", DEFAULT_WHEEL_CIRCUMFERENCE_MM),
     WheelSizePreset("Endurance Road", "700 x 28c", 2136),
     WheelSizePreset("Gravel / All-Road", "700 x 32c", 2155),
     WheelSizePreset("Race", "700 x 23c", 2096),
