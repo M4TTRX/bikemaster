@@ -6,6 +6,11 @@ package com.velo.app.sensors.parser
  * Specification: Bluetooth SIG Cycling Power Service (CPS) v1.0.
  * Characteristic UUID: 00002A63-0000-1000-8000-00805f9b34fb
  *
+ * ## Thread-Safety Model & Owning Context
+ * State mutation functions ([parse], [reset]) are `@Synchronized` on this instance monitor,
+ * protecting [lastCrankRevs] and [lastCrankTime] from concurrent access between BLE notification callbacks,
+ * timeout handlers, and lifecycle resets. State properties are marked `@Volatile` for safe cross-thread reads.
+ *
  * Packet structure:
  * - Flags: 2 octets (uint16, little-endian)
  *   - Bit 0 (0x0001): Pedal Power Balance Present (1 octet uint8)
@@ -47,49 +52,64 @@ class CyclingPowerMeasurementParser {
         val crankTimeDelta: Int? = null
     )
 
+    /** Cumulative crank revolutions from previous sample. Guarded by parser monitor (`@Synchronized(this)`). */
+    @Volatile
     var lastCrankRevs: Int? = null
         private set
+
+    /** Crank event timestamp in 1/1024s from previous sample. Guarded by parser monitor (`@Synchronized(this)`). */
+    @Volatile
     var lastCrankTime: Int? = null
         private set
 
+    @Synchronized
     fun reset() {
         lastCrankRevs = null
         lastCrankTime = null
+    }
+
+    private data class CrankComputation(
+        val cadenceRpm: Int? = null,
+        val crankRevsDelta: Int? = null,
+        val crankTimeDelta: Int? = null
+    )
+
+    private fun processCrank(crank: CrankData?): CrankComputation {
+        if (crank == null) return CrankComputation()
+        val prevRevs = lastCrankRevs
+        val prevTime = lastCrankTime
+        val currRevs = crank.cumulativeRevolutions
+        val currTime = crank.lastCrankEventTime
+        var cadenceRpm: Int? = null
+        var crankRevsDelta: Int? = null
+        var crankTimeDelta: Int? = null
+
+        if (prevRevs != null && prevTime != null) {
+            val dRevs = calculateCrankRevsDelta(currRevs, prevRevs)
+            val dTime = calculateTimeDelta(currTime, prevTime)
+            crankRevsDelta = dRevs
+            crankTimeDelta = dTime
+
+            if (dTime > 0 && dRevs > 0) {
+                val rpm = calculateCadenceRpm(dRevs, dTime)
+                if (rpm != null) {
+                    cadenceRpm = rpm.coerceIn(0, 220)
+                }
+            }
+        }
+        lastCrankRevs = currRevs
+        lastCrankTime = currTime
+        return CrankComputation(cadenceRpm, crankRevsDelta, crankTimeDelta)
     }
 
     /**
      * Parses a raw Cycling Power measurement byte packet and updates internal crank state.
      * Computes instantaneous power and cadence handling 16-bit crank and time rollovers.
      */
+    @Synchronized
     fun parse(rawBytes: ByteArray?): Result? {
         val raw = parseRaw(rawBytes) ?: return null
-
-        var cadenceRpm: Int? = null
-        var crankRevsDelta: Int? = null
-        var crankTimeDelta: Int? = null
-
-        if (raw.crank != null) {
-            val prevRevs = lastCrankRevs
-            val prevTime = lastCrankTime
-            val currRevs = raw.crank.cumulativeRevolutions
-            val currTime = raw.crank.lastCrankEventTime
-
-            if (prevRevs != null && prevTime != null) {
-                val dRevs = calculateCrankRevsDelta(currRevs, prevRevs)
-                val dTime = calculateTimeDelta(currTime, prevTime)
-                crankRevsDelta = dRevs
-                crankTimeDelta = dTime
-
-                if (dTime > 0 && dRevs > 0) {
-                    val rpm = calculateCadenceRpm(dRevs, dTime)
-                    if (rpm != null) {
-                        cadenceRpm = rpm.coerceIn(0, 220)
-                    }
-                }
-            }
-            lastCrankRevs = currRevs
-            lastCrankTime = currTime
-        }
+        val (cadenceRpm, crankRevsDelta, crankTimeDelta) = processCrank(raw.crank)
 
         return Result(
             instantaneousPowerWatts = raw.instantaneousPowerWatts,

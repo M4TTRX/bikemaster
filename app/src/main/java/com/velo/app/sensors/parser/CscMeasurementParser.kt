@@ -6,6 +6,12 @@ package com.velo.app.sensors.parser
  * Specification: Bluetooth SIG CSC Profile (CSCP) v1.0 / CSC Service (CSCS) v1.0.
  * Characteristic UUID: 00002A5B-0000-1000-8000-00805f9b34fb
  *
+ * ## Thread-Safety Model & Owning Context
+ * State mutation functions ([parse], [reset], [clearWheelState], [clearCrankState]) are `@Synchronized`
+ * on this instance monitor, protecting [lastWheelRevs], [lastWheelTime], [lastCrankRevs], and [lastCrankTime]
+ * from concurrent access between BLE callback threads, timeout handlers, and lifecycle resets.
+ * [wheelCircumferenceMm] and state properties are `@Volatile` for immediate cross-thread visibility.
+ *
  * Packet structure:
  * - Flags: 1 octet (uint8)
  *   - Bit 0: Wheel Revolution Data Present (1 = true, 0 = false)
@@ -18,7 +24,7 @@ package com.velo.app.sensors.parser
  *   - Last Crank Event Time: 2 octets (uint16, little-endian, unit: 1/1024 s)
  */
 class CscMeasurementParser(
-    var wheelCircumferenceMm: Int = 2105
+    @Volatile var wheelCircumferenceMm: Int = 2105
 ) {
     data class WheelData(
         val cumulativeRevolutions: Long, // uint32 (0..4294967295)
@@ -49,15 +55,27 @@ class CscMeasurementParser(
         val crankTimeDelta: Int? = null
     )
 
+    /** Cumulative wheel revolutions from previous sample. Guarded by parser monitor (`@Synchronized(this)`). */
+    @Volatile
     var lastWheelRevs: Long? = null
         private set
+
+    /** Wheel event timestamp in 1/1024s from previous sample. Guarded by parser monitor (`@Synchronized(this)`). */
+    @Volatile
     var lastWheelTime: Int? = null
         private set
+
+    /** Cumulative crank revolutions from previous sample. Guarded by parser monitor (`@Synchronized(this)`). */
+    @Volatile
     var lastCrankRevs: Int? = null
         private set
+
+    /** Crank event timestamp in 1/1024s from previous sample. Guarded by parser monitor (`@Synchronized(this)`). */
+    @Volatile
     var lastCrankTime: Int? = null
         private set
 
+    @Synchronized
     fun reset() {
         lastWheelRevs = null
         lastWheelTime = null
@@ -65,90 +83,110 @@ class CscMeasurementParser(
         lastCrankTime = null
     }
 
+    @Synchronized
     fun clearWheelState() {
         lastWheelRevs = null
         lastWheelTime = null
     }
 
+    @Synchronized
     fun clearCrankState() {
         lastCrankRevs = null
         lastCrankTime = null
+    }
+
+    private data class WheelComputation(
+        val speedKmh: Float? = null,
+        val distanceDeltaMeters: Double? = null,
+        val wheelRevsDelta: Long? = null,
+        val wheelTimeDelta: Int? = null
+    )
+
+    private data class CrankComputation(
+        val cadenceRpm: Int? = null,
+        val crankRevsDelta: Int? = null,
+        val crankTimeDelta: Int? = null
+    )
+
+    private fun processWheel(wheel: WheelData?): WheelComputation {
+        if (wheel == null) return WheelComputation()
+        val prevRevs = lastWheelRevs
+        val prevTime = lastWheelTime
+        val currRevs = wheel.cumulativeRevolutions
+        val currTime = wheel.lastWheelEventTime
+        var speedKmh: Float? = null
+        var distanceDeltaM: Double? = null
+        var wheelRevsDelta: Long? = null
+        var wheelTimeDelta: Int? = null
+
+        if (prevRevs != null && prevTime != null) {
+            val dRevs = calculateWheelRevsDelta(currRevs, prevRevs)
+            val dTime = calculateTimeDelta(currTime, prevTime)
+            wheelRevsDelta = dRevs
+            wheelTimeDelta = dTime
+
+            if (dTime > 0 && dRevs > 0) {
+                val dist = calculateDistanceMeters(dRevs, wheelCircumferenceMm)
+                val speed = calculateSpeedKmh(dRevs, dTime, wheelCircumferenceMm)
+                if (speed in 0.5f..150f) {
+                    speedKmh = speed
+                    distanceDeltaM = dist
+                }
+            }
+        }
+        lastWheelRevs = currRevs
+        lastWheelTime = currTime
+        return WheelComputation(speedKmh, distanceDeltaM, wheelRevsDelta, wheelTimeDelta)
+    }
+
+    private fun processCrank(crank: CrankData?): CrankComputation {
+        if (crank == null) return CrankComputation()
+        val prevRevs = lastCrankRevs
+        val prevTime = lastCrankTime
+        val currRevs = crank.cumulativeRevolutions
+        val currTime = crank.lastCrankEventTime
+        var cadenceRpm: Int? = null
+        var crankRevsDelta: Int? = null
+        var crankTimeDelta: Int? = null
+
+        if (prevRevs != null && prevTime != null) {
+            val dRevs = calculateCrankRevsDelta(currRevs, prevRevs)
+            val dTime = calculateTimeDelta(currTime, prevTime)
+            crankRevsDelta = dRevs
+            crankTimeDelta = dTime
+
+            if (dTime > 0 && dRevs > 0) {
+                val rpm = calculateCadenceRpm(dRevs, dTime)
+                if (rpm != null) {
+                    cadenceRpm = rpm.coerceIn(0, 220)
+                }
+            }
+        }
+        lastCrankRevs = currRevs
+        lastCrankTime = currTime
+        return CrankComputation(cadenceRpm, crankRevsDelta, crankTimeDelta)
     }
 
     /**
      * Parses a raw CSC measurement byte packet and updates internal tracking state.
      * Computes speed, distance delta, and cadence handling 32-bit wheel and 16-bit crank/time rollovers.
      */
+    @Synchronized
     fun parse(rawBytes: ByteArray?): Result? {
         val raw = parseRaw(rawBytes) ?: return null
-
-        var speedKmh: Float? = null
-        var distanceDeltaM: Double? = null
-        var wheelRevsDelta: Long? = null
-        var wheelTimeDelta: Int? = null
-
-        if (raw.wheel != null) {
-            val prevRevs = lastWheelRevs
-            val prevTime = lastWheelTime
-            val currRevs = raw.wheel.cumulativeRevolutions
-            val currTime = raw.wheel.lastWheelEventTime
-
-            if (prevRevs != null && prevTime != null) {
-                val dRevs = calculateWheelRevsDelta(currRevs, prevRevs)
-                val dTime = calculateTimeDelta(currTime, prevTime)
-                wheelRevsDelta = dRevs
-                wheelTimeDelta = dTime
-
-                if (dTime > 0 && dRevs > 0) {
-                    val dist = calculateDistanceMeters(dRevs, wheelCircumferenceMm)
-                    val speed = calculateSpeedKmh(dRevs, dTime, wheelCircumferenceMm)
-                    if (speed in 0.5f..150f) {
-                        speedKmh = speed
-                        distanceDeltaM = dist
-                    }
-                }
-            }
-            lastWheelRevs = currRevs
-            lastWheelTime = currTime
-        }
-
-        var cadenceRpm: Int? = null
-        var crankRevsDelta: Int? = null
-        var crankTimeDelta: Int? = null
-
-        if (raw.crank != null) {
-            val prevRevs = lastCrankRevs
-            val prevTime = lastCrankTime
-            val currRevs = raw.crank.cumulativeRevolutions
-            val currTime = raw.crank.lastCrankEventTime
-
-            if (prevRevs != null && prevTime != null) {
-                val dRevs = calculateCrankRevsDelta(currRevs, prevRevs)
-                val dTime = calculateTimeDelta(currTime, prevTime)
-                crankRevsDelta = dRevs
-                crankTimeDelta = dTime
-
-                if (dTime > 0 && dRevs > 0) {
-                    val rpm = calculateCadenceRpm(dRevs, dTime)
-                    if (rpm != null) {
-                        cadenceRpm = rpm.coerceIn(0, 220)
-                    }
-                }
-            }
-            lastCrankRevs = currRevs
-            lastCrankTime = currTime
-        }
+        val wheel = processWheel(raw.wheel)
+        val crank = processCrank(raw.crank)
 
         return Result(
             hasWheel = raw.hasWheel,
             hasCrank = raw.hasCrank,
-            speedKmh = speedKmh,
-            distanceDeltaMeters = distanceDeltaM,
-            cadenceRpm = cadenceRpm,
-            wheelRevsDelta = wheelRevsDelta,
-            wheelTimeDelta = wheelTimeDelta,
-            crankRevsDelta = crankRevsDelta,
-            crankTimeDelta = crankTimeDelta
+            speedKmh = wheel.speedKmh,
+            distanceDeltaMeters = wheel.distanceDeltaMeters,
+            cadenceRpm = crank.cadenceRpm,
+            wheelRevsDelta = wheel.wheelRevsDelta,
+            wheelTimeDelta = wheel.wheelTimeDelta,
+            crankRevsDelta = crank.crankRevsDelta,
+            crankTimeDelta = crank.crankTimeDelta
         )
     }
 

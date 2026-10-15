@@ -10,6 +10,7 @@ import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.sensors.LocationTracker
 import com.velo.app.sensors.MockRideSimulator
 import com.velo.app.sensors.WearOsManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +52,24 @@ interface RideRepository {
     fun installWearOsCompanion()
 }
 
+/**
+ * Default implementation of [RideRepository] coordinating sensor telemetry, GPS tracking,
+ * wear companion status, and mock simulation.
+ *
+ * ## Thread-Safety Model & Owning Context
+ * - **Serial Pipeline Context ([pipelineDispatcher])**: All asynchronous telemetry streams
+ *   ([BleSensorManager.wheelSampleFlow], [LocationTracker.getLocationFlow], [BleSensorManager.powerFlow],
+ *   [BleSensorManager.cadenceFlow], heart rate, speed, and timer ticks) are processed sequentially
+ *   on a single-threaded serial dispatcher (`Dispatchers.Default.limitedParallelism(1)`). This guarantees
+ *   deterministic, non-interleaved updates to the telemetry accumulator and state flows.
+ * - **Tracking State Lock ([trackingLock])**: Protects lifecycle job handles ([locationJob],
+ *   [speedSensorJob], [timerJob]) and [lastLocation] across external caller threads ([startRide],
+ *   [pauseRide], [resumeRide], [finishRide], [resetRide]) and pipeline coroutines.
+ * - **Paired Devices Lock ([pairedDevicesLock])**: Protects [lastPairedDevices] cache diffing and
+ *   lookup between background settings flow collection and caller thread connection queries.
+ * - **Disconnected Sensors Set ([userDisconnectedSensors])**: Thread-safe [ConcurrentHashMap.newKeySet].
+ * - **State Flows**: Mutated safely via [MutableStateFlow.update] or [MutableStateFlow.value].
+ */
 class DefaultRideRepository(
     private val locationTracker: LocationTracker,
     private val bleSensorManager: BleSensorManager,
@@ -60,8 +79,17 @@ class DefaultRideRepository(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) : RideRepository {
 
+    private val pipelineDispatcher: CoroutineDispatcher =
+        scope.coroutineContext[CoroutineDispatcher]?.limitedParallelism(1)
+            ?: Dispatchers.Default.limitedParallelism(1)
+
+    private val trackingLock = Any()
+    private val pairedDevicesLock = Any()
+
     private val simulator = MockRideSimulator(scope)
     private val userDisconnectedSensors = ConcurrentHashMap.newKeySet<String>()
+
+    /** Cached mapping of paired BLE devices. Guarded by [pairedDevicesLock]. */
     @Volatile
     private var lastPairedDevices: Map<String, PairedBleDevice> = emptyMap()
 
@@ -109,9 +137,16 @@ class DefaultRideRepository(
 
     private val _useSimulator = MutableStateFlow(false)
 
+    /** Active location tracking job. Guarded by [trackingLock]. */
     private var locationJob: Job? = null
+
+    /** Active speed sensor collection job. Guarded by [trackingLock]. */
     private var speedSensorJob: Job? = null
+
+    /** Active 1Hz timer job. Guarded by [trackingLock]. */
     private var timerJob: Job? = null
+
+    /** Most recent GPS fix for distance delta calculation. Guarded by [trackingLock]. Owned by [pipelineDispatcher]. */
     private var lastLocation: Location? = null
 
     override val discoveredSensors: StateFlow<List<DiscoveredSensor>> = bleSensorManager.discoveredSensors
@@ -157,7 +192,7 @@ class DefaultRideRepository(
         wearOsManager.sendRideStatus(_rideStatus.value.name)
 
         // Collect BLE cadence
-        scope.launch {
+        scope.launch(pipelineDispatcher) {
             bleSensorManager.cadenceFlow.collect { cad ->
                 if (!_useSimulator.value) {
                     _realTelemetry.update {
@@ -168,15 +203,16 @@ class DefaultRideRepository(
         }
 
         // Collect BLE power
-        scope.launch {
+        scope.launch(pipelineDispatcher) {
             bleSensorManager.powerFlow.collect { watts ->
                 if (!_useSimulator.value) {
                     accumulator.onPowerSample(watts)
+                    val snap = accumulator.snapshot()
                     _realTelemetry.update { cur ->
                         cur.copy(
-                            powerWatts = accumulator.currentPowerWatts,
-                            maxPowerWatts = accumulator.maxPowerWatts,
-                            avgPowerWatts = accumulator.avgPowerWatts
+                            powerWatts = snap.currentPowerWatts,
+                            maxPowerWatts = snap.maxPowerWatts,
+                            avgPowerWatts = snap.avgPowerWatts
                         )
                     }
                 }
@@ -184,7 +220,7 @@ class DefaultRideRepository(
         }
 
         // Collect BLE & Wear OS heart rate
-        scope.launch {
+        scope.launch(pipelineDispatcher) {
             combine(bleSensorManager.heartRateFlow, wearOsManager.wearOsHeartRate) { bleHr, wearHr ->
                 if (bleHr > 0) bleHr else wearHr
             }.collect { hr ->
@@ -197,7 +233,7 @@ class DefaultRideRepository(
         }
 
         // Collect live BLE speed (for live speedometer display when idle or paused)
-        scope.launch {
+        scope.launch(pipelineDispatcher) {
             bleSensorManager.speedFlow.collect { speedKmh ->
                 if (!_useSimulator.value && shouldUseSpeedSensor()) {
                     if (_rideStatus.value != RideStatus.RECORDING) {
@@ -228,11 +264,14 @@ class DefaultRideRepository(
                 }
             }
 
-            scope.launch {
+            scope.launch(pipelineDispatcher) {
                 settingsRepository.pairedBleDevicesFlow.collect { savedDevices ->
                     val newDeviceMap = savedDevices.associateBy { normalizeAddress(it.address) }
-                    val previousDeviceMap = lastPairedDevices
-                    lastPairedDevices = newDeviceMap
+                    val previousDeviceMap = synchronized(pairedDevicesLock) {
+                        val prev = lastPairedDevices
+                        lastPairedDevices = newDeviceMap
+                        prev
+                    }
 
                     // 1. Disconnect removed devices
                     val removedAddresses = previousDeviceMap.keys - newDeviceMap.keys
@@ -280,24 +319,23 @@ class DefaultRideRepository(
         }
     }
 
-    private fun startTrackingRealData() {
+    private fun startTrackingRealData() = synchronized(trackingLock) {
         stopTrackingRealData()
         lastLocation = null
 
         // 1Hz accurate clock
-        timerJob = scope.launch {
+        timerJob = scope.launch(pipelineDispatcher) {
             while (isActive) {
                 delay(1000L)
                 if (_rideStatus.value == RideStatus.RECORDING) {
                     accumulator.onTimerTick()
+                    val snap = accumulator.snapshot()
                     _realTelemetry.update { cur ->
-                        val elapsed = accumulator.elapsedTimeSeconds
-                        val avgSpeed = accumulator.avgSpeedKmh
-                        val avgPower = accumulator.avgPowerWatts
                         cur.copy(
-                            elapsedTimeSeconds = elapsed,
-                            avgSpeedKmh = avgSpeed,
-                            avgPowerWatts = avgPower
+                            elapsedTimeSeconds = snap.elapsedTimeSeconds,
+                            avgSpeedKmh = snap.avgSpeedKmh,
+                            avgPowerWatts = snap.avgPowerWatts,
+                            maxPowerWatts = snap.maxPowerWatts
                         )
                     }
                 }
@@ -305,30 +343,35 @@ class DefaultRideRepository(
         }
 
         // Wheel sensor speed & distance accumulation: ONLY while RECORDING
-        speedSensorJob = scope.launch {
+        speedSensorJob = scope.launch(pipelineDispatcher) {
             bleSensorManager.wheelSampleFlow.collect { sample ->
                 if (_rideStatus.value != RideStatus.RECORDING) return@collect
                 if (!shouldUseSpeedSensor()) return@collect
 
                 accumulator.onWheelSample(sample)
+                val snap = accumulator.snapshot()
 
                 _realTelemetry.update { cur ->
                     cur.copy(
-                        speedKmh = accumulator.currentSpeedKmh,
-                        maxSpeedKmh = accumulator.maxSpeedKmh,
-                        distanceMeters = accumulator.distanceMeters,
-                        avgSpeedKmh = accumulator.avgSpeedKmh
+                        speedKmh = snap.currentSpeedKmh,
+                        maxSpeedKmh = snap.maxSpeedKmh,
+                        distanceMeters = snap.distanceMeters,
+                        avgSpeedKmh = snap.avgSpeedKmh
                     )
                 }
             }
         }
 
         // GPS collection: ONLY active while RECORDING
-        locationJob = scope.launch {
+        locationJob = scope.launch(pipelineDispatcher) {
             try {
                 locationTracker.getLocationFlow().collect { location ->
                     if (_rideStatus.value != RideStatus.RECORDING) return@collect
-                    val prev = lastLocation
+                    val prev = synchronized(trackingLock) {
+                        val p = lastLocation
+                        lastLocation = location
+                        p
+                    }
                     val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
                     var addedDistance = 0.0
 
@@ -349,22 +392,21 @@ class DefaultRideRepository(
                         accumulator.onAltitudeSample(location.altitude, verticalAccuracy)
                     }
 
-                    lastLocation = location
-
                     val useSensor = shouldUseSpeedSensor()
 
                     if (!useSensor) {
                         accumulator.onGpsUpdate(addedDistance, gpsSpeedKmh)
                     }
 
+                    val snap = accumulator.snapshot()
                     _realTelemetry.update { cur ->
-                        val activeSpeed = if (useSensor) cur.speedKmh else accumulator.currentSpeedKmh
+                        val activeSpeed = if (useSensor) cur.speedKmh else snap.currentSpeedKmh
                         cur.copy(
                             speedKmh = activeSpeed,
-                            maxSpeedKmh = accumulator.maxSpeedKmh,
-                            distanceMeters = accumulator.distanceMeters,
-                            avgSpeedKmh = accumulator.avgSpeedKmh,
-                            elevationGainMeters = accumulator.elevationGainMeters,
+                            maxSpeedKmh = snap.maxSpeedKmh,
+                            distanceMeters = snap.distanceMeters,
+                            avgSpeedKmh = snap.avgSpeedKmh,
+                            elevationGainMeters = snap.elevationGainMeters,
                             isGpsActive = true
                         )
                     }
@@ -375,7 +417,7 @@ class DefaultRideRepository(
         }
     }
 
-    private fun stopTrackingRealData() {
+    private fun stopTrackingRealData() = synchronized(trackingLock) {
         locationJob?.cancel()
         locationJob = null
         speedSensorJob?.cancel()
@@ -385,7 +427,7 @@ class DefaultRideRepository(
         lastLocation = null
     }
 
-    override fun startRide(useSimulator: Boolean) {
+    override fun startRide(useSimulator: Boolean) = synchronized(trackingLock) {
         _errorMessage.value = null
         _useSimulator.value = useSimulator
         if (_rideStatus.value == RideStatus.IDLE) {
@@ -406,7 +448,7 @@ class DefaultRideRepository(
         }
     }
 
-    override fun pauseRide() {
+    override fun pauseRide() = synchronized(trackingLock) {
         _rideStatus.value = RideStatus.PAUSED
         accumulator.setRideStatus(RideStatus.PAUSED)
         wearOsManager.sendRideStatus("PAUSED")
@@ -414,7 +456,7 @@ class DefaultRideRepository(
         stopTrackingRealData()
     }
 
-    override fun resumeRide(useSimulator: Boolean) {
+    override fun resumeRide(useSimulator: Boolean) = synchronized(trackingLock) {
         _errorMessage.value = null
         _useSimulator.value = useSimulator
         _rideStatus.value = RideStatus.RECORDING
@@ -432,7 +474,7 @@ class DefaultRideRepository(
         }
     }
 
-    override fun finishRide() {
+    override fun finishRide() = synchronized(trackingLock) {
         _rideStatus.value = RideStatus.FINISHED
         accumulator.setRideStatus(RideStatus.FINISHED)
         wearOsManager.sendRideStatus("FINISHED")
@@ -440,7 +482,7 @@ class DefaultRideRepository(
         stopTrackingRealData()
     }
 
-    override fun resetRide() {
+    override fun resetRide() = synchronized(trackingLock) {
         _errorMessage.value = null
         stopTrackingRealData()
         simulator.stop()
@@ -539,7 +581,7 @@ class DefaultRideRepository(
     override fun connectSensor(address: String) {
         val norm = normalizeAddress(address)
         userDisconnectedSensors.remove(norm)
-        val device = lastPairedDevices[norm]
+        val device = synchronized(pairedDevicesLock) { lastPairedDevices[norm] }
         if (device != null) {
             bleSensorManager.connectDevice(
                 address = device.address,

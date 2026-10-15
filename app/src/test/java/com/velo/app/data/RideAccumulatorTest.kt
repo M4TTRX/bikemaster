@@ -2,6 +2,10 @@ package com.velo.app.data
 
 import com.velo.app.model.RideStatus
 import com.velo.app.model.WheelSample
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -535,5 +539,27 @@ class RideAccumulatorTest {
         }
         val totalGain = accumulator.elevationGainMeters
         assertTrue("Total gain should be around 120m (60+60), was $totalGain", totalGain in 116.0f..124.0f)
+    }
+
+    @Test
+    fun concurrentStress10kSamplesGivesDeterministicTotals() = runBlocking {
+        accumulator.setRideStatus(RideStatus.RECORDING)
+
+        val coroutinesCount = 10
+        val samplesPerCoroutine = 1000
+        val sample = WheelSample(speedKmh = 25.0f, distanceDeltaM = 2.0)
+
+        val jobs = (1..coroutinesCount).map {
+            launch(Dispatchers.Default) {
+                repeat(samplesPerCoroutine) {
+                    accumulator.onWheelSample(sample)
+                }
+            }
+        }
+        jobs.joinAll()
+
+        assertEquals(20000.0, accumulator.distanceMeters, 0.0001)
+        assertEquals(25.0f, accumulator.currentSpeedKmh, 0.0001f)
+        assertEquals(25.0f, accumulator.maxSpeedKmh, 0.0001f)
     }
 }

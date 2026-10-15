@@ -6,61 +6,115 @@ import kotlin.math.max
 
 /**
  * Pure, unit-testable accumulator that consumes sensor and GPS telemetry events
- * and maintains ride distance, current speed, max speed, average speed, and elapsed time.
+ * and maintains ride distance, current speed, max speed, average speed, elevation gain, and elapsed time.
+ *
+ * ## Thread-Safety Model & Owning Context
+ * Every mutable metric field in this class is owned and protected by the instance monitor (`@Synchronized(this)`).
+ * All mutation functions ([setRideStatus], [onWheelSample], [onSpeedUpdate], [onGpsUpdate], [onPowerSample],
+ * [onTimerTick], [onAltitudeSample], [reset]) are `@Synchronized`, guaranteeing atomic updates, full memory
+ * visibility across threads, and serialized accumulation without lost updates or race conditions.
+ *
+ * Individual metric properties are marked `@Volatile` for safe single-field concurrent reads.
+ * For atomic, multi-field, self-consistent reads across metrics without torn state, callers should
+ * obtain a point-in-time [Snapshot] via [snapshot].
  */
 class RideAccumulator {
 
+    /**
+     * Point-in-time, immutable snapshot of all accumulator metrics captured atomically
+     * under the accumulator's synchronization lock.
+     */
+    data class Snapshot(
+        val rideStatus: RideStatus,
+        val distanceMeters: Double,
+        val currentSpeedKmh: Float,
+        val maxSpeedKmh: Float,
+        val avgSpeedKmh: Float,
+        val currentPowerWatts: Int,
+        val maxPowerWatts: Int,
+        val avgPowerWatts: Int,
+        val elevationGainMeters: Float,
+        val smoothedAltitudeMeters: Double?,
+        val energyJoules: Long,
+        val elapsedTimeSeconds: Long
+    )
+
+    /** Current ride state. Guarded by accumulator monitor (`@Synchronized(this)`), `@Volatile` for reads. */
     @Volatile
     var rideStatus: RideStatus = RideStatus.IDLE
         private set
 
+    /** Total accumulated ride distance in meters. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var distanceMeters: Double = 0.0
         private set
 
+    /** Current instantaneous speed in km/h. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var currentSpeedKmh: Float = 0.0f
         private set
 
+    /** Maximum recorded speed in km/h during RECORDING. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var maxSpeedKmh: Float = 0.0f
         private set
 
+    /**
+     * Average speed in km/h computed over non-paused elapsed time.
+     * Guarded by accumulator monitor (`@Synchronized(this)`).
+     */
     @Volatile
     var avgSpeedKmh: Float = 0.0f
         private set
 
+    /** Instantaneous power in watts. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var currentPowerWatts: Int = 0
         private set
 
+    /** Peak power in watts during RECORDING. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var maxPowerWatts: Int = 0
         private set
 
+    /**
+     * Average power in watts integrated over non-paused elapsed time.
+     * Guarded by accumulator monitor (`@Synchronized(this)`).
+     */
     @Volatile
     var avgPowerWatts: Int = 0
         private set
 
+    /** Total cumulative elevation gain in meters. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var elevationGainMeters: Float = 0.0f
         private set
 
+    /** Exponential moving average of altitude in meters. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var smoothedAltitudeMeters: Double? = null
         private set
 
+    /** Cumulative energy in Joules (watt-seconds). Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var energyJoules: Long = 0L
         private set
 
+    /** Elapsed active recording time in seconds. Guarded by accumulator monitor (`@Synchronized(this)`). */
     @Volatile
     var elapsedTimeSeconds: Long = 0L
         private set
 
+    /** Lowest altitude in current elevation cycle. Guarded by accumulator monitor (`@Synchronized(this)`). */
     private var altitudeValleyMeters: Double? = null
+
+    /** Highest altitude in current elevation cycle. Guarded by accumulator monitor (`@Synchronized(this)`). */
     private var altitudePeakMeters: Double? = null
+
+    /** Whether an active elevation climb is recognized. Guarded by accumulator monitor (`@Synchronized(this)`). */
     private var isClimbing: Boolean = false
+
+    /** Warm-up sample buffer for initial altitude averaging. Guarded by accumulator monitor (`@Synchronized(this)`). */
     private val altitudeInitBuffer = mutableListOf<Double>()
 
     companion object {
@@ -69,6 +123,26 @@ class RideAccumulator {
         const val MAX_VERTICAL_ACCURACY_METERS = 25.0f
         const val ALTITUDE_INIT_SAMPLE_COUNT = 5
     }
+
+    /**
+     * Captures an atomic, self-consistent snapshot of all accumulator metrics
+     * under the accumulator monitor lock.
+     */
+    @Synchronized
+    fun snapshot(): Snapshot = Snapshot(
+        rideStatus = rideStatus,
+        distanceMeters = distanceMeters,
+        currentSpeedKmh = currentSpeedKmh,
+        maxSpeedKmh = maxSpeedKmh,
+        avgSpeedKmh = avgSpeedKmh,
+        currentPowerWatts = currentPowerWatts,
+        maxPowerWatts = maxPowerWatts,
+        avgPowerWatts = avgPowerWatts,
+        elevationGainMeters = elevationGainMeters,
+        smoothedAltitudeMeters = smoothedAltitudeMeters,
+        energyJoules = energyJoules,
+        elapsedTimeSeconds = elapsedTimeSeconds
+    )
 
     @Synchronized
     fun setRideStatus(status: RideStatus) {
@@ -160,7 +234,11 @@ class RideAccumulator {
             maxPowerWatts = currentPowerWatts
         }
         updateAvgSpeed()
-        updateAvgPower()
+        avgPowerWatts = if (elapsedTimeSeconds > 0) {
+            (energyJoules / elapsedTimeSeconds).toInt()
+        } else {
+            0
+        }
     }
 
     private fun updateAvgSpeed() {
@@ -168,14 +246,6 @@ class RideAccumulator {
             ((distanceMeters / 1000.0) / (elapsedTimeSeconds / 3600.0)).toFloat()
         } else {
             0.0f
-        }
-    }
-
-    private fun updateAvgPower() {
-        avgPowerWatts = if (elapsedTimeSeconds > 0) {
-            (energyJoules / elapsedTimeSeconds).toInt()
-        } else {
-            0
         }
     }
 

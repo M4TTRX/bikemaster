@@ -20,6 +20,19 @@ import no.nordicsemi.android.ble.BleManager
 import no.nordicsemi.android.ble.observer.ConnectionObserver
 import java.util.UUID
 
+/**
+ * BLE Manager managing connection and GATT telemetry parsing for a single BLE sensor device.
+ *
+ * ## Thread-Safety Model & Owning Context
+ * - **Parsers ([cscParser], [powerParser])**: Guarded by [parserLock]. GATT notification callbacks
+ *   executing on Nordic BLE threads, timeout runnables executing on [Looper.getMainLooper], and lifecycle
+ *   resets all acquire [parserLock] before reading or mutating parser state.
+ * - **Reconnection State ([reconnectJob])**: Guarded by [reconnectLock] across connection attempts,
+ *   disconnections, and explicit closures.
+ * - **Hardware & Lifecycle State**: [isManualDisconnect], [currentDevice], [capabilitiesResolved],
+ *   [cscCharacteristic], [hrmCharacteristic], [powerCharacteristic], and [wheelCircumferenceMm] are
+ *   marked `@Volatile` for immediate cross-thread visibility.
+ */
 class SingleSensorBleManager(
     context: Context,
     wheelCircumferenceMm: Int = 2105,
@@ -37,10 +50,16 @@ class SingleSensorBleManager(
     private val onDetectedCapabilities: (Set<SensorDataType>) -> Unit = {}
 ) : BleManager(context) {
 
+    private val parserLock = Any()
+    private val reconnectLock = Any()
+
+    @Volatile
     var wheelCircumferenceMm: Int = wheelCircumferenceMm
         set(value) {
             field = value
-            cscParser.wheelCircumferenceMm = value
+            synchronized(parserLock) {
+                cscParser.wheelCircumferenceMm = value
+            }
         }
 
     private val cscParser = CscMeasurementParser(wheelCircumferenceMm)
@@ -61,14 +80,20 @@ class SingleSensorBleManager(
         val CYCLING_POWER_MEASUREMENT_UUID: UUID = UUID.fromString("00002A63-0000-1000-8000-00805f9b34fb")
     }
 
+    @Volatile
     private var cscCharacteristic: BluetoothGattCharacteristic? = null
+    @Volatile
     private var hrmCharacteristic: BluetoothGattCharacteristic? = null
+    @Volatile
     private var powerCharacteristic: BluetoothGattCharacteristic? = null
 
+    @Volatile
     private var capabilitiesResolved = false
 
+    @Volatile
     var isManualDisconnect = false
         private set
+    @Volatile
     var currentDevice: BluetoothDevice? = null
         private set
 
@@ -77,12 +102,16 @@ class SingleSensorBleManager(
 
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private val cadenceTimeoutRunnable = Runnable {
-        cscParser.clearCrankState()
-        powerParser.reset()
+        synchronized(parserLock) {
+            cscParser.clearCrankState()
+            powerParser.reset()
+        }
         onCadenceUpdate(0)
     }
     private val speedTimeoutRunnable = Runnable {
-        cscParser.clearWheelState()
+        synchronized(parserLock) {
+            cscParser.clearWheelState()
+        }
         onSpeedUpdate(0f, 0.0)
     }
     private val powerTimeoutRunnable = Runnable {
@@ -102,8 +131,10 @@ class SingleSensorBleManager(
             }
 
             override fun onDeviceReady(device: BluetoothDevice) {
-                reconnectJob?.cancel()
-                reconnectJob = null
+                synchronized(reconnectLock) {
+                    reconnectJob?.cancel()
+                    reconnectJob = null
+                }
                 onConnectionStateChange(true)
             }
 
@@ -112,8 +143,10 @@ class SingleSensorBleManager(
             override fun onDeviceDisconnected(device: BluetoothDevice, reason: Int) {
                 clearTimeouts()
                 capabilitiesResolved = false
-                cscParser.reset()
-                powerParser.reset()
+                synchronized(parserLock) {
+                    cscParser.reset()
+                    powerParser.reset()
+                }
                 onCadenceUpdate(0)
                 onSpeedUpdate(0f, 0.0)
                 onPowerUpdate(0)
@@ -127,8 +160,10 @@ class SingleSensorBleManager(
     fun startConnection(device: BluetoothDevice) {
         currentDevice = device
         isManualDisconnect = false
-        reconnectJob?.cancel()
-        reconnectJob = null
+        synchronized(reconnectLock) {
+            reconnectJob?.cancel()
+            reconnectJob = null
+        }
         connect(device)
             .useAutoConnect(false)
             .retry(3, 500)
@@ -137,22 +172,26 @@ class SingleSensorBleManager(
 
     private fun scheduleReconnect(device: BluetoothDevice) {
         if (isManualDisconnect) return
-        reconnectJob?.cancel()
-        reconnectJob = scope.launch {
-            delay(2500L)
-            if (!isManualDisconnect && !isConnected) {
-                connect(device)
-                    .useAutoConnect(false)
-                    .retry(2, 500)
-                    .enqueue()
+        synchronized(reconnectLock) {
+            reconnectJob?.cancel()
+            reconnectJob = scope.launch {
+                delay(2500L)
+                if (!isManualDisconnect && !isConnected) {
+                    connect(device)
+                        .useAutoConnect(false)
+                        .retry(2, 500)
+                        .enqueue()
+                }
             }
         }
     }
 
     fun closeClient() {
         isManualDisconnect = true
-        reconnectJob?.cancel()
-        reconnectJob = null
+        synchronized(reconnectLock) {
+            reconnectJob?.cancel()
+            reconnectJob = null
+        }
         clearTimeouts()
         try {
             disconnect().enqueue()
@@ -214,72 +253,77 @@ class SingleSensorBleManager(
         @Deprecated("Overriding Nordic BleManager deprecated method")
         @Suppress("DEPRECATION")
         override fun initialize() {
-            // 1. Cycling Speed and Cadence (0x1816)
-            cscCharacteristic?.let { char ->
-                setNotificationCallback(char).with { _, data ->
-                    val rawBytes = data.value
-                    val result = cscParser.parse(rawBytes)
-                    if (result != null) {
-                        // Dynamic capability detection for Decathlon / Van Rysel (single mode: speed OR cadence)
-                        val detected = mutableSetOf<SensorDataType>()
-                        if (result.hasWheel) detected.add(SensorDataType.SPEED)
-                        if (result.hasCrank) detected.add(SensorDataType.CADENCE)
-                        if (detected.isNotEmpty() && (!capabilitiesResolved ||
-                                (result.hasWheel != enabledDataTypes.contains(SensorDataType.SPEED) &&
-                                 result.hasCrank != enabledDataTypes.contains(SensorDataType.CADENCE)))) {
-                            capabilitiesResolved = true
-                            onDetectedCapabilities(detected)
-                        }
+            cscCharacteristic?.let { initCsc(it) }
+            hrmCharacteristic?.let { initHrm(it) }
+            powerCharacteristic?.let { initPower(it) }
+        }
 
-                        if (result.speedKmh != null && result.distanceDeltaMeters != null &&
-                            enabledDataTypes.contains(SensorDataType.SPEED)
-                        ) {
-                            onSpeedUpdate(result.speedKmh, result.distanceDeltaMeters)
-                            timeoutHandler.removeCallbacks(speedTimeoutRunnable)
-                            timeoutHandler.postDelayed(speedTimeoutRunnable, SPEED_TIMEOUT_MS)
-                        }
+        private fun initCsc(char: BluetoothGattCharacteristic) {
+            setNotificationCallback(char).with { _, data ->
+                val rawBytes = data.value
+                val result = synchronized(parserLock) {
+                    cscParser.parse(rawBytes)
+                }
+                if (result != null) {
+                    // Dynamic capability detection for Decathlon / Van Rysel (single mode: speed OR cadence)
+                    val detected = mutableSetOf<SensorDataType>()
+                    if (result.hasWheel) detected.add(SensorDataType.SPEED)
+                    if (result.hasCrank) detected.add(SensorDataType.CADENCE)
+                    if (detected.isNotEmpty() && (!capabilitiesResolved ||
+                            (result.hasWheel != enabledDataTypes.contains(SensorDataType.SPEED) &&
+                             result.hasCrank != enabledDataTypes.contains(SensorDataType.CADENCE)))) {
+                        capabilitiesResolved = true
+                        onDetectedCapabilities(detected)
+                    }
 
-                        if (result.cadenceRpm != null && enabledDataTypes.contains(SensorDataType.CADENCE)) {
-                            onCadenceUpdate(result.cadenceRpm)
-                            timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
-                            timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
-                        }
+                    if (result.speedKmh != null && result.distanceDeltaMeters != null &&
+                        enabledDataTypes.contains(SensorDataType.SPEED)
+                    ) {
+                        onSpeedUpdate(result.speedKmh, result.distanceDeltaMeters)
+                        timeoutHandler.removeCallbacks(speedTimeoutRunnable)
+                        timeoutHandler.postDelayed(speedTimeoutRunnable, SPEED_TIMEOUT_MS)
+                    }
+
+                    if (result.cadenceRpm != null && enabledDataTypes.contains(SensorDataType.CADENCE)) {
+                        onCadenceUpdate(result.cadenceRpm)
+                        timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
+                        timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
                     }
                 }
-                enableNotifications(char).enqueue()
             }
+            enableNotifications(char).enqueue()
+        }
 
-            // 2. Heart Rate Measurement (0x180D)
-            hrmCharacteristic?.let { char ->
-                setNotificationCallback(char).with { _, data ->
-                    val hr = HrmMeasurementParser.parseHeartRate(data.value)
-                    if (hr != null && enabledDataTypes.contains(SensorDataType.HEART_RATE)) {
-                        onHeartRateUpdate(hr)
+        private fun initHrm(char: BluetoothGattCharacteristic) {
+            setNotificationCallback(char).with { _, data ->
+                val hr = HrmMeasurementParser.parseHeartRate(data.value)
+                if (hr != null && enabledDataTypes.contains(SensorDataType.HEART_RATE)) {
+                    onHeartRateUpdate(hr)
+                }
+            }
+            enableNotifications(char).enqueue()
+        }
+
+        private fun initPower(char: BluetoothGattCharacteristic) {
+            setNotificationCallback(char).with { _, data ->
+                val result = synchronized(parserLock) {
+                    powerParser.parse(data.value)
+                }
+                if (result != null) {
+                    if (enabledDataTypes.contains(SensorDataType.POWER)) {
+                        onPowerUpdate(result.instantaneousPowerWatts)
+                        timeoutHandler.removeCallbacks(powerTimeoutRunnable)
+                        timeoutHandler.postDelayed(powerTimeoutRunnable, POWER_TIMEOUT_MS)
+                    }
+
+                    if (result.cadenceRpm != null && enabledDataTypes.contains(SensorDataType.CADENCE)) {
+                        onCadenceUpdate(result.cadenceRpm)
+                        timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
+                        timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
                     }
                 }
-                enableNotifications(char).enqueue()
             }
-
-            // 3. Cycling Power Measurement (0x1818)
-            powerCharacteristic?.let { char ->
-                setNotificationCallback(char).with { _, data ->
-                    val result = powerParser.parse(data.value)
-                    if (result != null) {
-                        if (enabledDataTypes.contains(SensorDataType.POWER)) {
-                            onPowerUpdate(result.instantaneousPowerWatts)
-                            timeoutHandler.removeCallbacks(powerTimeoutRunnable)
-                            timeoutHandler.postDelayed(powerTimeoutRunnable, POWER_TIMEOUT_MS)
-                        }
-
-                        if (result.cadenceRpm != null && enabledDataTypes.contains(SensorDataType.CADENCE)) {
-                            onCadenceUpdate(result.cadenceRpm)
-                            timeoutHandler.removeCallbacks(cadenceTimeoutRunnable)
-                            timeoutHandler.postDelayed(cadenceTimeoutRunnable, CADENCE_TIMEOUT_MS)
-                        }
-                    }
-                }
-                enableNotifications(char).enqueue()
-            }
+            enableNotifications(char).enqueue()
         }
 
         override fun onServicesInvalidated() {
@@ -287,8 +331,10 @@ class SingleSensorBleManager(
             hrmCharacteristic = null
             powerCharacteristic = null
             capabilitiesResolved = false
-            cscParser.reset()
-            powerParser.reset()
+            synchronized(parserLock) {
+                cscParser.reset()
+                powerParser.reset()
+            }
             clearTimeouts()
             onCadenceUpdate(0)
             onSpeedUpdate(0f, 0.0)
