@@ -1,5 +1,6 @@
 package com.velo.app.sensors
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -215,8 +216,14 @@ class WearOsManager internal constructor(
                         val helper = RemoteActivityHelper(ctx)
                         helper.startRemoteActivity(watchIntent, node.id)
                         Log.d(TAG, "installCompanionApp: sent remote activity to node ${node.displayName}")
-                    } catch (e: Exception) {
-                        Log.e(TAG, "installCompanionApp failed on node ${node.id}", e)
+                    } catch (e: SecurityException) {
+                        Log.e(TAG, "SecurityException sending remote activity to node ${node.id}", e)
+                    } catch (e: IllegalStateException) {
+                        Log.e(TAG, "IllegalStateException sending remote activity to node ${node.id}", e)
+                    } catch (e: ActivityNotFoundException) {
+                        Log.e(TAG, "ActivityNotFoundException sending remote activity to node ${node.id}", e)
+                    } catch (e: IllegalArgumentException) {
+                        Log.e(TAG, "IllegalArgumentException sending remote activity to node ${node.id}", e)
                     }
                 }
             }
@@ -228,11 +235,20 @@ class WearOsManager internal constructor(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             ctx.startActivity(phoneIntent)
-        } catch (e: Exception) {
-            val fallbackIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "Play Store app not found, opening web URL fallback: $webUri", e)
+            try {
+                val fallbackIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                ctx.startActivity(fallbackIntent)
+            } catch (fallbackEx: ActivityNotFoundException) {
+                Log.e(TAG, "No browser available to open web URL: $webUri", fallbackEx)
+            } catch (fallbackEx: SecurityException) {
+                Log.e(TAG, "SecurityException opening web URL: $webUri", fallbackEx)
             }
-            ctx.startActivity(fallbackIntent)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "SecurityException opening Play Store for companion app", e)
         }
     }
 

@@ -1,6 +1,7 @@
 package com.velo.app.data
 
 import android.location.Location
+import android.util.Log
 import com.velo.app.model.RideStatus
 import com.velo.app.model.RideTelemetry
 import com.velo.app.model.SensorDataType
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+
+private const val TAG = "DefaultRideRepository"
 
 interface RideRepository {
     val telemetry: StateFlow<RideTelemetry>
@@ -307,6 +310,10 @@ class DefaultRideRepository(
                 }
             }
         }
+
+        bleSensorManager.onError = { errorMsg ->
+            reportError(errorMsg)
+        }
     }
 
     private fun shouldUseSpeedSensor(): Boolean {
@@ -412,6 +419,7 @@ class DefaultRideRepository(
                     }
                 }
             } catch (e: SecurityException) {
+                Log.w(TAG, "Location permission denied while tracking ride", e)
                 reportError("Location permission denied: ${e.localizedMessage ?: "Permission missing"}")
             }
         }

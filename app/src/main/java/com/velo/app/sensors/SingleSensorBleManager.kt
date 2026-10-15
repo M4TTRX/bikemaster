@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.velo.app.model.SensorDataType
 import com.velo.app.sensors.parser.CscMeasurementParser
 import com.velo.app.sensors.parser.CyclingPowerMeasurementParser
@@ -19,6 +20,8 @@ import kotlinx.coroutines.launch
 import no.nordicsemi.android.ble.BleManager
 import no.nordicsemi.android.ble.observer.ConnectionObserver
 import java.util.UUID
+
+private const val TAG = "SingleSensorBleManager"
 
 /**
  * BLE Manager managing connection and GATT telemetry parsing for a single BLE sensor device.
@@ -195,13 +198,17 @@ class SingleSensorBleManager(
         clearTimeouts()
         try {
             disconnect().enqueue()
-        } catch (e: Exception) {
-            // Ignore
+        } catch (e: SecurityException) {
+            Log.w(TAG, "SecurityException disconnecting sensor", e)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "IllegalStateException disconnecting sensor", e)
         }
         try {
             close()
-        } catch (e: Exception) {
-            // Ignore
+        } catch (e: SecurityException) {
+            Log.w(TAG, "SecurityException closing sensor GATT", e)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "IllegalStateException closing sensor GATT", e)
         }
     }
 

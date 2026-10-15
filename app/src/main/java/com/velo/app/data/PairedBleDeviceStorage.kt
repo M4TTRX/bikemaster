@@ -1,7 +1,9 @@
 package com.velo.app.data
 
+import android.util.Log
 import androidx.annotation.Keep
 import com.velo.app.model.SensorDataType
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -17,6 +19,7 @@ data class PairedBleDevice(
 )
 
 object PairedBleDeviceStorage {
+    private const val TAG = "PairedBleDeviceStorage"
     const val MAX_NAME_LENGTH = 32
     val MAC_ADDRESS_REGEX = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
 
@@ -111,8 +114,10 @@ object PairedBleDeviceStorage {
                     )
                 }
                 return null
-            } catch (e: Exception) {
-                // Fall through to legacy parsing in case of unexpected JSON failure
+            } catch (e: SerializationException) {
+                Log.w(TAG, "Failed to parse paired device JSON, falling back to legacy format: ${e.message}")
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Invalid argument decoding paired device JSON, falling back to legacy format: ${e.message}")
             }
         }
 
@@ -157,7 +162,8 @@ object PairedBleDeviceStorage {
                     enabledDataTypes = caps
                 )
             } else null
-        } catch (e: Exception) {
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Failed to parse legacy paired device string: $encoded", e)
             null
         }
     }
@@ -165,9 +171,12 @@ object PairedBleDeviceStorage {
     private fun parseCapabilities(raw: String): Set<SensorDataType> {
         return raw.split(",")
             .mapNotNull { token ->
+                val trimmed = token.trim()
+                if (trimmed.isEmpty()) return@mapNotNull null
                 try {
-                    SensorDataType.valueOf(token.trim())
-                } catch (e: Exception) {
+                    SensorDataType.valueOf(trimmed)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Unknown sensor data type token '$trimmed' encountered during capability parsing", e)
                     null
                 }
             }

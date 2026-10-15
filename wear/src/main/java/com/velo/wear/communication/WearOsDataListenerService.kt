@@ -3,6 +3,7 @@ package com.velo.wear.communication
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -65,15 +66,21 @@ class WearOsDataListenerService : WearableListenerService() {
         try {
             startActivity(launchIntent)
             Log.d(TAG, "Direct startActivity succeeded")
-        } catch (e: Throwable) {
-            Log.w(TAG, "Direct startActivity failed, falling back to notification", e)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "Direct startActivity failed: activity not found, falling back to notification", e)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Direct startActivity failed: security exception, falling back to notification", e)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "Direct startActivity failed: illegal state, falling back to notification", e)
         }
 
         // Post high-priority notification so the user can tap to open companion if direct launch was restricted
         try {
             showCompanionNotification(launchIntent)
-        } catch (e: Throwable) {
-            Log.w(TAG, "showCompanionNotification failed", e)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "SecurityException posting companion notification", e)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "IllegalStateException posting companion notification", e)
         }
     }
 

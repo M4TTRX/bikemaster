@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.os.Looper
+import android.util.Log
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -13,6 +14,8 @@ import com.google.android.gms.location.Priority
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+
+private const val TAG = "LocationTracker"
 
 open class LocationTracker internal constructor(
     private val context: Context? = null,
@@ -51,6 +54,7 @@ open class LocationTracker internal constructor(
                 Looper.getMainLooper()
             )
         } catch (e: SecurityException) {
+            Log.e(TAG, "SecurityException requesting location updates", e)
             close(e)
         }
 

@@ -147,16 +147,26 @@ class RideTrackingService : Service() {
                     ServiceCompat.startForeground(this, NOTIFICATION_ID, initialNotification, serviceType)
                     startTelemetryObservation()
                 } catch (e: SecurityException) {
-                    Log.e(TAG, "SecurityException starting foreground service", e)
+                    Log.e(TAG, "SecurityException starting foreground service (type $serviceType)", e)
                     val repo = (application as? VeloApplication)?.rideRepository
-                    repo?.reportError("Permission error starting ride service: ${e.localizedMessage ?: "Missing permissions"}")
+                    val msg = e.localizedMessage ?: "Missing permissions"
+                    repo?.reportError("Permission error starting ride service: $msg")
                     repo?.pauseRide()
                     stopSelf()
                     return START_NOT_STICKY
-                } catch (e: Throwable) {
-                    Log.e(TAG, "Unexpected error starting foreground service", e)
+                } catch (e: IllegalStateException) {
+                    Log.e(TAG, "IllegalStateException starting foreground service", e)
                     val repo = (application as? VeloApplication)?.rideRepository
-                    repo?.reportError("Failed to start ride service: ${e.localizedMessage ?: "Unknown error"}")
+                    val msg = e.localizedMessage ?: "Not allowed"
+                    repo?.reportError("Cannot start tracking service in background: $msg")
+                    repo?.pauseRide()
+                    stopSelf()
+                    return START_NOT_STICKY
+                } catch (e: IllegalArgumentException) {
+                    Log.e(TAG, "IllegalArgumentException starting foreground service", e)
+                    val repo = (application as? VeloApplication)?.rideRepository
+                    val msg = e.localizedMessage ?: "Invalid arguments"
+                    repo?.reportError("Failed to start ride service: $msg")
                     repo?.pauseRide()
                     stopSelf()
                     return START_NOT_STICKY

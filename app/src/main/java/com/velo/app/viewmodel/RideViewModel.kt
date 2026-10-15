@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+private const val TAG = "RideViewModel"
+
 class RideViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsRepository =
@@ -211,11 +213,17 @@ class RideViewModel(application: Application) : AndroidViewModel(application) {
                 getApplication<Application>().startService(intent)
             }
         } catch (e: SecurityException) {
-            Log.e("RideViewModel", "SecurityException starting RideTrackingService", e)
-            rideRepository.reportError("Permission denied: ${e.localizedMessage ?: "Missing required permissions"}")
-        } catch (e: Exception) {
-            Log.e("RideViewModel", "Failed to start RideTrackingService", e)
-            rideRepository.reportError("Unable to start tracking service: ${e.localizedMessage ?: "Unknown error"}")
+            Log.e(TAG, "SecurityException starting service for action $action", e)
+            val msg = e.localizedMessage ?: "Missing required permissions"
+            rideRepository.reportError("Permission denied: $msg")
+        } catch (e: IllegalStateException) {
+            Log.e(TAG, "IllegalStateException starting service for action $action", e)
+            val msg = e.localizedMessage ?: "Not allowed"
+            rideRepository.reportError("Cannot start service in background: $msg")
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "IllegalArgumentException starting service for action $action", e)
+            val msg = e.localizedMessage ?: "Invalid service arguments"
+            rideRepository.reportError("Unable to start tracking service: $msg")
         }
     }
 }

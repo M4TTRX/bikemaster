@@ -326,4 +326,20 @@ class PairedBleDeviceStorageTest {
         val finalList = repository.pairedBleDevicesFlow.first()
         assertEquals(3, finalList.size)
     }
+
+    @Test
+    fun testDeserializeMalformedJsonReturnsNull() {
+        val malformedJson = "{\"address\":\"AA:BB:CC:DD:EE:FF\",\"name\":12345"
+        val result = PairedBleDeviceStorage.deserialize(malformedJson)
+        assertNull(result)
+    }
+
+    @Test
+    fun testDeserializeLegacyWithInvalidCapabilitySkipsUnknown() {
+        val legacy = "AA:BB:CC:DD:EE:FF|My Sensor|SPEED,BOGUS_TYPE,CADENCE|CADENCE"
+        val result = PairedBleDeviceStorage.deserialize(legacy)
+        assertNotNull(result)
+        assertEquals(setOf(SensorDataType.SPEED, SensorDataType.CADENCE), result?.detectedCapabilities)
+        assertEquals(setOf(SensorDataType.CADENCE), result?.enabledDataTypes)
+    }
 }

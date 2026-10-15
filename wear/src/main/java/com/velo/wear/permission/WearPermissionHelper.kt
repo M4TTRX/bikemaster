@@ -89,10 +89,10 @@ object WearPermissionHelper {
             Log.w(TAG, "Application details settings not found", e)
             try {
                 context.startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (ignored: ActivityNotFoundException) {
-                Log.e(TAG, "System settings not found", ignored)
-            } catch (ignored: SecurityException) {
-                Log.e(TAG, "Security exception opening system settings", ignored)
+            } catch (innerNotFound: ActivityNotFoundException) {
+                Log.e(TAG, "System settings not found", innerNotFound)
+            } catch (innerSecurity: SecurityException) {
+                Log.e(TAG, "Security exception opening system settings", innerSecurity)
             }
         } catch (e: SecurityException) {
             Log.e(TAG, "Security exception opening app details settings", e)

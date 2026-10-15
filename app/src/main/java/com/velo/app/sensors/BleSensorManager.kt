@@ -10,6 +10,7 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.WheelSample
@@ -28,6 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+
+private const val TAG = "BleSensorManager"
 
 open class BleSensorManager(private val context: Context? = null) {
 
@@ -108,9 +111,37 @@ open class BleSensorManager(private val context: Context? = null) {
             // Sensor models & signatures
             "s3+", "c406", "bk467", "c50", "hrm808", "hrm-pro", "hrm dual", "kickr", "tacx"
         )
+
+        private val DEMO_SENSORS = listOf(
+            DiscoveredSensor(
+                name = "Decathlon Dual SPD/CAD",
+                address = "D4:36:39:84:B2:C1",
+                rssi = -58,
+                detectedCapabilities = setOf(SensorDataType.SPEED, SensorDataType.CADENCE)
+            ),
+            DiscoveredSensor(
+                name = "Stages Power L",
+                address = "F1:22:33:44:55:66",
+                rssi = -60,
+                detectedCapabilities = setOf(SensorDataType.POWER, SensorDataType.CADENCE)
+            ),
+            DiscoveredSensor(
+                name = "Wahoo SPEED & CADENCE",
+                address = "C4:7D:CC:12:34:56",
+                rssi = -62,
+                detectedCapabilities = setOf(SensorDataType.SPEED, SensorDataType.CADENCE)
+            ),
+            DiscoveredSensor(
+                name = "Polar H10 9A28B1",
+                address = "00:22:D0:9A:28:B1",
+                rssi = -55,
+                detectedCapabilities = setOf(SensorDataType.HEART_RATE)
+            )
+        )
     }
 
     var onCapabilitiesResolved: ((address: String, detected: Set<SensorDataType>, enabled: Set<SensorDataType>) -> Unit)? = null
+    var onError: ((String) -> Unit)? = null
 
     fun setWheelCircumference(circumferenceMm: Int) {
         currentWheelCircumferenceMm = circumferenceMm
@@ -150,30 +181,112 @@ open class BleSensorManager(private val context: Context? = null) {
         _isHeartRateConnected.value = hasHr
     }
 
-    private fun hasScanPermission(): Boolean {
+    private fun hasPermission(permission: String): Boolean {
         val ctx = context ?: return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ContextCompat.checkSelfPermission(
-                ctx,
-                Manifest.permission.BLUETOOTH_SCAN
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
+            ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
+        } else if (permission == Manifest.permission.BLUETOOTH_SCAN) {
             ContextCompat.checkSelfPermission(
                 ctx,
                 Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
         }
     }
 
-    private fun hasConnectPermission(): Boolean {
-        val ctx = context ?: return false
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ContextCompat.checkSelfPermission(
-                ctx,
-                Manifest.permission.BLUETOOTH_CONNECT
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
+    private fun createScanCallback(isMockEnabled: Boolean): ScanCallback {
+        return object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                val device = result.device
+                val rawName = try {
+                    if (hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) device.name else null
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "SecurityException reading device.name for ${device.address}", e)
+                    null
+                } ?: result.scanRecord?.deviceName
+
+                val address = device.address
+                val rssi = result.rssi
+                val serviceUuids = result.scanRecord?.serviceUuids?.map { it.uuid } ?: emptyList()
+
+                val lowerName = rawName?.lowercase() ?: ""
+
+                // 1. Strictly exclude known non-sensor devices (audio, TVs, printers, cars, etc.)
+                if (EXCLUDED_DEVICE_KEYWORDS.any { lowerName.contains(it) }) {
+                    return
+                }
+
+                // 2. Identify capabilities from advertised services or brand signatures
+                val detectedCapabilities = mutableSetOf<SensorDataType>()
+                if (serviceUuids.contains(SingleSensorBleManager.HRM_SERVICE_UUID) ||
+                    listOf("heart", "hrm", "polar", "tickr", "whoop", "h10", "h9", "h7", "moofit", "coospo h", "hrm808", "hrm-pro", "hrm dual").any { lowerName.contains(it) }
+                ) {
+                    detectedCapabilities.add(SensorDataType.HEART_RATE)
+                }
+
+                if (serviceUuids.contains(SingleSensorBleManager.CSC_SERVICE_UUID) ||
+                    listOf(
+                        "speed", "cadence", "csc", "magene", "duotrap", "s3+", "c406", "bk467", "c50",
+                        "decathlon", "btwin", "b'twin", "van rysel", "vanrysel", "triban", "elops", "rockrider", "geonaute"
+                    ).any { lowerName.contains(it) }
+                ) {
+                    val hasSpeedHint = lowerName.contains("speed") || lowerName.contains("spd")
+                    val hasCadenceHint = lowerName.contains("cadence") || lowerName.contains("cad")
+                    if (hasSpeedHint && !hasCadenceHint) {
+                        detectedCapabilities.add(SensorDataType.SPEED)
+                    } else if (hasCadenceHint && !hasSpeedHint) {
+                        detectedCapabilities.add(SensorDataType.CADENCE)
+                    } else {
+                        detectedCapabilities.add(SensorDataType.SPEED)
+                        detectedCapabilities.add(SensorDataType.CADENCE)
+                    }
+                }
+
+                if (serviceUuids.contains(SingleSensorBleManager.CYCLING_POWER_SERVICE_UUID) ||
+                    listOf("power", "stages", "assioma", "4iiii", "quarq", "rotor", "favero", "inpeak", "srm").any { lowerName.contains(it) }
+                ) {
+                    detectedCapabilities.add(SensorDataType.POWER)
+                    detectedCapabilities.add(SensorDataType.CADENCE)
+                }
+
+                val isCyclingBrand = CYCLING_BRAND_WHITELIST.any { lowerName.contains(it) }
+
+                // If recognized as cycling brand but specific capabilities weren't in advertising packet, default to speed & cadence for preview
+                if (isCyclingBrand && detectedCapabilities.isEmpty()) {
+                    detectedCapabilities.add(SensorDataType.SPEED)
+                    detectedCapabilities.add(SensorDataType.CADENCE)
+                }
+
+                // 3. ALLOW unknown devices as long as they have a name or advertised services (filter out blank ghost noise)
+                val hasName = rawName?.isNotBlank() == true
+                val hasServices = serviceUuids.isNotEmpty()
+                if (!hasName && !hasServices) {
+                    return
+                }
+
+                val cleanName = rawName?.takeIf { it.isNotBlank() } ?: "BLE Sensor (${address.takeLast(5)})"
+                val discovered = DiscoveredSensor(cleanName, address, rssi, detectedCapabilities)
+
+                _discoveredSensors.update { list ->
+                    val existingIndex = list.indexOfFirst { it.address == address }
+                    if (existingIndex >= 0) {
+                        val existing = list[existingIndex]
+                        val mergedCaps = existing.detectedCapabilities + detectedCapabilities
+                        list.toMutableList().apply { set(existingIndex, discovered.copy(detectedCapabilities = mergedCaps)) }
+                    } else {
+                        list + discovered
+                    }
+                }
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                Log.e(TAG, "BLE scan failed with error code $errorCode")
+                onError?.invoke("Bluetooth scan failed (error code $errorCode)")
+                if (!com.velo.app.util.isRunningOnEmulator() && !isMockEnabled) {
+                    _isScanning.value = false
+                }
+            }
         }
     }
 
@@ -182,115 +295,22 @@ open class BleSensorManager(private val context: Context? = null) {
         _discoveredSensors.value = emptyList()
         _isScanning.value = true
 
+        val isReal = !com.velo.app.util.isRunningOnEmulator() && !isMockEnabled
         val adapter = bluetoothAdapter
-        val scanner: BluetoothLeScanner? = if (adapter?.isEnabled == true && hasScanPermission()) {
-            adapter.bluetoothLeScanner
-        } else {
-            null
-        }
+        val isPermitted = hasPermission(Manifest.permission.BLUETOOTH_SCAN)
+        val scanner = if (adapter?.isEnabled == true && isPermitted) adapter.bluetoothLeScanner else null
 
         if (scanner != null) {
-            val callback = object : ScanCallback() {
-                override fun onScanResult(callbackType: Int, result: ScanResult) {
-                    val device = result.device
-                    val rawName = try {
-                        if (hasConnectPermission()) device.name else null
-                    } catch (e: SecurityException) {
-                        null
-                    } ?: result.scanRecord?.deviceName
-
-                    val address = device.address
-                    val rssi = result.rssi
-                    val serviceUuids = result.scanRecord?.serviceUuids?.map { it.uuid } ?: emptyList()
-
-                    val lowerName = rawName?.lowercase() ?: ""
-
-                    // 1. Strictly exclude known non-sensor devices (audio, TVs, printers, cars, etc.)
-                    if (EXCLUDED_DEVICE_KEYWORDS.any { lowerName.contains(it) }) {
-                        return
-                    }
-
-                    // 2. Identify capabilities from advertised services or brand signatures
-                    val detectedCapabilities = mutableSetOf<SensorDataType>()
-                    if (serviceUuids.contains(SingleSensorBleManager.HRM_SERVICE_UUID) ||
-                        listOf("heart", "hrm", "polar", "tickr", "whoop", "h10", "h9", "h7", "moofit", "coospo h", "hrm808", "hrm-pro", "hrm dual").any { lowerName.contains(it) }
-                    ) {
-                        detectedCapabilities.add(SensorDataType.HEART_RATE)
-                    }
-
-                    if (serviceUuids.contains(SingleSensorBleManager.CSC_SERVICE_UUID) ||
-                        listOf(
-                            "speed", "cadence", "csc", "magene", "duotrap", "s3+", "c406", "bk467", "c50",
-                            "decathlon", "btwin", "b'twin", "van rysel", "vanrysel", "triban", "elops", "rockrider", "geonaute"
-                        ).any { lowerName.contains(it) }
-                    ) {
-                        val hasSpeedHint = lowerName.contains("speed") || lowerName.contains("spd")
-                        val hasCadenceHint = lowerName.contains("cadence") || lowerName.contains("cad")
-                        if (hasSpeedHint && !hasCadenceHint) {
-                            detectedCapabilities.add(SensorDataType.SPEED)
-                        } else if (hasCadenceHint && !hasSpeedHint) {
-                            detectedCapabilities.add(SensorDataType.CADENCE)
-                        } else {
-                            detectedCapabilities.add(SensorDataType.SPEED)
-                            detectedCapabilities.add(SensorDataType.CADENCE)
-                        }
-                    }
-
-                    if (serviceUuids.contains(SingleSensorBleManager.CYCLING_POWER_SERVICE_UUID) ||
-                        listOf("power", "stages", "assioma", "4iiii", "quarq", "rotor", "favero", "inpeak", "srm").any { lowerName.contains(it) }
-                    ) {
-                        detectedCapabilities.add(SensorDataType.POWER)
-                        detectedCapabilities.add(SensorDataType.CADENCE)
-                    }
-
-                    val isCyclingBrand = CYCLING_BRAND_WHITELIST.any { lowerName.contains(it) }
-
-                    // If recognized as cycling brand but specific capabilities weren't in advertising packet, default to speed & cadence for preview
-                    if (isCyclingBrand && detectedCapabilities.isEmpty()) {
-                        detectedCapabilities.add(SensorDataType.SPEED)
-                        detectedCapabilities.add(SensorDataType.CADENCE)
-                    }
-
-                    // 3. ALLOW unknown devices as long as they have a name or advertised services (filter out blank ghost noise)
-                    val hasName = rawName?.isNotBlank() == true
-                    val hasServices = serviceUuids.isNotEmpty()
-                    if (!hasName && !hasServices) {
-                        return
-                    }
-
-                    val cleanName = rawName?.takeIf { it.isNotBlank() } ?: "BLE Sensor (${address.takeLast(5)})"
-                    val discovered = DiscoveredSensor(cleanName, address, rssi, detectedCapabilities)
-
-                    _discoveredSensors.update { list ->
-                        val existingIndex = list.indexOfFirst { it.address == address }
-                        if (existingIndex >= 0) {
-                            val existing = list[existingIndex]
-                            val mergedCaps = existing.detectedCapabilities + detectedCapabilities
-                            list.toMutableList().apply { set(existingIndex, discovered.copy(detectedCapabilities = mergedCaps)) }
-                        } else {
-                            list + discovered
-                        }
-                    }
-                }
-
-                override fun onScanFailed(errorCode: Int) {
-                    if (!com.velo.app.util.isRunningOnEmulator() && !isMockEnabled) {
-                        _isScanning.value = false
-                    }
-                }
-            }
+            val callback = createScanCallback(isMockEnabled)
             scanCallback = callback
-
-            try {
-                val settings = ScanSettings.Builder()
-                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                    .build()
-                scanner.startScan(BleScanFilters.createCyclingScanFilters(), settings, callback)
-            } catch (e: SecurityException) {
-                if (!com.velo.app.util.isRunningOnEmulator() && !isMockEnabled) {
-                    _isScanning.value = false
-                }
+            if (!BleScanFilters.startLowLatencyScan(scanner, callback, onError) && isReal) {
+                _isScanning.value = false
             }
+        } else if (isReal) {
+            val error = BleScanFilters.getScanPreconditionError(adapter, isPermitted)
+            Log.w(TAG, error)
+            onError?.invoke(error)
+            _isScanning.value = false
         }
 
         // Auto-lower scan mode to SCAN_MODE_BALANCED after 5 seconds, fallback to unfiltered if no sensors found,
@@ -302,7 +322,7 @@ open class BleSensorManager(private val context: Context? = null) {
                     scanner = scanner,
                     activeCallback = scanCallback,
                     isScanning = _isScanning.value,
-                    hasPermission = hasScanPermission(),
+                    hasPermission = hasPermission(Manifest.permission.BLUETOOTH_SCAN),
                     hasDiscoveredSensors = _discoveredSensors.value.isNotEmpty()
                 )
             }
@@ -312,37 +332,11 @@ open class BleSensorManager(private val context: Context? = null) {
         }
 
         // If running on emulator and no real sensors detected after 3 seconds, inject simulated devices
-        if (isMockEnabled || com.velo.app.util.isRunningOnEmulator()) {
+        if (!isReal) {
             scope.launch {
                 delay(3000L)
                 if (_discoveredSensors.value.isEmpty() && _isScanning.value) {
-                    val demoSensors = listOf(
-                        DiscoveredSensor(
-                            name = "Decathlon Dual SPD/CAD",
-                            address = "D4:36:39:84:B2:C1",
-                            rssi = -58,
-                            detectedCapabilities = setOf(SensorDataType.SPEED, SensorDataType.CADENCE)
-                        ),
-                        DiscoveredSensor(
-                            name = "Stages Power L",
-                            address = "F1:22:33:44:55:66",
-                            rssi = -60,
-                            detectedCapabilities = setOf(SensorDataType.POWER, SensorDataType.CADENCE)
-                        ),
-                        DiscoveredSensor(
-                            name = "Wahoo SPEED & CADENCE",
-                            address = "C4:7D:CC:12:34:56",
-                            rssi = -62,
-                            detectedCapabilities = setOf(SensorDataType.SPEED, SensorDataType.CADENCE)
-                        ),
-                        DiscoveredSensor(
-                            name = "Polar H10 9A28B1",
-                            address = "00:22:D0:9A:28:B1",
-                            rssi = -55,
-                            detectedCapabilities = setOf(SensorDataType.HEART_RATE)
-                        )
-                    )
-                    _discoveredSensors.value = demoSensors
+                    _discoveredSensors.value = DEMO_SENSORS
                     _isScanning.value = false
                 }
             }
@@ -355,13 +349,13 @@ open class BleSensorManager(private val context: Context? = null) {
         synchronized(scanLock) {
             scanCallback?.let { callback ->
                 try {
-                    if (hasScanPermission()) {
+                    if (hasPermission(Manifest.permission.BLUETOOTH_SCAN)) {
                         bluetoothAdapter?.bluetoothLeScanner?.stopScan(callback)
                     }
                 } catch (e: SecurityException) {
-                    // Ignore scanner stop security exceptions
-                } catch (e: Exception) {
-                    // Ignore scanner stop exceptions
+                    Log.w(TAG, "SecurityException stopping BLE scan", e)
+                } catch (e: IllegalStateException) {
+                    Log.w(TAG, "IllegalStateException stopping BLE scan", e)
                 }
                 scanCallback = null
             }
@@ -380,7 +374,7 @@ open class BleSensorManager(private val context: Context? = null) {
         )
     ) {
         val adapter = bluetoothAdapter ?: return
-        if (!hasConnectPermission()) return
+        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) return
 
         val effectiveEnabledTypes = if (enabledDataTypes.isEmpty()) {
             setOf(
@@ -409,6 +403,7 @@ open class BleSensorManager(private val context: Context? = null) {
         val device = try {
             adapter.getRemoteDevice(address)
         } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Invalid Bluetooth MAC address '$address' (treating as simulated): ${e.message}")
             // Simulated MAC on emulator
             if (effectiveEnabledTypes.contains(SensorDataType.SPEED)) _isSpeedConnected.value = true
             if (effectiveEnabledTypes.contains(SensorDataType.CADENCE)) _isCadenceConnected.value = true

@@ -97,6 +97,9 @@ class WearCopilotManager internal constructor(
             } catch (e: SecurityException) {
                 Log.w(TAG, "Permission denied registering HR sensor listener", e)
                 isSensorRegistered = false
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "IllegalStateException registering HR sensor listener", e)
+                isSensorRegistered = false
             }
         }
     }

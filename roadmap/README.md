@@ -55,7 +55,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [019](tickets/019-validate-wear-payloads.md) | Validate Wear Data Layer payloads | security | P2 | done | S6 |
 | [020](tickets/020-ble-scan-filters.md) | Use BLE `ScanFilter`s for sensor discovery | perf | P2 | done | S7 |
 | [021](tickets/021-dependency-cleanup.md) | Dependency cleanup | chore | P2 | done | H3 |
-| [022](tickets/022-no-swallowed-exceptions.md) | Stop swallowing exceptions silently | refactor | P2 | todo | H5 |
+| [022](tickets/022-no-swallowed-exceptions.md) | Stop swallowing exceptions silently | refactor | P2 | done | H5 |
 | [023](tickets/023-deduplicate-code.md) | Remove duplicated code and magic numbers | refactor | P2 | todo | H6, H10 |
 | [024](tickets/024-isolate-demo-code.md) | Isolate emulator/demo code from production paths | refactor | P2 | todo | H7 |
 | [025](tickets/025-meaningful-unit-tests.md) | Unit tests for parsing, persistence and accumulation | test | P1 | done | H8, A2 |

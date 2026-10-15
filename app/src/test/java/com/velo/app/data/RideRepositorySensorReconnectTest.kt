@@ -21,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -342,5 +343,17 @@ class RideRepositorySensorReconnectTest {
         assertEquals(1, fakeBle.updatedTypeDevices.size)
         assertEquals("AA:BB:CC:DD:EE:01", fakeBle.updatedTypeDevices[0].address)
         assertEquals(setOf(SensorDataType.SPEED), fakeBle.updatedTypeDevices[0].enabledDataTypes)
+    }
+
+    @Test
+    fun testBleSensorManagerOnErrorPropagatesToRepositoryErrorMessage(): Unit = runBlocking {
+        repository = createRepository()
+        assertNull(repository.errorMessage.value)
+
+        fakeBle.onError?.invoke("Bluetooth is turned off")
+        assertEquals("Bluetooth is turned off", repository.errorMessage.value)
+
+        repository.clearError()
+        assertNull(repository.errorMessage.value)
     }
 }

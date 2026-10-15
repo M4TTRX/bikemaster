@@ -1,6 +1,7 @@
 package com.velo.app.data
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -38,6 +39,7 @@ class SettingsRepository(
     constructor(context: Context) : this(context.settingsDataStore, context.pairedDevicesDataStore)
 
     companion object {
+        private const val TAG = "SettingsRepository"
         const val SETTINGS_DATASTORE_NAME = "velo_settings"
         const val PAIRED_DEVICES_DATASTORE_NAME = "velo_paired_devices"
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
@@ -75,18 +77,18 @@ class SettingsRepository(
                     } else {
                         return UnitSystem.METRIC
                     }
-                } catch (e: Throwable) {
-                    // Fall back to country detection below
+                } catch (e: UnsupportedOperationException) {
+                    Log.w(TAG, "Measurement system not supported, falling back to country detection", e)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Invalid locale for measurement system, falling back to country detection", e)
+                } catch (e: IllegalStateException) {
+                    Log.w(TAG, "Illegal state determining measurement system, falling back to country detection", e)
                 }
             }
-            return try {
-                val country = java.util.Locale.getDefault().country.uppercase(java.util.Locale.US)
-                if (country in listOf("US", "LR", "MM", "GB")) {
-                    UnitSystem.IMPERIAL
-                } else {
-                    UnitSystem.METRIC
-                }
-            } catch (e2: Throwable) {
+            val country = java.util.Locale.getDefault().country.uppercase(java.util.Locale.US)
+            return if (country in listOf("US", "LR", "MM", "GB")) {
+                UnitSystem.IMPERIAL
+            } else {
                 UnitSystem.METRIC
             }
         }
@@ -98,7 +100,8 @@ class SettingsRepository(
         val name = preferences[KEY_THEME_MODE] ?: ThemeMode.DARK.name
         try {
             ThemeMode.valueOf(name)
-        } catch (e: Exception) {
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Unknown theme mode '$name', defaulting to DARK", e)
             ThemeMode.DARK
         }
     }.distinctUntilChanged()
@@ -107,7 +110,8 @@ class SettingsRepository(
         val name = preferences[KEY_SPEED_SOURCE] ?: SpeedSource.AUTO.name
         try {
             SpeedSource.valueOf(name)
-        } catch (e: Exception) {
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Unknown speed source '$name', defaulting to AUTO", e)
             SpeedSource.AUTO
         }
     }.distinctUntilChanged()
@@ -120,7 +124,8 @@ class SettingsRepository(
         val name = preferences[KEY_UNIT_SYSTEM] ?: defaultUnitSystem.name
         try {
             UnitSystem.valueOf(name)
-        } catch (e: Exception) {
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Unknown unit system '$name', defaulting to $defaultUnitSystem", e)
             defaultUnitSystem
         }
     }.distinctUntilChanged()
@@ -160,7 +165,14 @@ class SettingsRepository(
             DEFAULT_TILES
         } else {
             val list = raw.split(",").mapNotNull {
-                try { MetricType.valueOf(it.trim()) } catch (e: Exception) { null }
+                val trimmed = it.trim()
+                if (trimmed.isEmpty()) return@mapNotNull null
+                try {
+                    MetricType.valueOf(trimmed)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Unknown cockpit tile metric '$trimmed', ignoring", e)
+                    null
+                }
             }
             if (list.size >= 6) list.take(6) else DEFAULT_TILES
         }
@@ -329,7 +341,14 @@ class SettingsRepository(
                 DEFAULT_TILES.toMutableList()
             } else {
                 raw.split(",").mapNotNull {
-                    try { MetricType.valueOf(it.trim()) } catch (e: Exception) { null }
+                    val trimmed = it.trim()
+                    if (trimmed.isEmpty()) return@mapNotNull null
+                    try {
+                        MetricType.valueOf(trimmed)
+                    } catch (e: IllegalArgumentException) {
+                        Log.w(TAG, "Unknown cockpit tile metric '$trimmed', ignoring", e)
+                        null
+                    }
                 }.toMutableList()
             }
             while (currentList.size < 6) {

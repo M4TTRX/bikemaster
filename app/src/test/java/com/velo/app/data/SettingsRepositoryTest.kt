@@ -248,4 +248,40 @@ class SettingsRepositoryTest {
         job1.cancel()
         job2.cancel()
     }
+
+    @Test
+    fun testCorruptThemeModeDefaultsToDark() = runBlocking {
+        dataStore.edit { preferences ->
+            preferences[SettingsRepository.KEY_THEME_MODE] = "INVALID_THEME"
+        }
+        assertEquals(ThemeMode.DARK, repository.themeModeFlow.first())
+    }
+
+    @Test
+    fun testCorruptSpeedSourceDefaultsToAuto() = runBlocking {
+        dataStore.edit { preferences ->
+            preferences[SettingsRepository.KEY_SPEED_SOURCE] = "NON_EXISTENT_SOURCE"
+        }
+        assertEquals(SpeedSource.AUTO, repository.speedSourceFlow.first())
+    }
+
+    @Test
+    fun testCorruptUnitSystemDefaultsToDeviceDefault() = runBlocking {
+        dataStore.edit { preferences ->
+            preferences[SettingsRepository.KEY_UNIT_SYSTEM] = "UNKNOWN_UNITS"
+        }
+        assertEquals(repository.defaultUnitSystem, repository.unitSystemFlow.first())
+    }
+
+    @Test
+    fun testCorruptCockpitTilesFilterInvalidEntries() = runBlocking {
+        dataStore.edit { preferences ->
+            preferences[SettingsRepository.KEY_COCKPIT_TILES] =
+                "SPEED,INVALID_METRIC,POWER,HEART_RATE,DISTANCE,ELAPSED_TIME,CADENCE"
+        }
+        val tiles = repository.cockpitTilesFlow.first()
+        assertEquals(6, tiles.size)
+        assertEquals(MetricType.SPEED, tiles[0])
+        assertEquals(MetricType.POWER, tiles[1])
+    }
 }
