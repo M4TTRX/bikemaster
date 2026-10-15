@@ -75,6 +75,7 @@ open class BleSensorManager(private val context: Context? = null) {
 
     private var currentWheelCircumferenceMm: Int = 2105
     private val activeClients = ConcurrentHashMap<String, SingleSensorBleManager>()
+    private val scanLock = Any()
     private var scanCallback: ScanCallback? = null
     private var scanTimeoutJob: Job? = null
 
@@ -284,7 +285,7 @@ open class BleSensorManager(private val context: Context? = null) {
                 val settings = ScanSettings.Builder()
                     .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                     .build()
-                scanner.startScan(null, settings, callback)
+                scanner.startScan(BleScanFilters.createCyclingScanFilters(), settings, callback)
             } catch (e: SecurityException) {
                 if (!com.velo.app.util.isRunningOnEmulator() && !isMockEnabled) {
                     _isScanning.value = false
@@ -292,9 +293,21 @@ open class BleSensorManager(private val context: Context? = null) {
             }
         }
 
-        // Auto-stop scan after 15 seconds to conserve power
+        // Auto-lower scan mode to SCAN_MODE_BALANCED after 5 seconds, fallback to unfiltered if no sensors found,
+        // and auto-stop scan after 15 seconds to conserve power.
         scanTimeoutJob = scope.launch {
-            delay(15000L)
+            delay(BleScanFilters.SCAN_FILTERED_INITIAL_DURATION_MS)
+            synchronized(scanLock) {
+                BleScanFilters.transitionToBalancedScan(
+                    scanner = scanner,
+                    activeCallback = scanCallback,
+                    isScanning = _isScanning.value,
+                    hasPermission = hasScanPermission(),
+                    hasDiscoveredSensors = _discoveredSensors.value.isNotEmpty()
+                )
+            }
+
+            delay(BleScanFilters.SCAN_TOTAL_TIMEOUT_MS - BleScanFilters.SCAN_FILTERED_INITIAL_DURATION_MS)
             stopScanning()
         }
 
@@ -339,19 +352,21 @@ open class BleSensorManager(private val context: Context? = null) {
     fun stopScanning() {
         scanTimeoutJob?.cancel()
         scanTimeoutJob = null
-        scanCallback?.let { callback ->
-            try {
-                if (hasScanPermission()) {
-                    bluetoothAdapter?.bluetoothLeScanner?.stopScan(callback)
+        synchronized(scanLock) {
+            scanCallback?.let { callback ->
+                try {
+                    if (hasScanPermission()) {
+                        bluetoothAdapter?.bluetoothLeScanner?.stopScan(callback)
+                    }
+                } catch (e: SecurityException) {
+                    // Ignore scanner stop security exceptions
+                } catch (e: Exception) {
+                    // Ignore scanner stop exceptions
                 }
-            } catch (e: SecurityException) {
-                // Ignore scanner stop security exceptions
-            } catch (e: Exception) {
-                // Ignore scanner stop exceptions
+                scanCallback = null
             }
-            scanCallback = null
+            _isScanning.value = false
         }
-        _isScanning.value = false
     }
 
     open fun connectDevice(

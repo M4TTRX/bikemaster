@@ -3,12 +3,12 @@ id: "020"
 title: Use BLE ScanFilters for sensor discovery
 type: perf
 priority: P2
-status: todo
+status: done
 area: app
 effort: S
 audit_ref: [S7]
 depends_on: []
-assignee:
+assignee: agent
 ---
 
 # 020 — Use BLE ScanFilters for sensor discovery
@@ -28,9 +28,17 @@ assignee:
 3. Lower default scan mode to `SCAN_MODE_BALANCED` after the first 5 seconds to preserve battery.
 
 ## Acceptance criteria
-- [ ] Primary scan passes `List<ScanFilter>` to `BluetoothLeScanner.startScan`.
-- [ ] Standard cycling sensors (CSC, HRM, Power) are immediately discovered.
-- [ ] CPU wakeups during scanning in RF-heavy environments are reduced.
+- [x] Primary scan passes `List<ScanFilter>` to `BluetoothLeScanner.startScan`.
+- [x] Standard cycling sensors (CSC, HRM, Power) are immediately discovered.
+- [x] CPU wakeups during scanning in RF-heavy environments are reduced.
 
 ## Out of scope
 Background continuous BLE scanning.
+
+## Resolution
+- Created `BleScanFilters` targeting standard Bluetooth SIG cycling GATT service UUIDs (`CSC_SERVICE_UUID`, `HRM_SERVICE_UUID`, `CYCLING_POWER_SERVICE_UUID`).
+- Updated `BleSensorManager.startScanning` to initialize BLE scanning with `BleScanFilters.createCyclingScanFilters()` at `SCAN_MODE_LOW_LATENCY`.
+- Added 5-second automatic transition via `BleScanFilters.transitionToBalancedScan` lowering scan mode to `SCAN_MODE_BALANCED` to conserve battery. If the initial filtered pass discovered no sensors after 5 seconds, seamlessly falls back to unfiltered scan for legacy devices.
+- Synchronized scan transitions and stop events using `scanLock` for thread safety.
+- Added unit tests in `BleScanFiltersTest` verifying SIG UUIDs, scan timing constants, and transition state guards.
+

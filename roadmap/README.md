@@ -53,7 +53,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [017](tickets/017-enable-r8-release.md) | Enable R8 for release builds | security | P1 | done | S4 |
 | [018](tickets/018-backup-rules.md) | Define backup / data-extraction rules | security | P2 | done | S5 |
 | [019](tickets/019-validate-wear-payloads.md) | Validate Wear Data Layer payloads | security | P2 | done | S6 |
-| [020](tickets/020-ble-scan-filters.md) | Use BLE `ScanFilter`s for sensor discovery | perf | P2 | todo | S7 |
+| [020](tickets/020-ble-scan-filters.md) | Use BLE `ScanFilter`s for sensor discovery | perf | P2 | done | S7 |
 | [021](tickets/021-dependency-cleanup.md) | Dependency cleanup | chore | P2 | todo | H3 |
 | [022](tickets/022-no-swallowed-exceptions.md) | Stop swallowing exceptions silently | refactor | P2 | todo | H5 |
 | [023](tickets/023-deduplicate-code.md) | Remove duplicated code and magic numbers | refactor | P2 | todo | H6, H10 |
