@@ -9,11 +9,8 @@
     @androidx.annotation.Keep *;
 }
 
-# Wearable APIs and Health Services public interfaces
+# Wearable APIs public interfaces
 -keep class com.google.android.gms.wearable.** {
-    public protected *;
-}
--keep class androidx.health.services.client.** {
     public protected *;
 }
 

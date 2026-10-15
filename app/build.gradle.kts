@@ -47,9 +47,12 @@ kotlin {
     jvmToolchain(17)
 }
 
+configurations.all {
+    exclude(group = "androidx.fragment", module = "fragment")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -65,7 +68,7 @@ dependencies {
 
     implementation(libs.play.services.location)
     implementation(libs.play.services.wearable)
-    implementation("androidx.wear:wear-remote-interactions:1.1.0")
+    implementation(libs.androidx.wear.remote.interactions)
     implementation(libs.nordic.ble)
     implementation(libs.nordic.ble.ktx)
 

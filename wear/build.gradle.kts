@@ -47,6 +47,10 @@ kotlin {
     jvmToolchain(17)
 }
 
+configurations.all {
+    exclude(group = "androidx.fragment", module = "fragment")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -61,10 +65,8 @@ dependencies {
     implementation(libs.androidx.wear.compose.material3)
     implementation(libs.androidx.wear.compose.foundation)
 
-    // Play Services & Health Services
-    implementation(libs.androidx.fragment.ktx)
+    // Play Services
     implementation(libs.play.services.wearable)
-    implementation(libs.androidx.health.services.client)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
