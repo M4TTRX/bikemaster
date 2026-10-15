@@ -89,4 +89,24 @@ class RideTelemetryTest {
     fun testDefaultWheelCircumferenceConstant() {
         assertEquals(2105, DEFAULT_WHEEL_CIRCUMFERENCE_MM)
     }
+
+    @Test
+    fun testBleSensorConnectionStates() {
+        val telemetry = RideTelemetry(
+            isGpsActive = true,
+            isHeartRateConnected = true,
+            isBleCadenceConnected = true,
+            isBleSpeedConnected = true,
+            isBlePowerConnected = true,
+            cadenceRpm = 85,
+            powerWatts = 220
+        )
+        assertEquals(true, telemetry.isGpsActive)
+        assertEquals(true, telemetry.isHeartRateConnected)
+        assertEquals(true, telemetry.isBleCadenceConnected)
+        assertEquals(true, telemetry.isBleSpeedConnected)
+        assertEquals(true, telemetry.isBlePowerConnected)
+        assertEquals(85, telemetry.cadenceRpm)
+        assertEquals(220, telemetry.powerWatts)
+    }
 }
