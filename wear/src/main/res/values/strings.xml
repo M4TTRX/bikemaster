@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Velo Copilot</string>
+    <string name="permission_rationale_title">Heart Rate Access</string>
+    <string name="permission_rationale_message">Velo needs sensor access to stream your heart rate to your bike computer during rides.</string>
+    <string name="permission_denied_title">Permission Required</string>
+    <string name="permission_denied_message">Heart rate sensor permission was denied. Enable sensors in Settings to stream heart rate.</string>
+    <string name="permission_grant_button">Grant</string>
+    <string name="permission_open_settings_button">Open settings</string>
 </resources>

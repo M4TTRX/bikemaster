@@ -90,9 +90,14 @@ class WearCopilotManager internal constructor(
     fun registerHeartRateSensor() {
         if (isSensorRegistered) return
         hrSensor?.let { sensor ->
-            val registered = sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-            isSensorRegistered = (registered == true)
-            Log.d(TAG, "Registered HR sensor listener: $registered")
+            try {
+                val registered = sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+                isSensorRegistered = (registered == true)
+                Log.d(TAG, "Registered HR sensor listener: $registered")
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Permission denied registering HR sensor listener", e)
+                isSensorRegistered = false
+            }
         }
     }
 
