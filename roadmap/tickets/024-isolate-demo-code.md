@@ -3,12 +3,12 @@ id: "024"
 title: Isolate emulator/demo code from production paths
 type: refactor
 priority: P2
-status: todo
+status: done
 area: app
 effort: M
 audit_ref: [H7]
 depends_on: []
-assignee:
+assignee: "@agent"
 ---
 
 # 024 — Isolate emulator/demo code from production paths
@@ -32,9 +32,17 @@ This contaminates production BLE logic, introduces unexpected side effects on re
 2. In `connectDevice`, reject invalid MAC addresses cleanly with an error or validation check instead of silently pretending the hardware connected.
 
 ## Acceptance criteria
-- [ ] `ProductionBleScanner` / real scan path contains zero hardcoded device names or addresses.
-- [ ] Invalid MAC addresses fail gracefully without flipping `_is*Connected` flags to true.
-- [ ] Mock simulator / emulator sensor testing continues working when explicitly enabled.
+- [x] `ProductionBleScanner` / real scan path contains zero hardcoded device names or addresses.
+- [x] Invalid MAC addresses fail gracefully without flipping `_is*Connected` flags to true.
+- [x] Mock simulator / emulator sensor testing continues working when explicitly enabled.
 
 ## Out of scope
 Flavor-based source set separation (`demo` vs `full`).
+
+## Resolution
+- Defined `BleScanner` interface representing BLE discovery contracts (`discoveredSensors`, `isScanning`, `onError`, `startScanning`, `stopScanning`).
+- Created `ProductionBleScanner` implementing real hardware BLE scanning using `BleScanFilters` without hardcoded demo devices, mock addresses, or emulator-specific delay branches/error suppression.
+- Created `MockBleScanner` isolating synthetic demo sensors (`DEFAULT_MOCK_SENSORS`) and simulated scanning behaviors for offline development and emulator testing.
+- Refactored `BleSensorManager` to delegate scanning to `BleScanner` (selecting `MockBleScanner` when `isMockEnabled` is explicitly requested, and `ProductionBleScanner` otherwise).
+- Introduced `isValidBluetoothMacAddress` and updated `BleSensorManager.connectDevice` to reject malformed MAC addresses cleanly via `onError` without synthesizing connection state or flipping `_is*Connected` flags to true.
+- Added comprehensive unit tests in `BleScannerTest` and `BleSensorManagerTest`.
