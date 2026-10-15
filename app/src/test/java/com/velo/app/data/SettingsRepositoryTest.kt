@@ -297,4 +297,19 @@ class SettingsRepositoryTest {
         assertEquals(MetricType.SPEED, tiles[0])
         assertEquals(MetricType.POWER, tiles[1])
     }
+
+    @Test
+    fun testAutoPauseEnabledDefaultIsTrue() = runBlocking {
+        val isEnabled = repository.isAutoPauseEnabled.first()
+        assertTrue("Auto-pause must be enabled by default", isEnabled)
+    }
+
+    @Test
+    fun testSetAutoPauseEnabled() = runBlocking {
+        repository.setAutoPauseEnabled(false)
+        assertFalse(repository.isAutoPauseEnabled.first())
+
+        repository.setAutoPauseEnabled(true)
+        assertTrue(repository.isAutoPauseEnabled.first())
+    }
 }

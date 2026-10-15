@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
                 val cockpitTileSources by viewModel.cockpitTileSources.collectAsStateWithLifecycle()
                 val isMockSimulatorEnabled by viewModel.isMockSimulatorEnabled.collectAsStateWithLifecycle()
                 val isKeepScreenOn by viewModel.isKeepScreenOn.collectAsStateWithLifecycle()
+                val isAutoPauseEnabled by viewModel.isAutoPauseEnabled.collectAsStateWithLifecycle()
                 val discoveredSensors by viewModel.discoveredSensors.collectAsStateWithLifecycle()
                 val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
                 val isWearOsCompanionInstalled by viewModel.isWearOsCompanionInstalled.collectAsStateWithLifecycle()
@@ -124,6 +125,8 @@ class MainActivity : ComponentActivity() {
                     onWheelCircumferenceChange = { viewModel.onWheelCircumferenceChange(it) },
                     onUnitSystemChange = { viewModel.onUnitSystemChange(it) },
                     onMockSimulatorChange = { viewModel.onMockSimulatorChange(it) },
+                    isAutoPauseEnabled = isAutoPauseEnabled,
+                    onAutoPauseChange = { viewModel.onAutoPauseChange(it) },
                     onKeepScreenOnChange = { viewModel.onKeepScreenOnChange(it) },
                     onStartClick = { viewModel.onStartClick() },
                     onPauseClick = { viewModel.onPauseClick() },

@@ -134,4 +134,38 @@ class RideTrackingServiceTest {
         assertEquals("Ride Paused", pauseTitle)
         assertEquals("Tap to resume", pauseContent)
     }
+
+    @Test
+    fun testFormatNotificationContent_autoPaused() {
+        val telemetry = RideTelemetry(
+            speedKmh = 0.0f,
+            distanceMeters = 3000.0,
+            elapsedTimeSeconds = 600L,
+            isAutoPaused = true
+        )
+        val (title, content) = RideTrackingService.formatNotificationContent(
+            telemetry = telemetry,
+            isPaused = true,
+            unitSystem = UnitSystem.METRIC
+        )
+        assertEquals("Ride Auto-Paused", title)
+        assertTrue(content.contains("Paused"))
+    }
+
+    @Test
+    fun testFormatPauseReminderContent() {
+        val (title1, text1) = RideTrackingService.formatPauseReminderContent(1)
+        assertEquals("Ride Still in Progress", title1)
+        assertEquals("Your ride has been paused for 1 hour. Did you forget to resume or finish?", text1)
+
+        val (title2, text2) = RideTrackingService.formatPauseReminderContent(2)
+        assertEquals("Ride Still in Progress", title2)
+        assertEquals("Your ride has been paused for 2 hours. Did you forget to resume or finish?", text2)
+    }
+
+    @Test
+    fun testReminderConstants() {
+        assertEquals("velo_ride_reminders", RideTrackingService.REMINDER_CHANNEL_ID)
+        assertEquals(1002, RideTrackingService.REMINDER_NOTIFICATION_ID)
+    }
 }

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Tune
@@ -96,6 +97,8 @@ fun SettingsScreen(
     onMockSimulatorChange: (Boolean) -> Unit,
     isKeepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
+    isAutoPauseEnabled: Boolean = true,
+    onAutoPauseChange: (Boolean) -> Unit = {},
     discoveredSensors: List<DiscoveredSensor>,
     isScanning: Boolean,
     isWearOsCompanionInstalled: Boolean = false,
@@ -614,6 +617,16 @@ fun SettingsScreen(
                 subtitle = "Maintains cockpit display while recording",
                 isChecked = isKeepScreenOn,
                 onCheckedChange = onKeepScreenOnChange
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+
+            SettingsSwitchRow(
+                icon = Icons.Default.Pause,
+                title = "Auto-Pause",
+                subtitle = "Pauses when stationary for 6s, resumes after 3s moving",
+                isChecked = isAutoPauseEnabled,
+                onCheckedChange = onAutoPauseChange
             )
         }
 

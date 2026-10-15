@@ -71,6 +71,9 @@ class RideViewModel(
     val isKeepScreenOn: StateFlow<Boolean> = settingsRepository.isKeepScreenOnEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val isAutoPauseEnabled: StateFlow<Boolean> = settingsRepository.isAutoPauseEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     val rideStatus: StateFlow<RideStatus> = rideRepository.rideStatus
     val telemetry: StateFlow<RideTelemetry> = rideRepository.telemetry
     val discoveredSensors: StateFlow<List<DiscoveredSensor>> = rideRepository.discoveredSensors
@@ -207,6 +210,12 @@ class RideViewModel(
     fun onKeepScreenOnChange(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setKeepScreenOnEnabled(enabled)
+        }
+    }
+
+    fun onAutoPauseChange(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoPauseEnabled(enabled)
         }
     }
 

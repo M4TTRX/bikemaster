@@ -26,7 +26,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
+import androidx.annotation.VisibleForTesting
+import kotlin.math.max
 
 private const val TAG = "DefaultRideRepository"
 
@@ -38,6 +44,12 @@ interface RideRepository {
     val isWearOsCompanionInstalled: StateFlow<Boolean>
     val isWearOsConnected: StateFlow<Boolean>
     val errorMessage: StateFlow<String?>
+    val isAutoPauseEnabled: StateFlow<Boolean>
+    val rideStartTime: Long?
+    val rideEndTime: Long?
+    val pauseStartTime: Long?
+    val isAutoPaused: Boolean
+    var onPauseReminder: ((hoursPaused: Int) -> Unit)?
     fun reportError(message: String)
     fun clearError()
     fun startRide(useSimulator: Boolean)
@@ -73,6 +85,7 @@ interface RideRepository {
  * - **Disconnected Sensors Set ([userDisconnectedSensors])**: Thread-safe [ConcurrentHashMap.newKeySet].
  * - **State Flows**: Mutated safely via [MutableStateFlow.update] or [MutableStateFlow.value].
  */
+@Suppress("LargeClass")
 class DefaultRideRepository(
     private val locationTracker: LocationTracker,
     private val bleSensorManager: BleSensorManager,
@@ -102,6 +115,38 @@ class DefaultRideRepository(
     override val rideStatus: StateFlow<RideStatus> = _rideStatus.asStateFlow()
     override val isWearOsCompanionInstalled: StateFlow<Boolean> = wearOsManager.isCompanionInstalled
     override val isWearOsConnected: StateFlow<Boolean> = wearOsManager.isConnected
+
+    companion object {
+        const val AUTO_PAUSE_SPEED_THRESHOLD_KMH = 1.0f
+        const val AUTO_PAUSE_STOPPED_SECONDS_THRESHOLD = 6
+        const val AUTO_RESUME_MOVING_SECONDS_THRESHOLD = 3
+        const val PAUSE_REMINDER_INTERVAL_SECONDS = 3600L
+    }
+
+    private val _isAutoPauseEnabled = MutableStateFlow(true)
+    override val isAutoPauseEnabled: StateFlow<Boolean> = _isAutoPauseEnabled.asStateFlow()
+
+    @Volatile
+    private var rideStartTimeEpochMs: Long? = null
+    override val rideStartTime: Long? get() = rideStartTimeEpochMs
+
+    @Volatile
+    private var rideEndTimeEpochMs: Long? = null
+    override val rideEndTime: Long? get() = rideEndTimeEpochMs
+
+    @Volatile
+    private var pauseStartTimeEpochMs: Long? = null
+    override val pauseStartTime: Long? get() = pauseStartTimeEpochMs
+
+    @Volatile
+    private var isAutoPausedState: Boolean = false
+    override val isAutoPaused: Boolean get() = isAutoPausedState
+
+    override var onPauseReminder: ((hoursPaused: Int) -> Unit)? = null
+
+    private var consecutiveStoppedSeconds = 0
+    private var consecutiveMovingSeconds = 0
+    private var lastRemindedHour = 0
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     override val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
@@ -226,8 +271,14 @@ class DefaultRideRepository(
             }
         }
 
-        // Settings observation (speed source, wheel circumference, paired devices, simulator)
+        // Settings observation (speed source, wheel circumference, paired devices, simulator, auto-pause)
         if (settingsRepository != null) {
+            scope.launch {
+                settingsRepository.isAutoPauseEnabled.collect { autoPause ->
+                    _isAutoPauseEnabled.value = autoPause
+                }
+            }
+
             scope.launch {
                 settingsRepository.isMockSimulatorEnabled.collect { mockEnabled ->
                     _useSimulator.value = mockEnabled
@@ -307,6 +358,9 @@ class DefaultRideRepository(
     }
 
     private fun startTrackingRealData() = synchronized(trackingLock) {
+        if (timerJob?.isActive == true && locationJob?.isActive == true && speedSensorJob?.isActive == true) {
+            return@synchronized
+        }
         stopTrackingRealData()
         lastLocation = null
 
@@ -314,25 +368,19 @@ class DefaultRideRepository(
         timerJob = scope.launch(pipelineDispatcher) {
             while (isActive) {
                 delay(1000L)
-                if (_rideStatus.value == RideStatus.RECORDING) {
-                    accumulator.onTimerTick()
-                    val snap = accumulator.snapshot()
-                    _realTelemetry.update { cur ->
-                        cur.copy(
-                            elapsedTimeSeconds = snap.elapsedTimeSeconds,
-                            avgSpeedKmh = snap.avgSpeedKmh,
-                            avgPowerWatts = snap.avgPowerWatts,
-                            maxPowerWatts = snap.maxPowerWatts
-                        )
-                    }
-                }
+                handleClockTick(System.currentTimeMillis())
             }
         }
 
         // Wheel sensor speed & distance accumulation: ONLY while RECORDING
         speedSensorJob = scope.launch(pipelineDispatcher) {
             bleSensorManager.wheelSampleFlow.collect { sample ->
-                if (_rideStatus.value != RideStatus.RECORDING) return@collect
+                if (_rideStatus.value != RideStatus.RECORDING) {
+                    if (_rideStatus.value == RideStatus.PAUSED && shouldUseSpeedSensor()) {
+                        _realTelemetry.update { it.copy(speedKmh = max(0.0f, sample.speedKmh)) }
+                    }
+                    return@collect
+                }
                 if (!shouldUseSpeedSensor()) return@collect
 
                 accumulator.onWheelSample(sample)
@@ -353,13 +401,20 @@ class DefaultRideRepository(
         locationJob = scope.launch(pipelineDispatcher) {
             try {
                 locationTracker.getLocationFlow().collect { location ->
-                    if (_rideStatus.value != RideStatus.RECORDING) return@collect
+                    val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
+                    if (_rideStatus.value != RideStatus.RECORDING) {
+                        if (_rideStatus.value == RideStatus.PAUSED && !shouldUseSpeedSensor()) {
+                            _realTelemetry.update {
+                                it.copy(speedKmh = gpsSpeedKmh, isGpsActive = true)
+                            }
+                        }
+                        return@collect
+                    }
                     val prev = synchronized(trackingLock) {
                         val p = lastLocation
                         lastLocation = location
                         p
                     }
-                    val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
                     var addedDistance = 0.0
 
                     if (prev != null && (!location.hasAccuracy() || location.accuracy < 25f)) {
@@ -405,6 +460,88 @@ class DefaultRideRepository(
         }
     }
 
+    @VisibleForTesting
+    internal fun handleClockTick(currentTimeMs: Long = System.currentTimeMillis()): Unit = synchronized(trackingLock) {
+        if (_rideStatus.value == RideStatus.RECORDING) {
+            if (!_useSimulator.value) {
+                accumulator.onTimerTick()
+                val snap = accumulator.snapshot()
+                _realTelemetry.update { cur ->
+                    cur.copy(
+                        elapsedTimeSeconds = snap.elapsedTimeSeconds,
+                        avgSpeedKmh = snap.avgSpeedKmh,
+                        avgPowerWatts = snap.avgPowerWatts,
+                        maxPowerWatts = snap.maxPowerWatts
+                    )
+                }
+            }
+        }
+
+        val currentSpeed = if (_useSimulator.value) {
+            simulator.telemetry.value.speedKmh
+        } else {
+            _realTelemetry.value.speedKmh
+        }
+
+        checkAutoPauseAndReminders(currentSpeed, currentTimeMs)
+    }
+
+    @VisibleForTesting
+    internal fun checkAutoPauseAndReminders(
+        currentSpeedKmh: Float,
+        currentTimeMs: Long = System.currentTimeMillis()
+    ): Unit = synchronized(trackingLock) {
+        val status = _rideStatus.value
+        val autoPause = _isAutoPauseEnabled.value
+
+        when (status) {
+            RideStatus.RECORDING -> {
+                consecutiveMovingSeconds = 0
+                if (autoPause) {
+                    if (currentSpeedKmh < AUTO_PAUSE_SPEED_THRESHOLD_KMH) {
+                        consecutiveStoppedSeconds++
+                        if (consecutiveStoppedSeconds >= AUTO_PAUSE_STOPPED_SECONDS_THRESHOLD) {
+                            pauseRideInternal(isAutoPause = true, pauseTimeMs = currentTimeMs)
+                        }
+                    } else {
+                        consecutiveStoppedSeconds = 0
+                    }
+                } else {
+                    consecutiveStoppedSeconds = 0
+                }
+            }
+            RideStatus.PAUSED -> {
+                consecutiveStoppedSeconds = 0
+                if (autoPause) {
+                    if (currentSpeedKmh >= AUTO_PAUSE_SPEED_THRESHOLD_KMH) {
+                        consecutiveMovingSeconds++
+                        if (consecutiveMovingSeconds >= AUTO_RESUME_MOVING_SECONDS_THRESHOLD) {
+                            resumeRideInternal()
+                        }
+                    } else {
+                        consecutiveMovingSeconds = 0
+                    }
+                } else {
+                    consecutiveMovingSeconds = 0
+                }
+
+                val pauseStart = pauseStartTimeEpochMs
+                if (pauseStart != null) {
+                    val elapsedPauseSeconds = (currentTimeMs - pauseStart) / 1000L
+                    val hours = (elapsedPauseSeconds / PAUSE_REMINDER_INTERVAL_SECONDS).toInt()
+                    if (hours > lastRemindedHour) {
+                        lastRemindedHour = hours
+                        onPauseReminder?.invoke(hours)
+                    }
+                }
+            }
+            else -> {
+                consecutiveStoppedSeconds = 0
+                consecutiveMovingSeconds = 0
+            }
+        }
+    }
+
     private fun stopTrackingRealData() = synchronized(trackingLock) {
         locationJob?.cancel()
         locationJob = null
@@ -429,38 +566,135 @@ class DefaultRideRepository(
         } else {
             simulator.stop()
             accumulator.onPowerSample(bleSensorManager.powerFlow.value)
-            startTrackingRealData()
+            synchronized(trackingLock) {
+                lastLocation = null
+                if (timerJob?.isActive != true || locationJob?.isActive != true || speedSensorJob?.isActive != true) {
+                    startTrackingRealData()
+                }
+            }
         }
     }
 
-    override fun startRide(useSimulator: Boolean) = synchronized(trackingLock) {
+    override fun startRide(useSimulator: Boolean): Unit = synchronized(trackingLock) {
         if (_rideStatus.value == RideStatus.IDLE) {
             accumulator.reset()
+            val now = System.currentTimeMillis()
+            rideStartTimeEpochMs = now
+            rideEndTimeEpochMs = null
+            pauseStartTimeEpochMs = null
+            isAutoPausedState = false
+            consecutiveStoppedSeconds = 0
+            consecutiveMovingSeconds = 0
+            lastRemindedHour = 0
+            _realTelemetry.update {
+                it.copy(
+                    rideStartTime = now,
+                    rideEndTime = null,
+                    pauseStartTime = null,
+                    isAutoPaused = false
+                )
+            }
+            Log.i(TAG, "Ride started at $now (simulator: $useSimulator)")
         }
         startOrResumeRecording(useSimulator)
     }
 
-    override fun pauseRide() = synchronized(trackingLock) {
+    override fun pauseRide(): Unit = synchronized(trackingLock) {
+        pauseRideInternal(isAutoPause = false)
+    }
+
+    private fun pauseRideInternal(
+        isAutoPause: Boolean,
+        pauseTimeMs: Long = System.currentTimeMillis()
+    ): Unit = synchronized(trackingLock) {
+        if (_rideStatus.value != RideStatus.RECORDING) return
         _rideStatus.value = RideStatus.PAUSED
         accumulator.setRideStatus(RideStatus.PAUSED)
         wearOsManager.sendRideStatus("PAUSED")
         simulator.stop()
-        stopTrackingRealData()
+        isAutoPausedState = isAutoPause
+        pauseStartTimeEpochMs = pauseTimeMs
+        lastRemindedHour = 0
+        consecutiveStoppedSeconds = 0
+        consecutiveMovingSeconds = 0
+        _realTelemetry.update {
+            it.copy(
+                isAutoPaused = isAutoPause,
+                pauseStartTime = pauseTimeMs
+            )
+        }
+        Log.i(TAG, "Ride paused (autoPaused: $isAutoPause) at $pauseTimeMs")
     }
 
-    override fun resumeRide(useSimulator: Boolean) = synchronized(trackingLock) {
+    override fun resumeRide(useSimulator: Boolean): Unit = synchronized(trackingLock) {
+        if (_rideStatus.value != RideStatus.PAUSED) return
+        resumeRideInternal(useSimulator)
+    }
+
+    private fun resumeRideInternal(useSimulator: Boolean = _useSimulator.value): Unit = synchronized(trackingLock) {
+        isAutoPausedState = false
+        pauseStartTimeEpochMs = null
+        consecutiveStoppedSeconds = 0
+        consecutiveMovingSeconds = 0
+        lastRemindedHour = 0
+        _realTelemetry.update {
+            it.copy(
+                isAutoPaused = false,
+                pauseStartTime = null
+            )
+        }
         startOrResumeRecording(useSimulator)
+        Log.i(TAG, "Ride resumed")
     }
 
-    override fun finishRide() = synchronized(trackingLock) {
+    override fun finishRide(): Unit = synchronized(trackingLock) {
+        if (_rideStatus.value != RideStatus.RECORDING && _rideStatus.value != RideStatus.PAUSED) return
+        val wasPaused = (_rideStatus.value == RideStatus.PAUSED)
+        val pauseStartBeforeFinish = pauseStartTimeEpochMs
+        val effectiveEndTime = if (wasPaused && pauseStartBeforeFinish != null) {
+            pauseStartBeforeFinish
+        } else {
+            System.currentTimeMillis()
+        }
+        rideEndTimeEpochMs = effectiveEndTime
+        isAutoPausedState = false
+        pauseStartTimeEpochMs = null
+        consecutiveStoppedSeconds = 0
+        consecutiveMovingSeconds = 0
+        lastRemindedHour = 0
+
         _rideStatus.value = RideStatus.FINISHED
         accumulator.setRideStatus(RideStatus.FINISHED)
         wearOsManager.sendRideStatus("FINISHED")
         simulator.stop()
         stopTrackingRealData()
+
+        _realTelemetry.update {
+            it.copy(
+                rideEndTime = effectiveEndTime,
+                pauseStartTime = null,
+                isAutoPaused = false
+            )
+        }
+
+        val snap = accumulator.snapshot()
+        val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US).apply {
+            timeZone = TimeZone.getDefault()
+        }
+        val formattedEnd = isoFormat.format(Date(effectiveEndTime))
+        val formattedStart = rideStartTimeEpochMs?.let { isoFormat.format(Date(it)) } ?: "unknown"
+        val formattedPause = pauseStartBeforeFinish?.let { isoFormat.format(Date(it)) } ?: "none"
+
+        Log.i(
+            TAG,
+            "Ride finished. Started: $formattedStart ($rideStartTimeEpochMs), " +
+                "Ended: $formattedEnd ($effectiveEndTime) " +
+                "[endedWhilePaused=$wasPaused, pauseStart=$formattedPause], " +
+                "Active duration: ${snap.elapsedTimeSeconds}s, Distance: ${snap.distanceMeters}m"
+        )
     }
 
-    override fun resetRide() = synchronized(trackingLock) {
+    override fun resetRide(): Unit = synchronized(trackingLock) {
         _errorMessage.value = null
         stopTrackingRealData()
         simulator.stop()
@@ -469,7 +703,15 @@ class DefaultRideRepository(
         wearOsManager.startListening()
         _rideStatus.value = RideStatus.IDLE
         accumulator.reset()
+        rideStartTimeEpochMs = null
+        rideEndTimeEpochMs = null
+        pauseStartTimeEpochMs = null
+        isAutoPausedState = false
+        consecutiveStoppedSeconds = 0
+        consecutiveMovingSeconds = 0
+        lastRemindedHour = 0
         _realTelemetry.value = RideTelemetry.initial(speedSource = _speedSource.value)
+        Log.i(TAG, "Ride reset to IDLE")
     }
 
     override fun startSensorScan() {

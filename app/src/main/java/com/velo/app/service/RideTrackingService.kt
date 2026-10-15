@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -36,6 +37,9 @@ class RideTrackingService : Service() {
         const val CHANNEL_ID = "velo_ride_tracking"
         const val NOTIFICATION_ID = 1001
 
+        const val REMINDER_CHANNEL_ID = "velo_ride_reminders"
+        const val REMINDER_NOTIFICATION_ID = 1002
+
         const val ACTION_START = "ACTION_START"
         const val ACTION_PAUSE = "ACTION_PAUSE"
         const val ACTION_RESUME = "ACTION_RESUME"
@@ -57,12 +61,94 @@ class RideTrackingService : Service() {
             return type
         }
 
+        private const val REQUEST_CODE_REMINDER_ACTIVITY = 10
+        private const val REQUEST_CODE_REMINDER_RESUME = 11
+        private const val REQUEST_CODE_REMINDER_STOP = 12
+
+        fun formatPauseReminderContent(hoursPaused: Int): Pair<String, String> {
+            val hourText = if (hoursPaused == 1) "1 hour" else "$hoursPaused hours"
+            val title = "Ride Still in Progress"
+            val text = "Your ride has been paused for $hourText. Did you forget to resume or finish?"
+            return Pair(title, text)
+        }
+
+        fun buildPauseReminderNotification(
+            context: Context,
+            hoursPaused: Int
+        ): Notification {
+            val (title, contentText) = formatPauseReminderContent(hoursPaused)
+
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                REQUEST_CODE_REMINDER_ACTIVITY,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val resumeIntent = Intent(context, RideTrackingService::class.java).apply {
+                action = ACTION_RESUME
+            }
+            val resumePendingIntent = PendingIntent.getService(
+                context,
+                REQUEST_CODE_REMINDER_RESUME,
+                resumeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val stopIntent = Intent(context, RideTrackingService::class.java).apply {
+                action = ACTION_STOP
+            }
+            val stopPendingIntent = PendingIntent.getService(
+                context,
+                REQUEST_CODE_REMINDER_STOP,
+                stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            return NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+                .setContentTitle(title)
+                .setContentText(contentText)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .addAction(
+                    android.R.drawable.ic_media_play,
+                    "Resume",
+                    resumePendingIntent
+                )
+                .addAction(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    "End Ride",
+                    stopPendingIntent
+                )
+                .build()
+        }
+
+        fun showPauseReminderNotification(context: Context, hoursPaused: Int) {
+            val notification = buildPauseReminderNotification(context, hoursPaused)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.notify(REMINDER_NOTIFICATION_ID, notification)
+        }
+
+        fun cancelPauseReminderNotification(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.cancel(REMINDER_NOTIFICATION_ID)
+        }
+
         fun formatNotificationContent(
             telemetry: RideTelemetry?,
             isPaused: Boolean,
             unitSystem: UnitSystem
         ): Pair<String, String> {
-            val title = if (isPaused) "Ride Paused" else "Recording Ride"
+            val isAuto = telemetry?.isAutoPaused == true
+            val title = if (isPaused) {
+                if (isAuto) "Ride Auto-Paused" else "Ride Paused"
+            } else {
+                "Recording Ride"
+            }
             if (telemetry == null) {
                 val text = if (isPaused) "Tap to resume" else "Speed: 0.0 km/h"
                 return Pair(title, text)
@@ -99,7 +185,7 @@ class RideTrackingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        createNotificationChannels()
         val app = application as? VeloApplication
         if (app != null) {
             currentUnitSystem = app.settingsRepository.defaultUnitSystem
@@ -108,6 +194,9 @@ class RideTrackingService : Service() {
             }
             serviceScope.launch {
                 app.settingsRepository.isMockSimulatorEnabled.collect { isMockSimulatorEnabled = it }
+            }
+            app.rideRepository.onPauseReminder = { hoursPaused ->
+                showPauseReminderNotification(this, hoursPaused)
             }
         }
     }
@@ -187,6 +276,7 @@ class RideTrackingService : Service() {
                     val useSim = isRunningOnEmulator() && isMockSimulatorEnabled
                     repo.resumeRide(useSim)
                 }
+                cancelPauseReminderNotification(this)
                 lastNotificationUpdateTime = System.currentTimeMillis()
                 updateNotification(repo?.telemetry?.value, isPaused = false)
             }
@@ -195,6 +285,7 @@ class RideTrackingService : Service() {
                 if (repo?.rideStatus?.value == RideStatus.RECORDING || repo?.rideStatus?.value == RideStatus.PAUSED) {
                     repo.finishRide()
                 }
+                cancelPauseReminderNotification(this)
                 telemetryJob?.cancel()
                 telemetryJob = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -232,6 +323,9 @@ class RideTrackingService : Service() {
         telemetryJob = serviceScope.launch {
             repo.telemetry.collect { tel ->
                 val isPaused = repo.rideStatus.value == RideStatus.PAUSED
+                if (!isPaused) {
+                    cancelPauseReminderNotification(this@RideTrackingService)
+                }
                 val now = System.currentTimeMillis()
                 if (now - lastNotificationUpdateTime >= 1000L) {
                     lastNotificationUpdateTime = now
@@ -318,19 +412,34 @@ class RideTrackingService : Service() {
         return builder.build()
     }
 
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
+    private fun createNotificationChannels() {
+        val trackingChannel = NotificationChannel(
             CHANNEL_ID,
             "Ride Tracking",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "Live cycling ride telemetry and GPS tracking"
         }
+
+        val reminderChannel = NotificationChannel(
+            REMINDER_CHANNEL_ID,
+            "Ride Reminders",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Hourly reminders when a ride has been paused"
+        }
+
         val manager = getSystemService(NotificationManager::class.java)
-        manager?.createNotificationChannel(channel)
+        manager?.createNotificationChannel(trackingChannel)
+        manager?.createNotificationChannel(reminderChannel)
     }
 
     override fun onDestroy() {
+        cancelPauseReminderNotification(this)
+        val app = application as? VeloApplication
+        if (app != null) {
+            app.rideRepository.onPauseReminder = null
+        }
         serviceScope.cancel()
         telemetryJob = null
         super.onDestroy()

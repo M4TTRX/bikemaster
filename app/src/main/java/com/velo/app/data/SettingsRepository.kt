@@ -46,6 +46,7 @@ class SettingsRepository(
         val KEY_UNIT_SYSTEM = stringPreferencesKey("unit_system")
         val KEY_MOCK_SIMULATOR = booleanPreferencesKey("mock_simulator_enabled")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val KEY_AUTO_PAUSE_ENABLED = booleanPreferencesKey("auto_pause_enabled")
         val KEY_PAIRED_BLE_DEVICES = stringSetPreferencesKey("paired_ble_devices")
         val KEY_SPEED_SOURCE = stringPreferencesKey("speed_source")
         val KEY_WHEEL_CIRCUMFERENCE_MM = intPreferencesKey("wheel_circumference_mm")
@@ -155,6 +156,10 @@ class SettingsRepository(
         preferences[KEY_KEEP_SCREEN_ON] ?: true
     }.distinctUntilChanged()
 
+    val isAutoPauseEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_AUTO_PAUSE_ENABLED] ?: true
+    }.distinctUntilChanged()
+
     val pairedBleDevicesFlow: Flow<List<PairedBleDevice>> = if (pairedDevicesDataStore === dataStore) {
         dataStore.data.map { preferences ->
             val rawSet = preferences[KEY_PAIRED_BLE_DEVICES] ?: emptySet()
@@ -232,6 +237,12 @@ class SettingsRepository(
     suspend fun setKeepScreenOnEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[KEY_KEEP_SCREEN_ON] = enabled
+        }
+    }
+
+    suspend fun setAutoPauseEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_AUTO_PAUSE_ENABLED] = enabled
         }
     }
 

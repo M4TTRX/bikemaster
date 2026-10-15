@@ -74,7 +74,11 @@ data class RideTelemetry(
     val isBleCadenceConnected: Boolean = false,
     val isBleSpeedConnected: Boolean = false,
     val isBlePowerConnected: Boolean = false,
-    val speedSource: SpeedSource = SpeedSource.AUTO
+    val speedSource: SpeedSource = SpeedSource.AUTO,
+    val rideStartTime: Long? = null,
+    val rideEndTime: Long? = null,
+    val pauseStartTime: Long? = null,
+    val isAutoPaused: Boolean = false
 ) {
     val heartRateZone: HeartRateZone?
         get() = when {
