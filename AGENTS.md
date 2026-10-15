@@ -164,10 +164,14 @@ adb exec-out screencap -p > capture.png
 
 When designing, refactoring, or verifying bike computer UI and Wear OS screens, consult and adhere to:
 
-👉 **[`.agents/skills/compose-oled-ui/SKILL.md`](.agents/skills/compose-oled-ui/SKILL.md)**
+👉 **[`DESIGN.md`](DESIGN.md)** — Core design system, color tokens, layout anatomies, and zero-border/unboxed OLED invariants.
+👉 **[`.agents/skills/compose-oled-ui/SKILL.md`](.agents/skills/compose-oled-ui/SKILL.md)** — Compose implementation patterns, variable font caching, and emulator verification.
 
-This skill covers:
+These documents cover:
 - Zero-power OLED design rules (color palettes, contrast ratios, daylight legibility).
+- Unboxed metric layout on pure `#000000` pitch black (no cards, no container boxes, no borders).
+- Zero bottom navigation bar policy (tactile full-width action buttons only).
+- Unified top-right sensor status pill and animated privacy-style telemetry dialog.
 - Parametric variable font configuration (Roboto Flex width condensation vs weight expansion across 1, 2, and 3-digit metrics).
 - Battery-preserving lifecycle and state invalidation practices.
 - Zero-border modal sheets and alert dialogs.
