@@ -7,6 +7,10 @@ import com.velo.app.data.SettingsRepository
 import com.velo.app.sensors.BleSensorManager
 import com.velo.app.sensors.LocationTracker
 import com.velo.app.sensors.WearOsManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class VeloApplication : Application() {
 
@@ -16,9 +20,14 @@ class VeloApplication : Application() {
     lateinit var rideRepository: RideRepository
         private set
 
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         settingsRepository = SettingsRepository(this)
+        applicationScope.launch {
+            settingsRepository.migratePairedDevicesIfNeeded()
+        }
         val locationTracker = LocationTracker(this)
         val bleSensorManager = BleSensorManager(this)
         val wearOsManager = WearOsManager(this)

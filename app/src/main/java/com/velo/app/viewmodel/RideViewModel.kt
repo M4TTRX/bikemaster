@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 
 class RideViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val settingsRepository = SettingsRepository(application)
+    private val settingsRepository =
+        (application as? VeloApplication)?.settingsRepository ?: SettingsRepository(application)
     private val rideRepository = (application as VeloApplication).rideRepository
 
     val isEmulator: Boolean = isRunningOnEmulator()
