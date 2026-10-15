@@ -7,7 +7,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.velo.app.data.PairedBleDevice
@@ -21,6 +25,7 @@ import com.velo.app.model.ThemeMode
 import com.velo.app.model.UnitSystem
 import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.ui.dashboard.RideDashboardScreen
+import com.velo.app.ui.settings.SensorPairingDialog
 import com.velo.app.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
@@ -67,6 +72,19 @@ fun MainScreen(
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val coroutineScope = rememberCoroutineScope()
+    var isDashboardPairingDialogOpen by remember { mutableStateOf(false) }
+
+    if (isDashboardPairingDialogOpen) {
+        SensorPairingDialog(
+            discoveredSensors = discoveredSensors,
+            isScanning = isScanning,
+            onSensorSelected = { sensor ->
+                onPairSensor(sensor)
+                isDashboardPairingDialogOpen = false
+            },
+            onDismiss = { isDashboardPairingDialogOpen = false }
+        )
+    }
 
     val isDark = when (themeMode) {
         ThemeMode.DARK -> true
@@ -90,6 +108,11 @@ fun MainScreen(
                 cockpitTiles = cockpitTiles,
                 cockpitTileSources = cockpitTileSources,
                 pairedDevices = pairedBleDevices,
+                isWearOsConnected = isWearOsConnected,
+                onAddSensorsClick = {
+                    onStartScan()
+                    isDashboardPairingDialogOpen = true
+                },
                 errorMessage = errorMessage,
                 onDismissError = onDismissError,
                 onTileConfigured = onTileConfigured,

@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "LongParameterList", "FunctionNaming", "MagicNumber", "CyclomaticComplexMethod")
+
 package com.velo.app.ui.dashboard
 
 import androidx.compose.animation.AnimatedVisibility
@@ -39,6 +41,7 @@ import com.velo.app.model.UnitSystem
 import com.velo.app.ui.components.BottomActionControls
 import com.velo.app.ui.components.BottomMetricsGrid
 import com.velo.app.ui.components.HeartRateZoneCapsules
+import com.velo.app.ui.components.SensorStatusDialog
 import com.velo.app.ui.components.SpeedDisplay
 import com.velo.app.ui.components.TileCustomizationSheet
 import com.velo.app.ui.components.TopConnectionPills
@@ -59,6 +62,8 @@ fun RideDashboardScreen(
     cockpitTiles: List<MetricType> = SettingsRepository.DEFAULT_TILES,
     cockpitTileSources: Map<Int, String> = emptyMap(),
     pairedDevices: List<PairedBleDevice> = emptyList(),
+    isWearOsConnected: Boolean = false,
+    onAddSensorsClick: () -> Unit = {},
     onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -> Unit = { _, _, _ -> }
 ) {
     val effectiveCockpitTiles = remember(cockpitTiles) {
@@ -66,6 +71,7 @@ fun RideDashboardScreen(
     }
 
     var customizingTileIndex by remember { mutableStateOf<Int?>(null) }
+    var showSensorStatusDialog by remember { mutableStateOf(false) }
 
     customizingTileIndex?.let { slotIndex ->
         val currentMetric = effectiveCockpitTiles.getOrElse(slotIndex) { MetricType.CADENCE }
@@ -82,6 +88,21 @@ fun RideDashboardScreen(
             },
             onDismiss = {
                 customizingTileIndex = null
+            }
+        )
+    }
+
+    if (showSensorStatusDialog) {
+        SensorStatusDialog(
+            telemetry = telemetry,
+            pairedDevices = pairedDevices,
+            isWearOsConnected = isWearOsConnected,
+            onAddSensorsClick = {
+                showSensorStatusDialog = false
+                onAddSensorsClick()
+            },
+            onDismiss = {
+                showSensorStatusDialog = false
             }
         )
     }
@@ -146,7 +167,8 @@ fun RideDashboardScreen(
                 isHeartRateConnected = telemetry.isHeartRateConnected,
                 isBleCadenceConnected = telemetry.isBleCadenceConnected,
                 isBleSpeedConnected = telemetry.isBleSpeedConnected,
-                isBlePowerConnected = telemetry.isBlePowerConnected
+                isBlePowerConnected = telemetry.isBlePowerConnected,
+                onPillClick = { showSensorStatusDialog = true }
             )
 
             AnimatedVisibility(
