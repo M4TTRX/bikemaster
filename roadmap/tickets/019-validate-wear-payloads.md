@@ -3,7 +3,7 @@ id: "019"
 title: Validate Wear Data Layer payloads
 type: security
 priority: P2
-status: todo
+status: done
 area: app, wear
 effort: S
 audit_ref: [S6]
@@ -31,9 +31,16 @@ Incoming messages from the Wearable Data Layer are accepted with minimal validat
    - If an unrecognized string is received, log a warning and retain previous state rather than assuming `CONNECTED`.
 
 ## Acceptance criteria
-- [ ] Negative or >250 BPM payloads are rejected with a warning.
-- [ ] Unknown status string does not trigger unexpected UI state transitions.
-- [ ] Unit tests for payload validation on both phone and watch.
+- [x] Negative or >250 BPM payloads are rejected with a warning.
+- [x] Unknown status string does not trigger unexpected UI state transitions.
+- [x] Unit tests for payload validation on both phone and watch.
 
 ## Out of scope
 Payload encryption (Wearable Data Layer is already encrypted over Bluetooth/Wi-Fi).
+
+## Resolution
+- On phone (`WearOsManager.kt`): Added payload size validation (strictly 4 bytes) and heart rate range boundary enforcement (`MIN_HEART_RATE_BPM = 25`, `MAX_HEART_RATE_BPM = 250`). Out-of-bounds (<25 bpm, >250 bpm) and malformed payloads log a warning (`Log.w`) and are discarded without updating telemetry or resetting the heartbeat timer.
+- On watch (`WatchRideStatus.kt`, `RideStatus.kt`, `WearCopilotManager.kt`, `WearOsDataListenerService.kt`): Introduced `RideStatus` enum with exhaustive mapping to `WatchRideStatus`. Replaced open string fallback with strict enum matching (`RideStatus.entries.find { ... }`). Unknown/unrecognized status strings log a warning and retain previous state without altering UI indicators.
+- Synchronized protocol documentation in `docs/wear-protocol.md`.
+- Added unit tests covering payload length and range boundaries on phone (`WearOsManagerTest.kt`) and strict status parsing, retention of previous state, and enum mapping on watch (`WatchRideStatusTest.kt`, `RideStatusTest.kt`, `WearCopilotManagerTest.kt`).
+

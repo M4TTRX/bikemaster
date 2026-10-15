@@ -122,7 +122,7 @@ class WearCopilotManager internal constructor(
     }
 
     internal fun updateStatusFromString(statusString: String?) {
-        _status.value = WatchRideStatus.fromRideStatusString(statusString)
+        _status.value = WatchRideStatus.fromRideStatusString(statusString, _status.value)
     }
 
     internal fun checkConnectionAndRequestStatus() {

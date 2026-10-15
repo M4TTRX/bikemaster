@@ -192,4 +192,44 @@ class WearCopilotManagerTest {
 
         manager.destroy()
     }
+
+    @Test
+    fun testUnrecognizedStatus_retainsCurrentStateWithoutUnexpectedTransition() {
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val manager = WearCopilotManager(
+            scope = testScope,
+            messageClient = null,
+            nodeClient = null,
+            sensorManager = null
+        )
+
+        // 1. Initial NOT_CONNECTED state: receiving unknown string retains NOT_CONNECTED
+        assertEquals(WatchRideStatus.NOT_CONNECTED, manager.status.value)
+        manager.updateStatusFromString("UNKNOWN_STATUS_CODE")
+        assertEquals(WatchRideStatus.NOT_CONNECTED, manager.status.value)
+
+        // 2. Set to CONNECTED: receiving unknown string retains CONNECTED
+        manager.updateStatusFromString("RECORDING")
+        assertEquals(WatchRideStatus.CONNECTED, manager.status.value)
+        manager.updateStatusFromString("BOGUS_STATUS")
+        assertEquals(WatchRideStatus.CONNECTED, manager.status.value)
+
+        // 3. Set to PAUSED: receiving unknown string retains PAUSED
+        manager.updateStatusFromString("PAUSED")
+        assertEquals(WatchRideStatus.PAUSED, manager.status.value)
+        manager.updateStatusFromString("MALFORMED_1234")
+        assertEquals(WatchRideStatus.PAUSED, manager.status.value)
+
+        // 4. Test via onMessageReceived
+        val dummyMessage = object : com.google.android.gms.wearable.MessageEvent {
+            override fun getRequestId(): Int = 99
+            override fun getPath(): String = WearCopilotManager.PATH_RIDE_STATUS
+            override fun getData(): ByteArray = "SOME_CORRUPTED_PAYLOAD".toByteArray(Charsets.UTF_8)
+            override fun getSourceNodeId(): String = "phone-node"
+        }
+        manager.onMessageReceived(dummyMessage)
+        assertEquals(WatchRideStatus.PAUSED, manager.status.value)
+
+        manager.destroy()
+    }
 }

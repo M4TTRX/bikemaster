@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.velo.wear.MainActivity
+import com.velo.wear.data.WatchRideStatus
 
 class WearOsDataListenerService : WearableListenerService() {
 
@@ -46,7 +47,12 @@ class WearOsDataListenerService : WearableListenerService() {
                 // Treated purely as state, not a launch trigger.
                 // Status changes are received directly by WearCopilotManager when the companion app is running.
                 val status = String(messageEvent.data, Charsets.UTF_8).trim()
-                Log.d(TAG, "Received ride status update: $status (state only, not launching)")
+                val parsed = WatchRideStatus.fromRideStatusString(status)
+                if (parsed == null) {
+                    Log.w(TAG, "Received unrecognized ride status update: $status")
+                } else {
+                    Log.d(TAG, "Received ride status update: $status (state only, not launching)")
+                }
             }
         }
     }

@@ -45,6 +45,25 @@ class WearOsManager internal constructor(
         const val DEFAULT_HEARTBEAT_TIMEOUT_MS = 5000L
         private const val INT_BYTES = 4
         private const val BYTE_ONE: Byte = 1
+        const val MIN_HEART_RATE_BPM = 25
+        const val MAX_HEART_RATE_BPM = 250
+
+        internal fun parseAndValidateHeartRate(data: ByteArray?): Int? {
+            if (data == null || data.size != INT_BYTES) {
+                Log.w(TAG, "Rejected heart rate payload: invalid byte size ${data?.size} (expected $INT_BYTES)")
+                return null
+            }
+            val hr = ByteBuffer.wrap(data).int
+            return if (hr in MIN_HEART_RATE_BPM..MAX_HEART_RATE_BPM) {
+                hr
+            } else {
+                Log.w(
+                    TAG,
+                    "Rejected heart rate payload: $hr bpm out of valid range [$MIN_HEART_RATE_BPM..$MAX_HEART_RATE_BPM]"
+                )
+                null
+            }
+        }
     }
 
     constructor(
@@ -241,13 +260,10 @@ class WearOsManager internal constructor(
     override fun onMessageReceived(messageEvent: MessageEvent) {
         when (messageEvent.path) {
             PATH_HEART_RATE -> {
+                val hr = parseAndValidateHeartRate(messageEvent.data) ?: return
                 _isConnected.value = true
                 _isCompanionInstalled.value = true
-                val data = messageEvent.data
-                if (data.size >= INT_BYTES) {
-                    val hr = ByteBuffer.wrap(data).int
-                    _wearOsHeartRate.value = hr
-                }
+                _wearOsHeartRate.value = hr
                 restartHeartbeatTimeout()
             }
             PATH_STATUS_REQUEST -> {

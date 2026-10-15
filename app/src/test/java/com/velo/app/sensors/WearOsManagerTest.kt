@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -52,6 +53,15 @@ class WearOsManagerTest {
             override fun getRequestId(): Int = 2
             override fun getPath(): String = WearOsManager.PATH_STATUS_REQUEST
             override fun getData(): ByteArray = byteArrayOf(1)
+            override fun getSourceNodeId(): String = "watch-node-1"
+        }
+    }
+
+    private fun createRawMessage(path: String, data: ByteArray): MessageEvent {
+        return object : MessageEvent {
+            override fun getRequestId(): Int = 3
+            override fun getPath(): String = path
+            override fun getData(): ByteArray = data
             override fun getSourceNodeId(): String = "watch-node-1"
         }
     }
@@ -285,5 +295,132 @@ class WearOsManagerTest {
         manager.close()
         assertFalse(manager.isListeningState)
         assertFalse("Scope must be cancelled after close()", testScope.isActive)
+    }
+
+    @Test
+    fun testHeartRatePayloadValidation_rejectsNegativeBpm() {
+        val manager = WearOsManager(scope = testScope)
+        manager.startListening()
+
+        // Negative values are rejected
+        manager.onMessageReceived(createHeartRateMessage(-1))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        manager.onMessageReceived(createHeartRateMessage(-100))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        // Existing valid reading is preserved if subsequent negative reading arrives
+        manager.onMessageReceived(createHeartRateMessage(140))
+        assertEquals(140, manager.wearOsHeartRate.value)
+        assertTrue(manager.isConnected.value)
+
+        manager.onMessageReceived(createHeartRateMessage(-5))
+        assertEquals("Value must remain 140 after negative reading rejected", 140, manager.wearOsHeartRate.value)
+
+        manager.close()
+    }
+
+    @Test
+    fun testHeartRatePayloadValidation_rejectsExcessiveBpm() {
+        val manager = WearOsManager(scope = testScope)
+        manager.startListening()
+
+        // Values above 250 BPM are rejected
+        manager.onMessageReceived(createHeartRateMessage(251))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        manager.onMessageReceived(createHeartRateMessage(5000))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        // Existing valid reading is preserved if subsequent excessive reading arrives
+        manager.onMessageReceived(createHeartRateMessage(150))
+        assertEquals(150, manager.wearOsHeartRate.value)
+
+        manager.onMessageReceived(createHeartRateMessage(300))
+        assertEquals("Value must remain 150 after excessive reading rejected", 150, manager.wearOsHeartRate.value)
+
+        manager.close()
+    }
+
+    @Test
+    fun testHeartRatePayloadValidation_rejectsZeroAndSubMinimumBpm() {
+        val manager = WearOsManager(scope = testScope)
+        manager.startListening()
+
+        manager.onMessageReceived(createHeartRateMessage(0))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        manager.onMessageReceived(createHeartRateMessage(24))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        manager.close()
+    }
+
+    @Test
+    fun testHeartRatePayloadValidation_acceptsValidBpmAtBoundaries() {
+        val manager = WearOsManager(scope = testScope)
+        manager.startListening()
+
+        // Minimum boundary: 25 BPM
+        manager.onMessageReceived(createHeartRateMessage(WearOsManager.MIN_HEART_RATE_BPM))
+        assertEquals(25, manager.wearOsHeartRate.value)
+        assertTrue(manager.isConnected.value)
+
+        // Maximum boundary: 250 BPM
+        manager.onMessageReceived(createHeartRateMessage(WearOsManager.MAX_HEART_RATE_BPM))
+        assertEquals(250, manager.wearOsHeartRate.value)
+        assertTrue(manager.isConnected.value)
+
+        manager.close()
+    }
+
+    @Test
+    fun testHeartRatePayloadValidation_rejectsInvalidByteSizes() {
+        val manager = WearOsManager(scope = testScope)
+        manager.startListening()
+
+        // 0 bytes
+        manager.onMessageReceived(createRawMessage(WearOsManager.PATH_HEART_RATE, ByteArray(0)))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        // 3 bytes
+        manager.onMessageReceived(createRawMessage(WearOsManager.PATH_HEART_RATE, byteArrayOf(1, 2, 3)))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        // 5 bytes
+        manager.onMessageReceived(createRawMessage(WearOsManager.PATH_HEART_RATE, byteArrayOf(1, 2, 3, 4, 5)))
+        assertEquals(0, manager.wearOsHeartRate.value)
+        assertFalse(manager.isConnected.value)
+
+        manager.close()
+    }
+
+    @Test
+    fun testParseAndValidateHeartRate_directUnitTests() {
+        assertNull(WearOsManager.parseAndValidateHeartRate(null))
+        assertNull(WearOsManager.parseAndValidateHeartRate(ByteArray(0)))
+        assertNull(WearOsManager.parseAndValidateHeartRate(byteArrayOf(1, 2)))
+        assertNull(WearOsManager.parseAndValidateHeartRate(byteArrayOf(1, 2, 3)))
+        assertNull(WearOsManager.parseAndValidateHeartRate(byteArrayOf(1, 2, 3, 4, 5)))
+
+        assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(-10).array()))
+        assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(-1).array()))
+        assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(0).array()))
+        assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(24).array()))
+
+        assertEquals(25, WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(25).array()))
+        assertEquals(135, WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(135).array()))
+        assertEquals(250, WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(250).array()))
+
+        assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(251).array()))
+        assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(5000).array()))
     }
 }

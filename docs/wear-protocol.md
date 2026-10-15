@@ -81,13 +81,15 @@ Transmits real-time heart rate captured from the watch's optical photoplethysmog
     ```kotlin
     ByteBuffer.allocate(4).putInt(bpm).array()
     ```
-- **Phone Unpacking**:
+- **Phone Unpacking & Validation**:
   ```kotlin
-  if (data.size >= 4) {
-      val hr = ByteBuffer.wrap(data).int
-      _wearOsHeartRate.value = hr
-  }
+  val hr = parseAndValidateHeartRate(data) ?: return
+  _isConnected.value = true
+  _isCompanionInstalled.value = true
+  _wearOsHeartRate.value = hr
+  restartHeartbeatTimeout()
   ```
+  Payload must be exactly 4 bytes and heart rate must be within `25..250 bpm`. Payloads with invalid byte length or out-of-range values are rejected with a warning.
 - **Side Effects on Phone**: Updates `wearOsHeartRate` StateFlow, sets `isConnected = true`, and sets `isCompanionInstalled = true`.
 
 ---
@@ -111,12 +113,9 @@ Broadcasts the current ride state from the handheld to the watch companion, cont
   | `FINISHED` | Ride completed, summary ready | `WatchRideStatus.CONNECTED` | Green (`#4CAF50`) |
   | `NOT_CONNECTED` / `DISCONNECTED` | Loss of Bluetooth / Data Layer link | `WatchRideStatus.NOT_CONNECTED` | Red (`#F44336`) |
 - **Watch Interpretation**:
+  Incoming status strings are matched strictly against `RideStatus` entries (`RECORDING`, `PAUSED`, `IDLE`, `FINISHED`, `CONNECTED`, `NOT_CONNECTED`, `DISCONNECTED`). Unrecognized status strings log a warning and retain previous UI state without triggering unexpected state transitions.
   ```kotlin
-  when (status?.trim()?.uppercase()) {
-      "PAUSED" -> WatchRideStatus.PAUSED
-      "NOT_CONNECTED", "DISCONNECTED", null, "" -> WatchRideStatus.NOT_CONNECTED
-      else -> WatchRideStatus.CONNECTED
-  }
+  val matched = RideStatus.entries.find { it.name.equals(status.trim(), ignoreCase = true) }
   ```
 - **Background Handling**: `WearOsDataListenerService` treats `/velo/status` strictly as telemetry state and **never** triggers an activity launch or notification from status updates, preventing relaunch loops.
 
