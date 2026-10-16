@@ -1,0 +1,765 @@
+@file:Suppress("LongMethod", "LongParameterList", "FunctionNaming", "MagicNumber", "CyclomaticComplexMethod")
+
+package com.velo.app.ui.summary
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.velo.app.model.CompletedRide
+import com.velo.app.model.HeartRateZone
+import com.velo.app.model.UnitSystem
+import com.velo.app.ui.theme.getRobotoFlexFont
+import com.velo.app.ui.util.performAppClickHaptic
+import com.velo.app.viewmodel.SaveRideState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val TextSecondary = Color(0xFFA3A3A3)
+private val TextPrimaryLight = Color(0xFFE2E2E6)
+
+@Composable
+fun RideSummaryScreen(
+    ride: CompletedRide?,
+    unitSystem: UnitSystem,
+    saveRideState: SaveRideState,
+    onSaveTripClick: () -> Unit,
+    onNewTripClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val view = LocalView.current
+    val scrollState = rememberScrollState()
+
+    val isMetric = unitSystem == UnitSystem.METRIC
+    val distanceUnit = if (isMetric) "KM" else "MI"
+    val speedUnit = if (isMetric) "KM/H" else "MPH"
+    val elevationUnit = if (isMetric) "M" else "FT"
+
+    val distanceValue = if (ride != null) {
+        val rawDistKm = ride.distanceMeters / 1000.0
+        val dist = if (isMetric) rawDistKm else rawDistKm * 0.621371
+        String.format(Locale.US, "%.2f", dist)
+    } else "0.00"
+
+    val avgSpeedValue = if (ride != null) {
+        val spd = if (isMetric) ride.avgSpeedKmh else ride.avgSpeedKmh * 0.621371f
+        String.format(Locale.US, "%.1f", spd)
+    } else "0.0"
+
+    val maxSpeedValue = if (ride != null) {
+        val spd = if (isMetric) ride.maxSpeedKmh else ride.maxSpeedKmh * 0.621371f
+        String.format(Locale.US, "%.1f", spd)
+    } else "0.0"
+
+    val elevationGainValue = if (ride != null) {
+        val elev = if (isMetric) ride.elevationGainMeters else ride.elevationGainMeters * 3.28084f
+        String.format(Locale.US, "%.0f", elev)
+    } else "0"
+
+    val formattedDuration = if (ride != null) {
+        val secs = ride.durationSeconds
+        val hours = secs / 3600
+        val minutes = (secs % 3600) / 60
+        val remainingSecs = secs % 60
+        if (hours > 0) {
+            String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, remainingSecs)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, remainingSecs)
+        }
+    } else "00:00"
+
+    val formattedDate = remember(ride?.startTimeEpochMs) {
+        ride?.startTimeEpochMs?.let {
+            val sdf = SimpleDateFormat("EEEE, MMM d • h:mm a", Locale.getDefault())
+            sdf.format(Date(it))
+        } ?: "Completed Ride"
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF000000)) // True pitch-black OLED background
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp)
+            .navigationBarsPadding(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Scrollable content
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(top = 16.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Header Badge & Title
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF1E2125)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.DirectionsBike,
+                    contentDescription = "Ride Complete",
+                    tint = Color(0xFF4ADE80),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Congrats!",
+                color = Color.White,
+                fontSize = 28.sp,
+                fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = formattedDate,
+                color = Color(0xFFA3A3A3),
+                fontSize = 14.sp
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            val isBannerVisible = saveRideState !is SaveRideState.Idle &&
+                saveRideState !is SaveRideState.NeedsHealthConnectPermission
+            AnimatedVisibility(
+                visible = isBannerVisible,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                when (saveRideState) {
+                    is SaveRideState.Saving -> {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF1E2125),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color(0xFF38BDF8)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = "Saving ride to Health Connect & GPX...",
+                                    color = Color.White,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+
+                    is SaveRideState.Success -> {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF14291B), // Tonal dark emerald container
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Saved",
+                                    tint = Color(0xFF4ADE80),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = saveRideState.message,
+                                    color = Color(0xFF4ADE80),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+
+                    is SaveRideState.Error -> {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF381515), // Tonal dark red container
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Warning,
+                                    contentDescription = "Error",
+                                    tint = Color(0xFFEF4444),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = saveRideState.message,
+                                    color = Color(0xFFEF4444),
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {}
+                }
+            }
+
+            // PRIMARY HERO STATS (Distance, Duration, Avg Speed, Max Speed)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF141416),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    // Distance Hero
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column {
+                            Text(
+                                text = "DISTANCE",
+                                color = Color(0xFFA3A3A3),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = distanceValue,
+                                color = Color.White,
+                                fontSize = 42.sp,
+                                fontFamily = getRobotoFlexFont(width = 60f, weight = 700)
+                            )
+                        }
+                        Text(
+                            text = distanceUnit,
+                            color = Color(0xFFA3A3A3),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Duration, Avg Speed, Max Speed row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        SummaryMetricItem(
+                            label = "DURATION",
+                            value = formattedDuration,
+                            unit = "",
+                            icon = Icons.Default.Timer
+                        )
+                        SummaryMetricItem(
+                            label = "AVG SPEED",
+                            value = avgSpeedValue,
+                            unit = speedUnit
+                        )
+                        SummaryMetricItem(
+                            label = "MAX SPEED",
+                            value = maxSpeedValue,
+                            unit = speedUnit
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // SECONDARY STATS (Cadence, Power, Elevation)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF141416),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = "PERFORMANCE & ELEVATION",
+                        color = Color(0xFFA3A3A3),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // Elevation
+                        SummaryMetricItem(
+                            label = "ELEV GAIN",
+                            value = elevationGainValue,
+                            unit = elevationUnit,
+                            accentColor = Color(0xFF4ADE80),
+                            icon = Icons.Default.Terrain
+                        )
+
+                        // Cadence
+                        val cadText = ride?.avgCadenceRpm?.let { "$it" } ?: "--"
+                        SummaryMetricItem(
+                            label = "AVG CADENCE",
+                            value = cadText,
+                            unit = if (ride?.avgCadenceRpm != null) "RPM" else "",
+                            accentColor = Color(0xFF2DD4BF)
+                        )
+
+                        // Power
+                        val powText = ride?.avgPowerWatts?.let { "$it" } ?: "--"
+                        SummaryMetricItem(
+                            label = "AVG POWER",
+                            value = powText,
+                            unit = if (ride?.avgPowerWatts != null) "W" else "",
+                            accentColor = Color(0xFFFACC15)
+                        )
+                    }
+
+                    if (ride?.maxPowerWatts != null && ride.maxPowerWatts > 0) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Peak Power",
+                                color = Color(0xFFA3A3A3),
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = "${ride.maxPowerWatts} W",
+                                color = Color(0xFFFACC15),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // HEART RATE & ZONE STATS SECTION
+            val hasHrData = ride != null &&
+                (ride.avgHeartRateBpm != null || ride.heartRateZoneDurationsSeconds.any { it.value > 0 })
+            if (hasHrData) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF141416),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "HEART RATE ZONES",
+                                color = Color(0xFFA3A3A3),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                            if (ride.avgHeartRateBpm != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Favorite,
+                                        contentDescription = null,
+                                        tint = Color(0xFFEF4444),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Avg ${ride.avgHeartRateBpm} bpm",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (ride.maxHeartRateBpm != null) {
+                                        Text(
+                                            text = " • Max ${ride.maxHeartRateBpm}",
+                                            color = Color(0xFFA3A3A3),
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Heart Rate Zone Split Visual Bar
+                        val totalZoneSeconds = ride.heartRateZoneDurationsSeconds.values.sum().coerceAtLeast(1L)
+                        val warmupSecs = ride.heartRateZoneDurationsSeconds[HeartRateZone.WARMUP] ?: 0L
+                        val aerobicSecs = ride.heartRateZoneDurationsSeconds[HeartRateZone.AEROBIC] ?: 0L
+                        val cardioSecs = ride.heartRateZoneDurationsSeconds[HeartRateZone.CARDIO] ?: 0L
+                        val peakSecs = ride.heartRateZoneDurationsSeconds[HeartRateZone.PEAK] ?: 0L
+
+                        // Multi-colored distribution bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color(0xFF272A30))
+                        ) {
+                            if (warmupSecs > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(warmupSecs.toFloat() / totalZoneSeconds)
+                                        .fillMaxSize()
+                                        .background(Color(0xFF38BDF8))
+                                )
+                            }
+                            if (aerobicSecs > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(aerobicSecs.toFloat() / totalZoneSeconds)
+                                        .fillMaxSize()
+                                        .background(Color(0xFF22C55E))
+                                )
+                            }
+                            if (cardioSecs > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(cardioSecs.toFloat() / totalZoneSeconds)
+                                        .fillMaxSize()
+                                        .background(Color(0xFFF97316))
+                                )
+                            }
+                            if (peakSecs > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(peakSecs.toFloat() / totalZoneSeconds)
+                                        .fillMaxSize()
+                                        .background(Color(0xFFEF4444))
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Zone Breakdowns
+                        ZoneDurationRow(
+                            zoneName = "Zone 1: Warmup",
+                            color = Color(0xFF38BDF8),
+                            seconds = warmupSecs,
+                            totalSeconds = totalZoneSeconds
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        ZoneDurationRow(
+                            zoneName = "Zone 2: Aerobic",
+                            color = Color(0xFF22C55E),
+                            seconds = aerobicSecs,
+                            totalSeconds = totalZoneSeconds
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        ZoneDurationRow(
+                            zoneName = "Zone 3: Cardio",
+                            color = Color(0xFFF97316),
+                            seconds = cardioSecs,
+                            totalSeconds = totalZoneSeconds
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        ZoneDurationRow(
+                            zoneName = "Zone 4: Peak",
+                            color = Color(0xFFEF4444),
+                            seconds = peakSecs,
+                            totalSeconds = totalZoneSeconds
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
+
+        // BOTTOM TWO BUTTONS: Left = "New Trip", Right = "Save Trip"
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left Button: New Trip (Reset/Discard)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(58.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF272A30))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = Color.White),
+                        onClick = {
+                            view.performAppClickHaptic()
+                            onNewTripClick()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "New Trip",
+                        tint = Color(0xFFE2E2E6),
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "New Trip",
+                        color = Color(0xFFE2E2E6),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Right Button: Save Trip
+            val isSaved = saveRideState is SaveRideState.Success
+            val isSaving = saveRideState is SaveRideState.Saving
+
+            val saveContainerColor = when {
+                isSaved -> Color(0xFF14291B)
+                isSaving -> Color(0xFF1E2125)
+                else -> Color(0xFF38BDF8) // High contrast Sky Blue primary button
+            }
+
+            val saveTextColor = when {
+                isSaved -> Color(0xFF4ADE80)
+                isSaving -> Color(0xFFA3A3A3)
+                else -> Color.Black
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1.2f)
+                    .height(58.dp)
+                    .clip(CircleShape)
+                    .background(saveContainerColor)
+                    .clickable(
+                        enabled = !isSaving,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = saveTextColor),
+                        onClick = {
+                            view.performAppClickHaptic()
+                            onSaveTripClick()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = Color(0xFF38BDF8)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Saving...",
+                            color = saveTextColor,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else if (isSaved) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Saved",
+                            tint = saveTextColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Saved ✓",
+                            color = saveTextColor,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.CloudUpload,
+                            contentDescription = "Save Trip",
+                            tint = saveTextColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Save Trip",
+                            color = saveTextColor,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryMetricItem(
+    label: String,
+    value: String,
+    unit: String,
+    accentColor: Color = Color.White,
+    icon: ImageVector? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color(0xFFA3A3A3),
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+                text = label,
+                color = Color(0xFFA3A3A3),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = value,
+                color = accentColor,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (unit.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = unit,
+                    color = Color(0xFFA3A3A3),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoneDurationRow(
+    zoneName: String,
+    color: Color,
+    seconds: Long,
+    totalSeconds: Long
+) {
+    val mins = seconds / 60
+    val secs = seconds % 60
+    val percent = ((seconds.toFloat() / totalSeconds.toFloat()) * 100f).toInt()
+    val formattedTime = if (mins > 0) "${mins}m ${secs}s" else "${secs}s"
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = zoneName,
+                color = TextPrimaryLight,
+                fontSize = 12.sp
+            )
+        }
+        Text(
+            text = "$formattedTime ($percent%)",
+            color = TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}

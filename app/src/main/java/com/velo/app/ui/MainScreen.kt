@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "LongParameterList", "FunctionNaming", "MagicNumber", "CyclomaticComplexMethod")
+
 package com.velo.app.ui
 
 import androidx.compose.foundation.background
@@ -27,6 +29,12 @@ import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.ui.dashboard.RideDashboardScreen
 import com.velo.app.ui.settings.SensorPairingDialog
 import com.velo.app.ui.settings.SettingsScreen
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.health.connect.client.PermissionController
+import com.velo.app.model.CompletedRide
+import com.velo.app.ui.summary.HealthConnectInviteDialog
+import com.velo.app.ui.summary.RideSummaryScreen
+import com.velo.app.viewmodel.SaveRideState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -68,11 +76,39 @@ fun MainScreen(
     onResumeClick: () -> Unit,
     onFinishClick: () -> Unit,
     onResetClick: () -> Unit,
+    completedRide: CompletedRide? = null,
+    saveRideState: SaveRideState = SaveRideState.Idle,
+    healthConnectPermissions: Set<String> = emptySet(),
+    onSaveTripClick: () -> Unit = {},
+    onHealthConnectPermissionsResult: (Boolean) -> Unit = {},
+    onSaveLocallyOnly: () -> Unit = {},
+    onDismissSaveDialog: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val coroutineScope = rememberCoroutineScope()
     var isDashboardPairingDialogOpen by remember { mutableStateOf(false) }
+
+    val healthConnectLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { grantedPermissions ->
+        val hasAll = grantedPermissions.containsAll(healthConnectPermissions)
+        onHealthConnectPermissionsResult(hasAll)
+    }
+
+    if (saveRideState is SaveRideState.NeedsHealthConnectPermission) {
+        HealthConnectInviteDialog(
+            onConnectAndSave = {
+                onDismissSaveDialog()
+                healthConnectLauncher.launch(healthConnectPermissions)
+            },
+            onSaveLocallyOnly = {
+                onDismissSaveDialog()
+                onSaveLocallyOnly()
+            },
+            onDismiss = onDismissSaveDialog
+        )
+    }
 
     if (isDashboardPairingDialogOpen) {
         SensorPairingDialog(
@@ -101,27 +137,39 @@ fun MainScreen(
             .background(mainBackgroundColor)
     ) { page ->
         when (page) {
-            0 -> RideDashboardScreen(
-                telemetry = telemetry,
-                unitSystem = unitSystem,
-                rideStatus = rideStatus,
-                cockpitTiles = cockpitTiles,
-                cockpitTileSources = cockpitTileSources,
-                pairedDevices = pairedBleDevices,
-                isWearOsConnected = isWearOsConnected,
-                onAddSensorsClick = {
-                    onStartScan()
-                    isDashboardPairingDialogOpen = true
-                },
-                errorMessage = errorMessage,
-                onDismissError = onDismissError,
-                onTileConfigured = onTileConfigured,
-                onStartClick = onStartClick,
-                onPauseClick = onPauseClick,
-                onResumeClick = onResumeClick,
-                onFinishClick = onFinishClick,
-                onResetClick = onResetClick
-            )
+            0 -> {
+                if (rideStatus == RideStatus.FINISHED) {
+                    RideSummaryScreen(
+                        ride = completedRide,
+                        unitSystem = unitSystem,
+                        saveRideState = saveRideState,
+                        onSaveTripClick = onSaveTripClick,
+                        onNewTripClick = onResetClick
+                    )
+                } else {
+                    RideDashboardScreen(
+                        telemetry = telemetry,
+                        unitSystem = unitSystem,
+                        rideStatus = rideStatus,
+                        cockpitTiles = cockpitTiles,
+                        cockpitTileSources = cockpitTileSources,
+                        pairedDevices = pairedBleDevices,
+                        isWearOsConnected = isWearOsConnected,
+                        onAddSensorsClick = {
+                            onStartScan()
+                            isDashboardPairingDialogOpen = true
+                        },
+                        errorMessage = errorMessage,
+                        onDismissError = onDismissError,
+                        onTileConfigured = onTileConfigured,
+                        onStartClick = onStartClick,
+                        onPauseClick = onPauseClick,
+                        onResumeClick = onResumeClick,
+                        onFinishClick = onFinishClick,
+                        onResetClick = onResetClick
+                    )
+                }
+            }
             1 -> SettingsScreen(
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,

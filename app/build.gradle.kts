@@ -69,6 +69,8 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.play.services.wearable)
     implementation(libs.androidx.wear.remote.interactions)
+    implementation(libs.androidx.health.connect)
+    implementation(libs.guava)
     implementation(libs.nordic.ble)
     implementation(libs.nordic.ble.ktx)
 

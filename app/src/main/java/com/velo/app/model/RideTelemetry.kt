@@ -18,6 +18,7 @@ enum class UnitSystem {
 }
 
 @Keep
+@Serializable
 enum class HeartRateZone(val title: String) {
     WARMUP("Warmup"),
     AEROBIC("Aerobic"),
