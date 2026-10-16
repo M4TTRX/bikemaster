@@ -12,6 +12,10 @@ import com.velo.app.VeloApplication
 import com.velo.app.data.PairedBleDevice
 import com.velo.app.data.RideRepository
 import com.velo.app.data.SettingsRepository
+import com.velo.app.data.export.RideStorageManager
+import com.velo.app.health.HealthConnectAvailability
+import com.velo.app.health.HealthConnectManager
+import com.velo.app.model.CompletedRide
 import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.MetricType
 import com.velo.app.model.RideStatus
@@ -23,12 +27,22 @@ import com.velo.app.model.UnitSystem
 import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.service.RideTrackingService
 import com.velo.app.util.isRunningOnEmulator
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val TAG = "RideViewModel"
+
+sealed interface SaveRideState {
+    object Idle : SaveRideState
+    object Saving : SaveRideState
+    data class Success(val message: String) : SaveRideState
+    data class Error(val message: String) : SaveRideState
+    object NeedsHealthConnectPermission : SaveRideState
+}
 
 class RideViewModel(
     application: Application,
@@ -43,6 +57,16 @@ class RideViewModel(
     )
 
     val isEmulator: Boolean = isRunningOnEmulator()
+
+    val completedRide: StateFlow<CompletedRide?> = rideRepository.lastCompletedRide
+
+    private val healthConnectManager = HealthConnectManager(application)
+    private val rideStorageManager = RideStorageManager(application)
+
+    val healthConnectPermissions: Set<String> get() = healthConnectManager.requiredPermissions
+
+    private val _saveRideState = MutableStateFlow<SaveRideState>(SaveRideState.Idle)
+    val saveRideState: StateFlow<SaveRideState> = _saveRideState.asStateFlow()
 
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeModeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.DARK)
@@ -182,8 +206,68 @@ class RideViewModel(
     }
 
     fun onResetClick() {
+        _saveRideState.value = SaveRideState.Idle
         rideRepository.resetRide()
         sendServiceAction(RideTrackingService.ACTION_STOP)
+    }
+
+    fun onSaveRideClick() {
+        val ride = completedRide.value ?: return
+        if (healthConnectManager.getAvailability() == HealthConnectAvailability.AVAILABLE) {
+            viewModelScope.launch {
+                if (healthConnectManager.hasAllPermissions()) {
+                    performSaveAndUpload(ride)
+                } else {
+                    _saveRideState.value = SaveRideState.NeedsHealthConnectPermission
+                }
+            }
+        } else {
+            val file = rideStorageManager.saveRideAsGpx(ride)
+            if (file != null) {
+                _saveRideState.value = SaveRideState.Success("Saved locally as GPX (Health Connect unavailable)")
+            } else {
+                _saveRideState.value = SaveRideState.Error("Failed to save ride locally")
+            }
+        }
+    }
+
+    fun onHealthConnectPermissionsResult(granted: Boolean) {
+        val ride = completedRide.value
+        if (granted && ride != null) {
+            performSaveAndUpload(ride)
+        } else if (!granted) {
+            _saveRideState.value = SaveRideState.Idle
+        }
+    }
+
+    fun onSaveLocallyOnly() {
+        val ride = completedRide.value ?: return
+        val file = rideStorageManager.saveRideAsGpx(ride)
+        if (file != null) {
+            _saveRideState.value = SaveRideState.Success("Saved locally as GPX")
+        } else {
+            _saveRideState.value = SaveRideState.Error("Failed to save ride locally")
+        }
+    }
+
+    fun onDismissSaveDialog() {
+        if (_saveRideState.value is SaveRideState.NeedsHealthConnectPermission) {
+            _saveRideState.value = SaveRideState.Idle
+        }
+    }
+
+    private fun performSaveAndUpload(ride: CompletedRide) {
+        _saveRideState.value = SaveRideState.Saving
+        viewModelScope.launch {
+            rideStorageManager.saveRideAsGpx(ride)
+            val result = healthConnectManager.uploadRide(ride)
+            if (result.isSuccess) {
+                _saveRideState.value = SaveRideState.Success("Saved to Health Connect & GPX!")
+            } else {
+                val errorMsg = result.exceptionOrNull()?.localizedMessage ?: "Failed to upload to Health Connect"
+                _saveRideState.value = SaveRideState.Error(errorMsg)
+            }
+        }
     }
 
     fun onThemeModeChange(themeMode: ThemeMode) {

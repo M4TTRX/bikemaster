@@ -2,10 +2,14 @@ package com.velo.app.data
 
 import android.location.Location
 import android.util.Log
+import com.velo.app.model.CompletedRide
+import com.velo.app.model.HeartRateZone
+import com.velo.app.model.RecordedLocationPoint
 import com.velo.app.model.RideStatus
 import com.velo.app.model.RideTelemetry
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.SpeedSource
+import com.velo.app.model.TimedSample
 import com.velo.app.sensors.BleSensorManager
 import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.sensors.LocationTracker
@@ -32,13 +36,16 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import androidx.annotation.VisibleForTesting
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
 
 private const val TAG = "DefaultRideRepository"
 
 interface RideRepository {
     val telemetry: StateFlow<RideTelemetry>
     val rideStatus: StateFlow<RideStatus>
+    val lastCompletedRide: StateFlow<CompletedRide?>
     val discoveredSensors: StateFlow<List<DiscoveredSensor>>
     val isScanning: StateFlow<Boolean>
     val isWearOsCompanionInstalled: StateFlow<Boolean>
@@ -113,8 +120,23 @@ class DefaultRideRepository(
 
     private val _rideStatus = MutableStateFlow(RideStatus.IDLE)
     override val rideStatus: StateFlow<RideStatus> = _rideStatus.asStateFlow()
+    private val _lastCompletedRide = MutableStateFlow<CompletedRide?>(null)
+    override val lastCompletedRide: StateFlow<CompletedRide?> = _lastCompletedRide.asStateFlow()
     override val isWearOsCompanionInstalled: StateFlow<Boolean> = wearOsManager.isCompanionInstalled
     override val isWearOsConnected: StateFlow<Boolean> = wearOsManager.isConnected
+
+    private val locationPointsBuffer = mutableListOf<RecordedLocationPoint>()
+    private val speedSamplesBuffer = mutableListOf<TimedSample<Float>>()
+    private val cadenceSamplesBuffer = mutableListOf<TimedSample<Int>>()
+    private val powerSamplesBuffer = mutableListOf<TimedSample<Int>>()
+    private val heartRateSamplesBuffer = mutableListOf<TimedSample<Int>>()
+    private var warmupSeconds = 0L
+    private var aerobicSeconds = 0L
+    private var cardioSeconds = 0L
+    private var peakSeconds = 0L
+    private var maxCadenceRpm = 0
+    private var maxHeartRateBpm = 0
+    private var simulatedGpsTick = 0
 
     companion object {
         const val AUTO_PAUSE_SPEED_THRESHOLD_KMH = 1.0f
@@ -281,7 +303,9 @@ class DefaultRideRepository(
 
             scope.launch {
                 settingsRepository.isMockSimulatorEnabled.collect { mockEnabled ->
-                    _useSimulator.value = mockEnabled
+                    if (_rideStatus.value == RideStatus.IDLE) {
+                        _useSimulator.value = mockEnabled
+                    }
                 }
             }
 
@@ -415,6 +439,20 @@ class DefaultRideRepository(
                         lastLocation = location
                         p
                     }
+                    val locPoint = RecordedLocationPoint(
+                        timestampEpochMs = if (location.time > 0) location.time else System.currentTimeMillis(),
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        altitudeMeters = if (location.hasAltitude()) location.altitude else null,
+                        horizontalAccuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
+                        verticalAccuracyMeters = if (location.hasVerticalAccuracy()) {
+                            location.verticalAccuracyMeters
+                        } else {
+                            null
+                        },
+                        speedMps = if (location.hasSpeed()) location.speed else null
+                    )
+                    locationPointsBuffer.add(locPoint)
                     var addedDistance = 0.0
 
                     if (prev != null && (!location.hasAccuracy() || location.accuracy < 25f)) {
@@ -460,6 +498,7 @@ class DefaultRideRepository(
         }
     }
 
+    @Suppress("MagicNumber", "LongMethod", "CyclomaticComplexMethod")
     @VisibleForTesting
     internal fun handleClockTick(currentTimeMs: Long = System.currentTimeMillis()): Unit = synchronized(trackingLock) {
         if (_rideStatus.value == RideStatus.RECORDING) {
@@ -473,6 +512,59 @@ class DefaultRideRepository(
                         avgPowerWatts = snap.avgPowerWatts,
                         maxPowerWatts = snap.maxPowerWatts
                     )
+                }
+                val curSpeed = if (shouldUseSpeedSensor()) _realTelemetry.value.speedKmh else snap.currentSpeedKmh
+                speedSamplesBuffer.add(TimedSample(currentTimeMs, curSpeed))
+                val curCad = bleSensorManager.cadenceFlow.value
+                if (curCad > 0 || bleSensorManager.isCadenceConnected.value) {
+                    cadenceSamplesBuffer.add(TimedSample(currentTimeMs, curCad))
+                    if (curCad > maxCadenceRpm) maxCadenceRpm = curCad
+                }
+                val curPower = snap.currentPowerWatts
+                if (curPower > 0 || bleSensorManager.isPowerConnected.value) {
+                    powerSamplesBuffer.add(TimedSample(currentTimeMs, curPower))
+                }
+                val curHr = _realTelemetry.value.heartRateBpm
+                if (curHr > 0) {
+                    heartRateSamplesBuffer.add(TimedSample(currentTimeMs, curHr))
+                    if (curHr > maxHeartRateBpm) maxHeartRateBpm = curHr
+                    when (_realTelemetry.value.heartRateZone) {
+                        HeartRateZone.WARMUP -> warmupSeconds++
+                        HeartRateZone.AEROBIC -> aerobicSeconds++
+                        HeartRateZone.CARDIO -> cardioSeconds++
+                        HeartRateZone.PEAK -> peakSeconds++
+                        null -> {}
+                    }
+                }
+            } else {
+                val sim = simulator.telemetry.value
+                simulatedGpsTick++
+                val lat = 37.7749 + sin(simulatedGpsTick * 0.02) * 0.003
+                val lon = -122.4194 + cos(simulatedGpsTick * 0.02) * 0.003
+                val alt = 25.0 + sin(simulatedGpsTick * 0.05) * 10.0
+                locationPointsBuffer.add(
+                    RecordedLocationPoint(
+                        timestampEpochMs = currentTimeMs,
+                        latitude = lat,
+                        longitude = lon,
+                        altitudeMeters = alt,
+                        horizontalAccuracyMeters = 5.0f,
+                        verticalAccuracyMeters = 5.0f,
+                        speedMps = sim.speedKmh / 3.6f
+                    )
+                )
+                speedSamplesBuffer.add(TimedSample(currentTimeMs, sim.speedKmh))
+                cadenceSamplesBuffer.add(TimedSample(currentTimeMs, sim.cadenceRpm))
+                powerSamplesBuffer.add(TimedSample(currentTimeMs, sim.powerWatts))
+                heartRateSamplesBuffer.add(TimedSample(currentTimeMs, sim.heartRateBpm))
+                if (sim.cadenceRpm > maxCadenceRpm) maxCadenceRpm = sim.cadenceRpm
+                if (sim.heartRateBpm > maxHeartRateBpm) maxHeartRateBpm = sim.heartRateBpm
+                when (sim.heartRateZone) {
+                    HeartRateZone.WARMUP -> warmupSeconds++
+                    HeartRateZone.AEROBIC -> aerobicSeconds++
+                    HeartRateZone.CARDIO -> cardioSeconds++
+                    HeartRateZone.PEAK -> peakSeconds++
+                    null -> {}
                 }
             }
         }
@@ -563,6 +655,16 @@ class DefaultRideRepository(
         if (useSimulator) {
             stopTrackingRealData()
             simulator.start()
+            synchronized(trackingLock) {
+                if (timerJob?.isActive != true) {
+                    timerJob = scope.launch(pipelineDispatcher) {
+                        while (isActive) {
+                            delay(1000L)
+                            handleClockTick(System.currentTimeMillis())
+                        }
+                    }
+                }
+            }
         } else {
             simulator.stop()
             accumulator.onPowerSample(bleSensorManager.powerFlow.value)
@@ -578,6 +680,19 @@ class DefaultRideRepository(
     override fun startRide(useSimulator: Boolean): Unit = synchronized(trackingLock) {
         if (_rideStatus.value == RideStatus.IDLE) {
             accumulator.reset()
+            locationPointsBuffer.clear()
+            speedSamplesBuffer.clear()
+            cadenceSamplesBuffer.clear()
+            powerSamplesBuffer.clear()
+            heartRateSamplesBuffer.clear()
+            warmupSeconds = 0L
+            aerobicSeconds = 0L
+            cardioSeconds = 0L
+            peakSeconds = 0L
+            maxCadenceRpm = 0
+            maxHeartRateBpm = 0
+            simulatedGpsTick = 0
+            _lastCompletedRide.value = null
             val now = System.currentTimeMillis()
             rideStartTimeEpochMs = now
             rideEndTimeEpochMs = null
@@ -612,6 +727,10 @@ class DefaultRideRepository(
         accumulator.setRideStatus(RideStatus.PAUSED)
         wearOsManager.sendRideStatus("PAUSED")
         simulator.stop()
+        if (_useSimulator.value) {
+            timerJob?.cancel()
+            timerJob = null
+        }
         isAutoPausedState = isAutoPause
         pauseStartTimeEpochMs = pauseTimeMs
         lastRemindedHour = 0
@@ -647,6 +766,7 @@ class DefaultRideRepository(
         Log.i(TAG, "Ride resumed")
     }
 
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     override fun finishRide(): Unit = synchronized(trackingLock) {
         if (_rideStatus.value != RideStatus.RECORDING && _rideStatus.value != RideStatus.PAUSED) return
         val wasPaused = (_rideStatus.value == RideStatus.PAUSED)
@@ -677,7 +797,68 @@ class DefaultRideRepository(
             )
         }
 
+        val isSim = _useSimulator.value
+        val simData = simulator.telemetry.value
         val snap = accumulator.snapshot()
+
+        val activeDuration = if (isSim) simData.elapsedTimeSeconds else snap.elapsedTimeSeconds
+        val totalDist = if (isSim) simData.distanceMeters else snap.distanceMeters
+        val avgSpd = if (isSim) simData.avgSpeedKmh else snap.avgSpeedKmh
+        val maxSpd = if (isSim) simData.maxSpeedKmh else snap.maxSpeedKmh
+        val elev = if (isSim) simData.elevationGainMeters else snap.elevationGainMeters
+
+        val avgCad = if (cadenceSamplesBuffer.isNotEmpty()) {
+            val nonZero = cadenceSamplesBuffer.map { it.value }.filter { it > 0 }
+            if (nonZero.isNotEmpty()) nonZero.average().toInt() else 0
+        } else null
+
+        val avgHr = if (heartRateSamplesBuffer.isNotEmpty()) {
+            val nonZero = heartRateSamplesBuffer.map { it.value }.filter { it > 0 }
+            if (nonZero.isNotEmpty()) nonZero.average().toInt() else null
+        } else null
+
+        val avgPow = if (isSim) {
+            if (simData.avgPowerWatts > 0) simData.avgPowerWatts else null
+        } else {
+            if (snap.avgPowerWatts > 0) snap.avgPowerWatts else null
+        }
+
+        val maxPow = if (isSim) {
+            if (simData.maxPowerWatts > 0) simData.maxPowerWatts else null
+        } else {
+            if (snap.maxPowerWatts > 0) snap.maxPowerWatts else null
+        }
+
+        val startTime = rideStartTimeEpochMs ?: (effectiveEndTime - activeDuration * 1000L)
+
+        val completed = CompletedRide(
+            startTimeEpochMs = startTime,
+            endTimeEpochMs = effectiveEndTime,
+            durationSeconds = activeDuration,
+            distanceMeters = totalDist,
+            avgSpeedKmh = avgSpd,
+            maxSpeedKmh = maxSpd,
+            avgCadenceRpm = avgCad,
+            maxCadenceRpm = if (maxCadenceRpm > 0) maxCadenceRpm else null,
+            avgPowerWatts = avgPow,
+            maxPowerWatts = maxPow,
+            elevationGainMeters = elev,
+            avgHeartRateBpm = avgHr,
+            maxHeartRateBpm = if (maxHeartRateBpm > 0) maxHeartRateBpm else null,
+            heartRateZoneDurationsSeconds = mapOf(
+                HeartRateZone.WARMUP to warmupSeconds,
+                HeartRateZone.AEROBIC to aerobicSeconds,
+                HeartRateZone.CARDIO to cardioSeconds,
+                HeartRateZone.PEAK to peakSeconds
+            ),
+            locationPoints = locationPointsBuffer.toList(),
+            speedSamples = speedSamplesBuffer.toList(),
+            cadenceSamples = cadenceSamplesBuffer.toList(),
+            powerSamples = powerSamplesBuffer.toList(),
+            heartRateSamples = heartRateSamplesBuffer.toList()
+        )
+        _lastCompletedRide.value = completed
+
         val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US).apply {
             timeZone = TimeZone.getDefault()
         }
@@ -703,6 +884,19 @@ class DefaultRideRepository(
         wearOsManager.startListening()
         _rideStatus.value = RideStatus.IDLE
         accumulator.reset()
+        _lastCompletedRide.value = null
+        locationPointsBuffer.clear()
+        speedSamplesBuffer.clear()
+        cadenceSamplesBuffer.clear()
+        powerSamplesBuffer.clear()
+        heartRateSamplesBuffer.clear()
+        warmupSeconds = 0L
+        aerobicSeconds = 0L
+        cardioSeconds = 0L
+        peakSeconds = 0L
+        maxCadenceRpm = 0
+        maxHeartRateBpm = 0
+        simulatedGpsTick = 0
         rideStartTimeEpochMs = null
         rideEndTimeEpochMs = null
         pauseStartTimeEpochMs = null

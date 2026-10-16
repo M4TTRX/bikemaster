@@ -19,6 +19,8 @@ wearComposeMaterial3 = "1.0.0-alpha30"
 versionCode = "1"
 versionName = "1.0.0"
 kotlinxSerialization = "1.7.3"
+healthConnect = "1.1.0-alpha11"
+guava = "33.3.1-android"
 detekt = "1.23.8"
 
 [libraries]
@@ -43,6 +45,8 @@ play-services-wearable = { group = "com.google.android.gms", name = "play-servic
 androidx-wear-remote-interactions = { group = "androidx.wear", name = "wear-remote-interactions", version.ref = "wearRemoteInteractions" }
 androidx-wear-compose-material3 = { group = "androidx.wear.compose", name = "compose-material3", version.ref = "wearComposeMaterial3" }
 androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }
+androidx-health-connect = { group = "androidx.health.connect", name = "connect-client", version.ref = "healthConnect" }
+guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 nordic-ble = { group = "no.nordicsemi.android", name = "ble", version.ref = "nordicBle" }
 nordic-ble-ktx = { group = "no.nordicsemi.android", name = "ble-ktx", version.ref = "nordicBle" }
 

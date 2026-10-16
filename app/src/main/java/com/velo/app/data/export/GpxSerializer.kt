@@ -1,0 +1,105 @@
+package com.velo.app.data.export
+
+import com.velo.app.model.CompletedRide
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Serializes a [CompletedRide] into standard GPX 1.1 format with Garmin
+ * TrackPointExtension v1 elements for heart rate, cadence, and speed.
+ */
+object GpxSerializer {
+
+    private const val MILLIS_PER_SECOND = 1000L
+    private const val KMH_TO_MPS = 3.6f
+
+    private val isoFormat: SimpleDateFormat
+        get() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+
+    @Suppress("LongMethod")
+    fun serializeToGpx(ride: CompletedRide): String {
+        val dateFormat = isoFormat
+        val sb = StringBuilder()
+        sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append("\n")
+        sb.append(
+            """<gpx version="1.1" creator="Velo Cycling Computer" """ +
+                """xmlns="http://www.topografix.com/GPX/1/1" """ +
+                """xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" """ +
+                """xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" """ +
+                """xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd """ +
+                """http://www.garmin.com/xmlschemas/TrackPointExtension/v1 """ +
+                """http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd">"""
+        ).append("\n")
+
+        sb.append("  <metadata>\n")
+        sb.append("    <name>").append(escapeXml(ride.title)).append("</name>\n")
+        sb.append("    <time>").append(dateFormat.format(Date(ride.startTimeEpochMs))).append("</time>\n")
+        sb.append("  </metadata>\n")
+
+        sb.append("  <trk>\n")
+        sb.append("    <name>").append(escapeXml(ride.title)).append("</name>\n")
+        sb.append("    <type>Cycling</type>\n")
+        sb.append("    <trkseg>\n")
+
+        // Map timestamp-keyed caches for fast lookup
+        val hrBySec = ride.heartRateSamples.associate { (it.timestampEpochMs / MILLIS_PER_SECOND) to it.value }
+        val cadBySec = ride.cadenceSamples.associate { (it.timestampEpochMs / MILLIS_PER_SECOND) to it.value }
+        val speedBySec = ride.speedSamples.associate { (it.timestampEpochMs / MILLIS_PER_SECOND) to it.value }
+
+        for (pt in ride.locationPoints) {
+            val sec = pt.timestampEpochMs / MILLIS_PER_SECOND
+            val hr = hrBySec[sec]
+            val cad = cadBySec[sec]
+            val speedKmh = speedBySec[sec] ?: pt.speedMps?.let { it * KMH_TO_MPS }
+
+            sb.append("      <trkpt lat=\"")
+                .append(pt.latitude)
+                .append("\" lon=\"")
+                .append(pt.longitude)
+                .append("\">\n")
+            if (pt.altitudeMeters != null) {
+                val eleStr = String.format(Locale.US, "%.1f", pt.altitudeMeters)
+                sb.append("        <ele>").append(eleStr).append("</ele>\n")
+            }
+            sb.append("        <time>").append(dateFormat.format(Date(pt.timestampEpochMs))).append("</time>\n")
+
+            val hasExtensions = hr != null || cad != null || speedKmh != null
+            if (hasExtensions) {
+                sb.append("        <extensions>\n")
+                sb.append("          <gpxtpx:TrackPointExtension>\n")
+                if (speedKmh != null && speedKmh >= 0f) {
+                    val mps = speedKmh / KMH_TO_MPS
+                    val spdStr = String.format(Locale.US, "%.2f", mps)
+                    sb.append("            <gpxtpx:speed>").append(spdStr).append("</gpxtpx:speed>\n")
+                }
+                if (hr != null && hr > 0) {
+                    sb.append("            <gpxtpx:hr>").append(hr).append("</gpxtpx:hr>\n")
+                }
+                if (cad != null && cad > 0) {
+                    sb.append("            <gpxtpx:cad>").append(cad).append("</gpxtpx:cad>\n")
+                }
+                sb.append("          </gpxtpx:TrackPointExtension>\n")
+                sb.append("        </extensions>\n")
+            }
+            sb.append("      </trkpt>\n")
+        }
+
+        sb.append("    </trkseg>\n")
+        sb.append("  </trk>\n")
+        sb.append("</gpx>\n")
+
+        return sb.toString()
+    }
+
+    private fun escapeXml(input: String): String {
+        return input.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;")
+    }
+}

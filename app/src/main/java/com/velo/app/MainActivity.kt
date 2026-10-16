@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
                 val isWearOsCompanionInstalled by viewModel.isWearOsCompanionInstalled.collectAsStateWithLifecycle()
                 val isWearOsConnected by viewModel.isWearOsConnected.collectAsStateWithLifecycle()
                 val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+                val completedRide by viewModel.completedRide.collectAsStateWithLifecycle()
+                val saveRideState by viewModel.saveRideState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(errorMessage) {
                     errorMessage?.let { msg ->
@@ -132,7 +134,14 @@ class MainActivity : ComponentActivity() {
                     onPauseClick = { viewModel.onPauseClick() },
                     onResumeClick = { viewModel.onResumeClick() },
                     onFinishClick = { viewModel.onFinishClick() },
-                    onResetClick = { viewModel.onResetClick() }
+                    onResetClick = { viewModel.onResetClick() },
+                    completedRide = completedRide,
+                    saveRideState = saveRideState,
+                    healthConnectPermissions = viewModel.healthConnectPermissions,
+                    onSaveTripClick = { viewModel.onSaveRideClick() },
+                    onHealthConnectPermissionsResult = { viewModel.onHealthConnectPermissionsResult(it) },
+                    onSaveLocallyOnly = { viewModel.onSaveLocallyOnly() },
+                    onDismissSaveDialog = { viewModel.onDismissSaveDialog() }
                 )
             }
         }
