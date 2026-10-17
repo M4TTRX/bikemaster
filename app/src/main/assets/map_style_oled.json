@@ -1,0 +1,148 @@
+{
+  "version": 8,
+  "name": "Velo OLED Pitch Black",
+  "sources": {
+    "openfreemap": {
+      "type": "vector",
+      "url": "https://tiles.openfreemap.org/planet"
+    }
+  },
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#000000"
+      }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "openfreemap",
+      "source-layer": "water",
+      "paint": {
+        "fill-color": "#050D14"
+      }
+    },
+    {
+      "id": "waterway",
+      "type": "line",
+      "source": "openfreemap",
+      "source-layer": "waterway",
+      "paint": {
+        "line-color": "#050D14",
+        "line-width": 1.5
+      }
+    },
+    {
+      "id": "park",
+      "type": "fill",
+      "source": "openfreemap",
+      "source-layer": "park",
+      "paint": {
+        "fill-color": "#081B12",
+        "fill-opacity": 0.9
+      }
+    },
+    {
+      "id": "landcover-wood",
+      "type": "fill",
+      "source": "openfreemap",
+      "source-layer": "landcover",
+      "filter": ["==", "subclass", "wood"],
+      "paint": {
+        "fill-color": "#081B12",
+        "fill-opacity": 0.8
+      }
+    },
+    {
+      "id": "roads-minor",
+      "type": "line",
+      "source": "openfreemap",
+      "source-layer": "transportation",
+      "filter": [
+        "!in",
+        "class",
+        "motorway",
+        "trunk",
+        "primary",
+        "secondary",
+        "tertiary",
+        "track",
+        "path",
+        "cycleway"
+      ],
+      "paint": {
+        "line-color": "#181C23",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.0, 16, 2.5]
+      }
+    },
+    {
+      "id": "roads-major",
+      "type": "line",
+      "source": "openfreemap",
+      "source-layer": "transportation",
+      "filter": [
+        "in",
+        "class",
+        "motorway",
+        "trunk",
+        "primary",
+        "secondary",
+        "tertiary"
+      ],
+      "paint": {
+        "line-color": "#2A303C",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 16, 4.0]
+      }
+    },
+    {
+      "id": "cycleway",
+      "type": "line",
+      "source": "openfreemap",
+      "source-layer": "transportation",
+      "filter": [
+        "any",
+        ["==", "class", "cycleway"],
+        ["==", "subclass", "cycleway"],
+        ["==", "bicycle", "designated"]
+      ],
+      "paint": {
+        "line-color": "#14B8A6",
+        "line-width": 2.5,
+        "line-dasharray": [4, 4]
+      }
+    },
+    {
+      "id": "park-labels",
+      "type": "symbol",
+      "source": "openfreemap",
+      "source-layer": "poi",
+      "filter": ["==", "class", "park"],
+      "layout": {
+        "text-field": "{name}",
+        "text-size": 11,
+        "text-optional": true
+      },
+      "paint": {
+        "text-color": "#17422E"
+      }
+    },
+    {
+      "id": "road-labels",
+      "type": "symbol",
+      "source": "openfreemap",
+      "source-layer": "transportation_name",
+      "layout": {
+        "symbol-placement": "line",
+        "text-field": "{name}",
+        "text-size": 10,
+        "text-optional": true
+      },
+      "paint": {
+        "text-color": "#525866"
+      }
+    }
+  ]
+}

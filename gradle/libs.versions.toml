@@ -22,6 +22,7 @@ kotlinxSerialization = "1.7.3"
 healthConnect = "1.1.0-alpha11"
 guava = "33.3.1-android"
 detekt = "1.23.8"
+maplibre = "11.5.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -49,6 +50,7 @@ androidx-health-connect = { group = "androidx.health.connect", name = "connect-c
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 nordic-ble = { group = "no.nordicsemi.android", name = "ble", version.ref = "nordicBle" }
 nordic-ble-ktx = { group = "no.nordicsemi.android", name = "ble-ktx", version.ref = "nordicBle" }
+maplibre-android-sdk = { group = "org.maplibre.gl", name = "android-sdk", version.ref = "maplibre" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

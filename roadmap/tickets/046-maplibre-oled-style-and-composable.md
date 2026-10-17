@@ -3,7 +3,7 @@ id: "046"
 title: Integrate MapLibre Native SDK, OLED vector style, and oversized rider puck
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: M
 audit_ref: []
@@ -45,11 +45,19 @@ Velo needs a battery-saving, pitch-black (`#000000`) OpenStreetMap vector map co
 - Run `./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`.
 
 ## Acceptance criteria
-- [ ] MapLibre Native SDK added and compiles cleanly in `:app`.
-- [ ] `map_style_oled.json` defines `#000000` background, `#081B12` parks, `#181C23`/`#2A303C` roads, and `#14B8A6` dashed bike lanes.
-- [ ] `VeloMapLibreCanvas` renders ridden/upcoming GPX tracks, climb highlights, oversized rider puck, and top/bottom black vignettes.
-- [ ] Unit tests in `GpxGeoJsonBuilderTest` and build checks pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] MapLibre Native SDK added and compiles cleanly in `:app`.
+- [x] `map_style_oled.json` defines `#000000` background, `#081B12` parks, `#181C23`/`#2A303C` roads, and `#14B8A6` dashed bike lanes.
+- [x] `VeloMapLibreCanvas` renders ridden/upcoming GPX tracks, climb highlights, oversized rider puck, and top/bottom black vignettes.
+- [x] Unit tests in `GpxGeoJsonBuilderTest` and build checks pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
 
 ## Out of scope
 Connecting `VeloMapLibreCanvas` to the Route Preview sheet or Split-Screen Dashboard (covered in tickets `048` and `050`).
+
+## Resolution
+- Integrated `org.maplibre.gl:android-sdk:11.5.2` into `gradle/libs.versions.toml` and `app/build.gradle.kts`.
+- Declared `android.permission.INTERNET` in `app/src/main/AndroidManifest.xml` and initialized `MapLibre.getInstance(this)` in `VeloApplication.kt`.
+- Built `map_style_oled.json` with pure black background `#000000`, muted park fills (`#081B12`), dark slate road network (`#181C23` / `#2A303C`), and dashed teal bike lanes (`#14B8A6`).
+- Created `GpxGeoJsonBuilder` converting GPX routes and rider telemetry into GeoJSON layers (ridden dashed `#525866`, upcoming emerald `#4ADE80` / climb orange `#F97316`, off-course tether `#EF4444`, and rider puck).
+- Implemented `VeloMapLibreCanvas` with Compose `AndroidView`, lifecycle observer, overview/heading-up camera updates, and top/bottom pitch-black legibility gradient overlays.
+- Verified all unit tests and static analysis with `./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`.

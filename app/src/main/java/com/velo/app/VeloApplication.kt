@@ -28,6 +28,7 @@ class VeloApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        org.maplibre.android.MapLibre.getInstance(this)
         settingsRepository = SettingsRepository(this)
         applicationScope.launch {
             settingsRepository.migratePairedDevicesIfNeeded()

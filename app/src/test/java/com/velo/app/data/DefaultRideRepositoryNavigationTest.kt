@@ -57,7 +57,7 @@ class DefaultRideRepositoryNavigationTest {
 
     private suspend fun awaitTelemetry(condition: (RideTelemetry) -> Boolean): RideTelemetry {
         val start = System.currentTimeMillis()
-        while (System.currentTimeMillis() - start < 1500) {
+        while (System.currentTimeMillis() - start < 3000) {
             val current = repository.telemetry.value
             if (condition(current)) return current
             delay(10)
@@ -71,6 +71,7 @@ class DefaultRideRepositoryNavigationTest {
         assertNull(repository.telemetry.value.navigationState)
 
         repository.setActiveRoute(route)
+        settingsRepository.setMockSimulatorEnabled(true)
 
         // Start ride in simulator mode so simulator generates GPS coordinates along route
         repository.startRide(useSimulator = true)

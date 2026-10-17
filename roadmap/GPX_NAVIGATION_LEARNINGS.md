@@ -77,6 +77,18 @@ This living document tracks architectural assumptions, discoveries, library quir
 - **Impact on Downstream Tickets**:
   - Ticket 046 (MapLibre vector style & canvas) and Ticket 049 (Dynamic Top Row HUD) can be tested and demonstrated end-to-end entirely in the emulator with realistic alpine simulation at 1Hz.
 
+### Ticket 046: Integrate MapLibre Native SDK, OLED vector style, and oversized rider puck
+- **Key Discoveries**:
+  - `org.maplibre.gl:android-sdk:11.5.2` integrates seamlessly with AGP 8.8.0 and Kotlin 2.1.0 without transitively pulling conflicting support fragments. `MapLibre.getInstance(this)` in `VeloApplication` initializes native libraries properly on cold start.
+  - GeoJSON styling: `GpxGeoJsonBuilder` constructs lightweight GeoJSON strings for ridden GPX tracks (`#525866` dashed), upcoming tracks (`#4ADE80` emerald flat vs `#F97316` orange climb), off-course tether (`#EF4444` dashed), and rider puck.
+  - Using `const val EMPTY_FEATURE_COLLECTION` satisfies Detekt's `FunctionOnlyReturningConstant` rule and eliminates allocations on empty track state updates.
+  - File-level suppressions for Jetpack Compose `AndroidView` wrappers need `"FunctionNaming"` and `"LongParameterList"` to align with Velo compose standards.
+  - In `DefaultRideRepositoryNavigationTest`, calling `settingsRepository.setMockSimulatorEnabled(true)` prevents the asynchronous SettingsRepository DataStore collector from overriding `_useSimulator.value` back to false during startup.
+- **Deviations from Blueprint (if any)**:
+  - Used an explicit constant `EMPTY_FEATURE_COLLECTION` instead of helper function for zero-allocation empty GeoJSON states.
+- **Impact on Downstream Tickets**:
+  - Ticket 048 (Route Preview) and Ticket 050 (Split-Screen Cockpit) can embed `VeloMapLibreCanvas` with either `isOverview = true` (bounding box fit) or `isOverview = false` (heading-up navigation with black vignettes).
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)

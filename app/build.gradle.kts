@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.guava)
     implementation(libs.nordic.ble)
     implementation(libs.nordic.ble.ktx)
+    implementation(libs.maplibre.android.sdk)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
