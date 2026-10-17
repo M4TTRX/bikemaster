@@ -3,7 +3,7 @@ id: "048"
 title: Build OLED Route Picker sheet and animated GPX Route Preview screen
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: M
 audit_ref: []
@@ -38,11 +38,18 @@ When the cyclist taps `Load GPX`, they need a zero-border OLED bottom sheet (`Ro
 - Verify zero borders (`Modifier.border` is forbidden) across `RouteSourceSheet` and `GpxRoutePreviewSheet`.
 
 ## Acceptance criteria
-- [ ] `RouteSourceSheet` allows importing `.gpx` files via `OpenDocument`, selecting saved routes, or loading the sample alpine route.
-- [ ] `GpxRoutePreviewSheet` displays map overview, climb count, white Roboto Flex summary stats (`DISTANCE`, `ELEV GAIN`, `EST. TIME`), and `ElevationProfileCanvas` with orange climb highlights.
-- [ ] `Cancel` returns to the previous state; `Confirm Route` promotes the route to `activeRoute`.
-- [ ] Build, unit tests, Detekt, and Lint pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `RouteSourceSheet` allows importing `.gpx` files via `OpenDocument`, selecting saved routes, or loading the sample alpine route.
+- [x] `GpxRoutePreviewSheet` displays map overview, climb count, white Roboto Flex summary stats (`DISTANCE`, `ELEV GAIN`, `EST. TIME`), and `ElevationProfileCanvas` with orange climb highlights.
+- [x] `Cancel` returns to the previous state; `Confirm Route` promotes the route to `activeRoute`.
+- [x] Build, unit tests, Detekt, and Lint pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
 
 ## Out of scope
 Active in-ride climb progress bars (covered in ticket `049`).
+
+## Resolution
+- Created `RouteSourceSheet` with zero-border OLED `ModalBottomSheet` (`#141416`), `OpenDocument` GPX file picker, quick-load Galibier sample card, and saved route list with delete action.
+- Built `ElevationProfileCanvas` rendering altitude baseline in `#4ADE80` emerald with detected climb segments highlighted in bold `#F97316` orange.
+- Implemented `GpxRoutePreviewScreen` with top `VeloMapLibreCanvas(isOverviewMode = true)`, 3-column white Roboto Flex summary card (`DISTANCE`, `ELEV GAIN`, `EST. TIME`), climb count pill, and `Cancel` / `Confirm Route` controls.
+- Added `onLoadSampleRouteForPreview` in `RideViewModel`.
+- Verified all checks pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).

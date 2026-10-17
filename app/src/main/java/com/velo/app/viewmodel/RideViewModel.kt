@@ -138,6 +138,14 @@ class RideViewModel(
         }
     }
 
+    fun onLoadSampleRouteForPreview() {
+        viewModelScope.launch {
+            val sample = com.velo.app.data.gpx.SampleGpxRoutes.galibierLoop()
+            routeRepository.saveRoute(sample)
+            routeRepository.setPreviewRoute(sample)
+        }
+    }
+
     val isEmulator: Boolean = isRunningOnEmulator()
 
     val completedRide: StateFlow<CompletedRide?> = rideRepository.lastCompletedRide

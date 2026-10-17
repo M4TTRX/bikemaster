@@ -1,0 +1,343 @@
+@file:Suppress("LongParameterList", "MagicNumber", "LongMethod", "FunctionNaming")
+
+package com.velo.app.ui.navigation
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.velo.app.model.gpx.GpxRouteSummary
+import com.velo.app.ui.theme.getRobotoFlexFont
+import com.velo.app.ui.util.performAppClickHaptic
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RouteSourceSheet(
+    savedRoutes: List<GpxRouteSummary>,
+    onImportGpxUri: (Uri) -> Unit,
+    onLoadSampleRoute: () -> Unit,
+    onSelectSavedRoute: (String) -> Unit,
+    onDeleteSavedRoute: (String) -> Unit,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val view = LocalView.current
+
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            view.performAppClickHaptic()
+            onImportGpxUri(uri)
+            onDismissRequest()
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        containerColor = Color(0xFF141416),
+        contentColor = Color.White,
+        tonalElevation = 0.dp,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFF525866)) },
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            // Header Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Select GPX Route",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
+                )
+                IconButton(
+                    onClick = {
+                        view.performAppClickHaptic()
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color(0xFFA3A3A3),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // 1. Action: Import GPX File (.gpx)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF1E2125))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = Color(0xFF4ADE80)),
+                        onClick = {
+                            view.performAppClickHaptic()
+                            openDocumentLauncher.launch(arrayOf("*/*"))
+                        }
+                    )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF272A30)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = "Import GPX",
+                            tint = Color(0xFF4ADE80),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Import GPX File",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                        )
+                        Text(
+                            text = "Open .gpx route from storage or downloads",
+                            color = Color(0xFFA3A3A3),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 2. Action: Built-in Galibier Alpine Loop Sample Route
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF1E2125))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = Color(0xFFF97316)),
+                        onClick = {
+                            view.performAppClickHaptic()
+                            onLoadSampleRoute()
+                            onDismissRequest()
+                        }
+                    )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF272A30)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Terrain,
+                            contentDescription = "Sample Route",
+                            tint = Color(0xFFF97316),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Col du Galibier Alpine Loop",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFF272A30))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = "SAMPLE",
+                                    color = Color(0xFFF97316),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Text(
+                            text = "3 Climbs • 42.0 km • 1,240 m elevation gain",
+                            color = Color(0xFFA3A3A3),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
+            // 3. Saved Routes List (if any)
+            if (savedRoutes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = "SAVED ROUTES (${savedRoutes.size})",
+                    color = Color(0xFFA3A3A3),
+                    fontSize = 11.sp,
+                    fontFamily = getRobotoFlexFont(width = 110f, weight = 700),
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height((savedRoutes.size * 64).coerceAtMost(220).dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(savedRoutes, key = { it.id }) { route ->
+                        SavedRouteItem(
+                            route = route,
+                            onSelect = {
+                                view.performAppClickHaptic()
+                                onSelectSavedRoute(route.id)
+                                onDismissRequest()
+                            },
+                            onDelete = {
+                                view.performAppClickHaptic()
+                                onDeleteSavedRoute(route.id)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedRouteItem(
+    route: GpxRouteSummary,
+    onSelect: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val distKm = String.format(Locale.US, "%.1f", route.totalDistanceMeters / 1000.0)
+    val gainM = route.totalElevationGainMeters.toInt()
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF1E2125))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = Color.White),
+                onClick = onSelect
+            )
+            .padding(start = 14.dp, end = 6.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = route.name,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "$distKm km • +$gainM m • ${route.climbCount} climbs",
+                    color = Color(0xFFA3A3A3),
+                    fontSize = 11.sp
+                )
+            }
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete Route",
+                    tint = Color(0xFFFF8585),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}

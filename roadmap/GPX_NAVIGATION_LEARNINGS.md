@@ -102,6 +102,17 @@ This living document tracks architectural assumptions, discoveries, library quir
   - Ticket 048 (Route Picker Sheet & Preview Screen) wires `onLoadRouteClick` and `onRemoveRouteClick`.
   - Ticket 050 (Split-Screen Cockpit) embeds `SpeedDisplay(compactMode = true)` into the floating bottom HUD.
 
+### Ticket 048: Build OLED Route Picker sheet and animated GPX Route Preview screen
+- **Key Discoveries**:
+  - `RouteSourceSheet`: Modal bottom sheet built on `ModalBottomSheet` with `containerColor = Color(0xFF141416)` and `tonalElevation = 0.dp`. Handles document importing via `ActivityResultContracts.OpenDocument`, sample route injection (`SampleGpxRoutes.galibierLoop()`), and interactive saved route deletion.
+  - `ElevationProfileCanvas`: Maps GPX track point distances and elevations to Canvas coordinates, drawing the entire elevation curve with `#4ADE80` emerald (2.5dp) and overdrawing each `ClimbSegment` interval in `#F97316` orange (4dp).
+  - `GpxRoutePreviewScreen`: Full-screen preview composable combining top `VeloMapLibreCanvas(isOverviewMode = true, showVignettes = false)` with bottom `#141416` card showing climb count badge, 3-column pure white Roboto Flex metric card (`DISTANCE`, `ELEV GAIN`, `EST. TIME`), `ElevationProfileCanvas`, and `Cancel` / `Confirm Route` buttons.
+  - In `RideViewModel`, added `onLoadSampleRouteForPreview()` which loads and saves the built-in Galibier loop for one-click testing in both emulator and field environments.
+- **Deviations from Blueprint (if any)**:
+  - None; adheres strictly to the interactive mock and zero-border design language.
+- **Impact on Downstream Tickets**:
+  - Ticket 050 (Split-Screen Cockpit) connects `RouteSourceSheet` to the `BottomActionControls.onLoadRouteClick` callback and toggles `GpxRoutePreviewScreen` whenever `previewRoute != null`.
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)

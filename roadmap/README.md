@@ -87,6 +87,6 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [045](tickets/045-mock-simulator-gpx-replay.md) | Extend `MockRideSimulator` and `DefaultRideRepository` to replay active GPX routes | chore | P1 | done | GPX-5 |
 | [046](tickets/046-maplibre-oled-style-and-composable.md) | Integrate MapLibre Native SDK, OLED vector style, and oversized rider puck | chore | P1 | done | GPX-6 |
 | [047](tickets/047-barlow-speed-and-action-bar-controls.md) | Bundle Barlow Condensed Italic speed font and build animated route action controls | chore | P1 | done | GPX-7 |
-| [048](tickets/048-route-source-sheet-and-preview-screen.md) | Build OLED Route Picker sheet and animated GPX Route Preview screen | chore | P1 | todo | GPX-8 |
+| [048](tickets/048-route-source-sheet-and-preview-screen.md) | Build OLED Route Picker sheet and animated GPX Route Preview screen | chore | P1 | done | GPX-8 |
 | [049](tickets/049-dynamic-row1-and-climbing-hr-hud.md) | Build Dynamic Row 1 climb/zone components and adaptive 4-bar climbing HR | chore | P1 | todo | GPX-9 |
 | [050](tickets/050-animated-split-screen-cockpit-integration.md) | Assemble animated Split-Screen Cockpit HUD and verify end-to-end GPX navigation | chore | P1 | todo | GPX-10 |
