@@ -139,6 +139,8 @@ object GpxParser {
             (totalElevationGain * ELEVATION_SECONDS_PER_METER)
         ).roundToLong()
 
+        val detectedClimbs = ClimbDetector.detectClimbs(computedPoints)
+
         return GpxRoute(
             id = UUID.randomUUID().toString(),
             name = handler.parsedName ?: fallbackName,
@@ -147,7 +149,7 @@ object GpxParser {
             totalDistanceMeters = totalDistance,
             totalElevationGainMeters = totalElevationGain,
             estimatedDurationSeconds = estimatedDuration,
-            climbs = emptyList(),
+            climbs = detectedClimbs,
             importedAtEpochMs = System.currentTimeMillis()
         )
     }

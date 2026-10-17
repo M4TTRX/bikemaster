@@ -31,8 +31,19 @@ This living document tracks architectural assumptions, discoveries, library quir
 - **Impact on Downstream Tickets**:
   - Downstream tickets (042 Climb Detector, 043 Route Repository, 044 Breadcrumb Navigation) can consume `GpxParser.parse(inputStream)` and `GpxRoute` directly with guaranteed valid cumulative distances and smoothed grades.
 
+### Ticket 042 — GPX climb and hill detection engine with steep-incline rule
+- **Status**: done
+- **Key Decisions / Findings**:
+  - Implemented `ClimbDetector.detectClimbs(points)` supporting both Standard Climbs ($\ge 400\text{m}$, $\ge 3.0\%$, $\ge 20\text{m}$) and the Steep Incline Rule ($\ge 150\text{m}$, $\ge 6.0\%$, $\text{length} \times \text{grade} \ge 1200$).
+  - Corrected crest summit tracking: the peak index is set strictly when altitude increases (`ele > peakEle`). Once climbing ceases, subsequent flat terrain ($< 150\text{m}$) or descent ($< 10\text{m}$) bridges dips, but if a plateau continues beyond $150\text{m}$, the climb terminates at the crest rather than extending across the flat plateau.
+  - Wired `ClimbDetector.detectClimbs` into `GpxParser.parse` so all parsed `GpxRoute` instances immediately contain detected `climbs`.
+- **Deviations from Blueprint (if any)**:
+  - None; algorithm matches specification.
+- **Impact on Downstream Tickets**:
+  - Ticket 044 (Navigation Engine) and Ticket 049 (Dynamic Row 1) can rely on `route.climbs` containing sorted `ClimbSegment`s with `startDistanceMeters`, `endDistanceMeters`, `lengthMeters`, `elevationGainMeters`, and `avgGradePercent`.
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)
 
-- Ticket 042 (Climb Detector) will consume `GpxRoute.points` (`GpxTrackPoint`) where `cumulativeDistanceMeters` and `elevationMeters` are pre-smoothed.
+- `GpxParser.parse(...)` automatically attaches detected `climbs` to `GpxRoute`. Subsequent consumers (RouteRepository, Preview Screen, Navigation Engine) do not need to invoke `ClimbDetector` manually.

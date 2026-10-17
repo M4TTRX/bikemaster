@@ -3,7 +3,7 @@ id: "042"
 title: GPX climb and hill detection engine with steep-incline rule
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: S
 audit_ref: []
@@ -40,10 +40,17 @@ To drive the Route Preview climb highlights and the dynamic top row in the Split
 - Run `./gradlew :app:testDebugUnitTest detekt lintDebug`.
 
 ## Acceptance criteria
-- [ ] `ClimbDetector` implements 50m smoothing, dip bridging ($< 150\text{m}$), standard hill qualification, and the steep-incline rule.
-- [ ] `GpxParser` populates `GpxRoute.climbs` using `ClimbDetector`.
-- [ ] Unit tests in `ClimbDetectorTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `ClimbDetector` implements 50m smoothing, dip bridging ($< 150\text{m}$), standard hill qualification, and the steep-incline rule.
+- [x] `GpxParser` populates `GpxRoute.climbs` using `ClimbDetector`.
+- [x] Unit tests in `ClimbDetectorTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
 
 ## Out of scope
 Real-time rider position matching along the climb (covered in ticket `044`).
+
+## Resolution
+- Created `com.velo.app.data.gpx.ClimbDetector` implementing both Standard Climb qualification ($\ge 400\text{m}$, $\ge 3.0\%$, $\ge 20\text{m}$) and Steep Incline Rule qualification ($\ge 150\text{m}$, $\ge 6.0\%$, $\text{length} \times \text{grade} \ge 1200$).
+- Handled dip bridging for brief false flats/descents ($< 150\text{m}$ and $< 10\text{m}$ drop) while terminating cleanly at hill summits.
+- Wired `ClimbDetector.detectClimbs` directly into `GpxParser.parse` to populate `GpxRoute.climbs`.
+- Added unit tests in `ClimbDetectorTest` covering flat routes, standard climbs, short steep walls, mid-climb dip merging, and missing elevation.
+- Verified `./gradlew :app:testDebugUnitTest detekt lintDebug` passes with 0 warnings or errors.
