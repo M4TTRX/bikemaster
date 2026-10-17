@@ -4,23 +4,28 @@ This folder holds work tickets as plain Markdown files, so humans and AI agents 
 The initial backlog comes from the codebase audit of 2026-10-05 (security, hygiene, clarity, documentation, AI-agent readiness).
 
 - Product roadmap for the watch app: [`../WEAR_OS_ROADMAP.md`](../WEAR_OS_ROADMAP.md)
+- GPX Map & Navigation Architecture Blueprint: [`../docs/gpx-navigation-architecture.md`](../docs/gpx-navigation-architecture.md)
+- GPX Navigation Interactive HUD Mock: [`../docs/mocks/gpx-navigation-hud.html`](../docs/mocks/gpx-navigation-hud.html)
+- GPX Navigation Agent Learnings & Steering Log: [`GPX_NAVIGATION_LEARNINGS.md`](GPX_NAVIGATION_LEARNINGS.md)
 - Ticket template: [`TEMPLATE.md`](TEMPLATE.md)
 - Tickets: [`tickets/`](tickets/)
 
 ## How to pick up a ticket
 
 1. Choose the lowest-numbered ticket with `status: todo` at the highest priority (`P0` → `P1` → `P2`) whose `depends_on` tickets are all `done`.
-2. Set `status: in-progress` and fill in `assignee` in the frontmatter, and commit that change on its own.
-3. Do the work on a branch named `ticket/<id>-<slug>` (e.g. `ticket/004-wheel-distance`).
-4. Meet **every** acceptance criterion. Unit tests and lint must pass (see ticket 002 for the build setup).
-5. Set `status: done`, add a short `## Resolution` section (what changed, PR/commit link), and update the index table below.
+2. **For GPX Navigation tickets (`041`–`050`)**: Read [`../docs/gpx-navigation-architecture.md`](../docs/gpx-navigation-architecture.md), [`../docs/mocks/gpx-navigation-hud.html`](../docs/mocks/gpx-navigation-hud.html), and [`GPX_NAVIGATION_LEARNINGS.md`](GPX_NAVIGATION_LEARNINGS.md) before starting.
+3. Set `status: in-progress` and fill in `assignee` in the frontmatter, and commit that change on its own.
+4. Do the work on a branch named `ticket/<id>-<slug>` (e.g. `ticket/004-wheel-distance`).
+5. Meet **every** acceptance criterion and testing directive. Unit tests, Detekt, and lint must pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
+6. Record implementation discoveries, any deviations from the blueprint, and downstream steering notes in [`GPX_NAVIGATION_LEARNINGS.md`](GPX_NAVIGATION_LEARNINGS.md).
+7. Set `status: done`, add a short `## Resolution` section (what changed, PR/commit link), and update the index table below.
 
 ### Status values
 `todo` · `in-progress` · `blocked` · `done` · `wontfix`
 
 ### Priority
 - **P0**: wrong ride data, battery drain, or blocks building/publishing. Do it now.
-- **P1**: security/privacy, docs, and the test and CI checks that let us verify changes.
+- **P1**: security/privacy, core features, docs, and the test and CI checks that let us verify changes.
 - **P2**: maintainability, refactors, polish.
 
 ## Decisions / accepted behaviour
@@ -29,6 +34,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | :--- | :--- |
 | Mock simulator on physical devices | **Intended.** When `mock_simulator_enabled` is on, `DefaultRideRepository` uses simulator telemetry on any device, ignoring real sensor input. Do **not** "fix" this (audit finding B5 was rejected). The ViewModel's emulator gate on start/resume is a separate concern. |
 | Shared `applicationId` across `:app` and `:wear` | **Required** for Wearable Data Layer routing. Keep it. |
+| GPX Navigation HUD Typography & Colors | All numeric metric values use pure white (`#FFFFFF`) `Roboto Flex (width = 65f, weight = 700)`; Hero Speed uses `Barlow Condensed Italic` (`#FFFFFF`); only Heart Rate uses the 4-bar colored zone capsule system (scaling up on climbs). |
 
 ## Index
 
@@ -74,3 +80,13 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [038](tickets/038-license-changelog-privacy.md) | LICENSE, CHANGELOG, privacy note | docs | P2 | todo | D5 |
 | [039](tickets/039-agents-md.md) | Add root `AGENTS.md` | agents | P1 | done | A1, A4 |
 | [040](tickets/040-align-oled-skill.md) | Align `compose-oled-ui` skill with code | agents | P1 | done | A3 |
+| [041](tickets/041-gpx-models-and-xml-parser.md) | GPX domain models, streaming XML parser, and elevation-aware ETA | chore | P1 | todo | GPX-1 |
+| [042](tickets/042-climb-detection-engine.md) | GPX climb and hill detection engine with steep-incline rule | chore | P1 | todo | GPX-2 |
+| [043](tickets/043-pluggable-route-repository-and-intents.md) | Pluggable `GpxRouteSource`, local route persistence, and external GPX intents | chore | P1 | todo | GPX-3 |
+| [044](tickets/044-breadcrumb-navigation-and-hr-zone-time.md) | Breadcrumb navigation engine, off-course detector, and HR zone time tracker | chore | P1 | todo | GPX-4 |
+| [045](tickets/045-mock-simulator-gpx-replay.md) | Extend `MockRideSimulator` and `DefaultRideRepository` to replay active GPX routes | chore | P1 | todo | GPX-5 |
+| [046](tickets/046-maplibre-oled-style-and-composable.md) | Integrate MapLibre Native SDK, OLED vector style, and oversized rider puck | chore | P1 | todo | GPX-6 |
+| [047](tickets/047-barlow-speed-and-action-bar-controls.md) | Bundle Barlow Condensed Italic speed font and build animated route action controls | chore | P1 | todo | GPX-7 |
+| [048](tickets/048-route-source-sheet-and-preview-screen.md) | Build OLED Route Picker sheet and animated GPX Route Preview screen | chore | P1 | todo | GPX-8 |
+| [049](tickets/049-dynamic-row1-and-climbing-hr-hud.md) | Build Dynamic Row 1 climb/zone components and adaptive 4-bar climbing HR | chore | P1 | todo | GPX-9 |
+| [050](tickets/050-animated-split-screen-cockpit-integration.md) | Assemble animated Split-Screen Cockpit HUD and verify end-to-end GPX navigation | chore | P1 | todo | GPX-10 |

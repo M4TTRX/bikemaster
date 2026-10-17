@@ -166,6 +166,8 @@ When designing, refactoring, or verifying bike computer UI and Wear OS screens, 
 
 👉 **[`DESIGN.md`](DESIGN.md)** — Core design system, color tokens, layout anatomies, and zero-border/unboxed OLED invariants.
 👉 **[`.agents/skills/compose-oled-ui/SKILL.md`](.agents/skills/compose-oled-ui/SKILL.md)** — Compose implementation patterns, variable font caching, and emulator verification.
+👉 **[`docs/gpx-navigation-architecture.md`](docs/gpx-navigation-architecture.md)** — Authoritative GPX Map & Breadcrumb Navigation architecture, climb detection, and state transition choreography.
+👉 **[`docs/mocks/gpx-navigation-hud.html`](docs/mocks/gpx-navigation-hud.html)** — Interactive OLED cockpit mock showing No-Map vs Map states and live spring transition choreography.
 
 These documents cover:
 - Zero-power OLED design rules (color palettes, contrast ratios, daylight legibility).
@@ -183,8 +185,8 @@ These documents cover:
 
 The repository uses file-based ticket management under [`roadmap/`](roadmap/):
 1. **Pick Ticket**: Find the lowest-numbered ticket with `status: todo` at the highest priority whose `depends_on` dependencies are all `done`.
-2. **Review Context**: Check `roadmap/README.md` and recent git commits (`git log --oneline -n 15`) to align with existing conventions.
-3. **Fulfill Acceptance Criteria**: Meet every acceptance criterion in the ticket, adding necessary unit tests and documentation.
+2. **Review Context & Learnings**: Check `roadmap/README.md`, [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](roadmap/GPX_NAVIGATION_LEARNINGS.md) (for GPX navigation tickets `041`–`050`), and recent git commits (`git log --oneline -n 15`) to align with existing conventions and prior agent discoveries.
+3. **Fulfill Acceptance Criteria**: Meet every acceptance criterion and testing directive in the ticket, adding necessary unit tests and documentation.
 4. **Verify**: Ensure `./gradlew assembleDebug testDebugUnitTest` and `./gradlew detekt` pass.
-5. **Mark Done**: Update the ticket frontmatter to `status: done`, add a `## Resolution` section, and update the index in `roadmap/README.md`.
+5. **Log Learnings & Mark Done**: Record any discoveries, deviations, or downstream steering adjustments in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](roadmap/GPX_NAVIGATION_LEARNINGS.md), update the ticket frontmatter to `status: done`, add a `## Resolution` section, and update the index in `roadmap/README.md`.
 6. **Commit**: Use Conventional Commits referencing the ticket number: `type(scope): description (ticket-id)`.
