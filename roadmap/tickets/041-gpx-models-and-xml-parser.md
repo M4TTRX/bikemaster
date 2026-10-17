@@ -3,7 +3,7 @@ id: "041"
 title: GPX domain models, streaming XML parser, and elevation-aware ETA
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: S
 audit_ref: []
@@ -41,10 +41,16 @@ Velo needs a lightweight, allocation-safe, dependency-free GPX parser capable of
 - Run `./gradlew :app:testDebugUnitTest detekt lintDebug` and ensure 0 errors/warnings.
 
 ## Acceptance criteria
-- [ ] `GpxTrackPoint`, `ClimbSegment`, and `GpxRoute` data classes created and serializable.
-- [ ] `GpxParser` parses `<trkpt>` and `<rtept>` streams off the main thread and computes cumulative distance, smoothed elevation gain, and elevation-aware ETA.
-- [ ] Unit tests in `GpxParserTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `GpxTrackPoint`, `ClimbSegment`, and `GpxRoute` data classes created and serializable.
+- [x] `GpxParser` parses `<trkpt>` and `<rtept>` streams off the main thread and computes cumulative distance, smoothed elevation gain, and elevation-aware ETA.
+- [x] Unit tests in `GpxParserTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
 
 ## Out of scope
 Climb segment categorization (covered in ticket `042`) and file storage/SAF picker (covered in ticket `043`).
+
+## Resolution
+- Created `GpxTrackPoint`, `ClimbSegment`, and `GpxRoute` in `com.velo.app.model.gpx` with `@Keep` and `@Serializable`.
+- Implemented streaming XML parsing in `com.velo.app.data.gpx.GpxParser` using SAX (`SAXParserFactory`) with 50m rolling altitude smoothing, cumulative Haversine distance, and elevation-aware ETA.
+- Added comprehensive unit tests in `com.velo.app.data.gpx.GpxParserTest` verifying tracks, elevation smoothing, routes, ETA formulas, coordinate validation, and malformed XML handling.
+- Verified `./gradlew :app:testDebugUnitTest detekt lintDebug` passes with 0 warnings or errors.

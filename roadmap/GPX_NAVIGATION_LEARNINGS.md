@@ -20,24 +20,19 @@ This living document tracks architectural assumptions, discoveries, library quir
 
 ---
 
-## 2. Ticket Implementation Learnings
-
-<!-- Implementer agents: append a subsection for your ticket below as you complete it! -->
-
-### Template for New Entries
-```markdown
-### Ticket 04X — <Title>
+### Ticket 041 — GPX domain models, streaming XML parser, and elevation-aware ETA
 - **Status**: done
 - **Key Decisions / Findings**:
-  - ...
+  - Implemented `GpxParser` using Java / Android standard `SAXParserFactory` (`org.xml.sax.helpers.DefaultHandler`). Unlike `XmlPullParserFactory` which returns `null` in unmocked local JVM unit tests when `unitTests.isReturnDefaultValues = true`, standard SAX is available in both Android SDK runtime (API 1+) and the standard JDK, executing fast streaming XML parsing without extra dependencies or Robolectric.
+  - Implemented 50m horizontal rolling average elevation smoothing over coordinate distance arrays, calculating smoothed grade percent per point and total smoothed elevation gain.
+  - ETA calculation precisely matches formula $\text{ETA} = \frac{\text{dist}}{6.9444} + (\text{gain} \times 6.0)$.
 - **Deviations from Blueprint (if any)**:
-  - ...
+  - Switched from `XmlPullParser` to `SAXParserFactory` so parser runs cleanly in both Gradle JVM unit tests and Android device runtime.
 - **Impact on Downstream Tickets**:
-  - ...
-```
+  - Downstream tickets (042 Climb Detector, 043 Route Repository, 044 Breadcrumb Navigation) can consume `GpxParser.parse(inputStream)` and `GpxRoute` directly with guaranteed valid cumulative distances and smoothed grades.
 
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)
 
-- *None yet — Ticket `041` is ready to start.*
+- Ticket 042 (Climb Detector) will consume `GpxRoute.points` (`GpxTrackPoint`) where `cumulativeDistanceMeters` and `elevationMeters` are pre-smoothed.
