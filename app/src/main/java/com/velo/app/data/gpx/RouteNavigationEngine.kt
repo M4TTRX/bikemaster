@@ -22,6 +22,16 @@ class RouteNavigationEngine {
         const val MAX_LOCAL_SEARCH_DIST_METERS = 100.0
         private const val EARTH_RADIUS_METERS = 6371000.0
         private const val FULL_CIRCLE_DEGREES = 360.0f
+
+        fun computeBearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
+            val dLon = Math.toRadians(lon2 - lon1)
+            val lat1Rad = Math.toRadians(lat1)
+            val lat2Rad = Math.toRadians(lat2)
+            val y = sin(dLon) * cos(lat2Rad)
+            val x = cos(lat1Rad) * sin(lat2Rad) - sin(lat1Rad) * cos(lat2Rad) * cos(dLon)
+            val brng = Math.toDegrees(atan2(y, x)).toFloat()
+            return (brng + FULL_CIRCLE_DEGREES) % FULL_CIRCLE_DEGREES
+        }
     }
 
     private var lastMatchedSegmentIndex: Int = 0
@@ -252,14 +262,5 @@ class RouteNavigationEngine {
             currentGradePercent = currentGrade
         )
     }
-
-    fun computeBearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
-        val dLon = Math.toRadians(lon2 - lon1)
-        val lat1Rad = Math.toRadians(lat1)
-        val lat2Rad = Math.toRadians(lat2)
-        val y = sin(dLon) * cos(lat2Rad)
-        val x = cos(lat1Rad) * sin(lat2Rad) - sin(lat1Rad) * cos(lat2Rad) * cos(dLon)
-        val brng = Math.toDegrees(atan2(y, x)).toFloat()
-        return (brng + FULL_CIRCLE_DEGREES) % FULL_CIRCLE_DEGREES
-    }
 }
+

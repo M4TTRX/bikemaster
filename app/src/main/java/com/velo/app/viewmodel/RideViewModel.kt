@@ -48,6 +48,7 @@ import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.model.gpx.GpxRouteSummary
 import com.velo.app.model.gpx.RouteNavigationState
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 private const val TAG = "RideViewModel"
@@ -93,25 +94,13 @@ class RideViewModel(
     val previewRoute: StateFlow<GpxRoute?> = routeRepository.previewRoute
     val activeRoute: StateFlow<GpxRoute?> = routeRepository.activeRoute
 
-    private val navigationEngine = RouteNavigationEngine()
+    init {
+        rideRepository.attachRouteRepository(routeRepository)
+    }
 
-    val navigationState: StateFlow<RouteNavigationState?> = combine(
-        rideRepository.telemetry,
-        routeRepository.activeRoute
-    ) { telem, route ->
-        if (route == null || telem.latitude == null || telem.longitude == null) {
-            navigationEngine.reset()
-            null
-        } else {
-            navigationEngine.updateNavigation(
-                route = route,
-                riderLatitude = telem.latitude,
-                riderLongitude = telem.longitude,
-                cumulativeRideDistanceMeters = telem.distanceMeters,
-                timeInHrZoneSeconds = telem.timeInCurrentHrZoneSeconds
-            )
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val navigationState: StateFlow<RouteNavigationState?> = rideRepository.telemetry
+        .map { it.navigationState }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun onImportGpxUri(uri: Uri) {
         viewModelScope.launch {

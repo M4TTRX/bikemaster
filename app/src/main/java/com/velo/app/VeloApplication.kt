@@ -36,15 +36,17 @@ class VeloApplication : Application() {
         val bleSensorManager = BleSensorManager(this)
         val wearOsManager = WearOsManager(this)
 
+        val routesDir = java.io.File(filesDir, "routes")
+        val routeSource = com.velo.app.data.gpx.LocalUriGpxRouteSource(contentResolver)
+        routeRepository = com.velo.app.data.gpx.DefaultRouteRepository(routesDir, routeSource)
+
         rideRepository = DefaultRideRepository(
             locationTracker = locationTracker,
             bleSensorManager = bleSensorManager,
             wearOsManager = wearOsManager,
             settingsRepository = settingsRepository
-        )
-
-        val routesDir = java.io.File(filesDir, "routes")
-        val routeSource = com.velo.app.data.gpx.LocalUriGpxRouteSource(contentResolver)
-        routeRepository = com.velo.app.data.gpx.DefaultRouteRepository(routesDir, routeSource)
+        ).apply {
+            attachRouteRepository(routeRepository)
+        }
     }
 }

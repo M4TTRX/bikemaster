@@ -67,10 +67,21 @@ This living document tracks architectural assumptions, discoveries, library quir
   - Ticket 045 (Mock Simulator Route Replay) can drive simulated rides with realistic coordinates and trigger `DynamicTopRowState` climb transitions.
   - Ticket 049 (Dynamic Top Row HUD) directly renders the `DynamicTopRowState` union (`InClimb`, `ApproachHill`, `NoHillsAhead`).
 
+### Ticket 045: Extend MockRideSimulator and DefaultRideRepository to Replay Active GPX Routes
+- **Key Discoveries**:
+  - `MockRideSimulator` GPX route replay: Interpolating distance along `route.points` smoothly computes rider `(latitude, longitude, elevation, bearingDegrees)` and applies adaptive kinetics: slower climbing speeds (~14–18 km/h), Zone 4 Threshold HR (~168–176 BPM), and elevated power (~280–350W) when inside a `ClimbSegment`; faster cruising speeds (~32–38 km/h) and Zone 3 Cardio HR on flat/descent sections.
+  - Multi-climb sample route `SampleGpxRoutes.galibierLoop()`: To cleanly separate climbs under `ClimbDetector`, stages between climbs must incorporate explicit descent/valley dips (> 10m drop over > 150m) so that the climb detection state machine registers summit crests and starts subsequent climbs independently rather than coalescing them into one continuous climb.
+  - Architecture wiring: `DefaultRideRepository.attachRouteRepository(routeRepository)` and `setActiveRoute(route: GpxRoute?)` wire active route updates directly into the simulator and into the `telemetry` StateFlow via `baseWithNavFlow`. This allows both physical rides and synthetic simulator rides to output rich `RouteNavigationState` without adding parameters to `DefaultRideRepository`'s constructor.
+- **Deviations from Blueprint (if any)**:
+  - Passed `routeRepository` via `attachRouteRepository` to maintain source/binary compatibility with existing tests and satisfy Detekt's strict constructor parameter threshold (`constructorThreshold: 7`).
+- **Impact on Downstream Tickets**:
+  - Ticket 046 (MapLibre vector style & canvas) and Ticket 049 (Dynamic Top Row HUD) can be tested and demonstrated end-to-end entirely in the emulator with realistic alpine simulation at 1Hz.
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)
 
 - `routeRepository.activeRoute` is the single source of truth for whether navigation is active. When null, navigation is disabled and HUD runs in Standard / No-Map mode.
 - `routeRepository.previewRoute` drives the full-screen modal GPX Route Preview screen (Ticket 048). Confirming the preview promotes it to `activeRoute` and closes the preview sheet.
-- `RideViewModel.navigationState` combines `RideRepository.telemetry` and `RouteRepository.activeRoute` using `RouteNavigationEngine`.
+- `DefaultRideRepository.telemetry` already includes `navigationState` computed via `RouteNavigationEngine`. `RideViewModel.navigationState` is mapped directly from `rideRepository.telemetry.map { it.navigationState }`.
+- Built-in `SampleGpxRoutes.galibierLoop()` provides a reliable zero-setup multi-climb alpine track available to tests, simulator, and route selection fallbacks.

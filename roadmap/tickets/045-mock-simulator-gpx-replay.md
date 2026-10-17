@@ -3,7 +3,7 @@ id: "045"
 title: Extend MockRideSimulator and DefaultRideRepository to replay active GPX routes
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: S
 audit_ref: []
@@ -37,11 +37,18 @@ Per Velo's core invariant in [`AGENTS.md`](../../AGENTS.md), when `mock_simulato
 - Run `./gradlew :app:testDebugUnitTest detekt lintDebug`.
 
 ## Acceptance criteria
-- [ ] `MockRideSimulator` interpolates position, bearing, slope-adjusted speed, and climb HR along `activeRoute` when a GPX route is loaded.
-- [ ] Built-in sample GPX route (`Col du Galibier` / multi-climb test track) is available via a `SampleGpxRouteSource` for instant emulator/device testing.
-- [ ] `DefaultRideRepository` combines `RouteRepository.activeRoute` and `RouteNavigationEngine` into `RideTelemetry`.
-- [ ] Unit tests pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `MockRideSimulator` interpolates position, bearing, slope-adjusted speed, and climb HR along `activeRoute` when a GPX route is loaded.
+- [x] Built-in sample GPX route (`Col du Galibier` / multi-climb test track) is available via a `SampleGpxRouteSource` for instant emulator/device testing.
+- [x] `DefaultRideRepository` combines `RouteRepository.activeRoute` and `RouteNavigationEngine` into `RideTelemetry`.
+- [x] Unit tests pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+
+## Resolution
+- Extended `MockRideSimulator` with `setActiveRoute`, interpolating coordinates, heading, altitude, and applying realistic grade-aware cycling kinetics (slower climbing speed, Zone 4 HR, higher watts during climbs).
+- Created `SampleGpxRoutes.galibierLoop()` and `SampleGpxRouteSource` providing a zero-setup 24km / 3-climb alpine route.
+- Wired `DefaultRideRepository.attachRouteRepository` and `setActiveRoute` to synchronize routes across simulator and the navigation pipeline, emitting live `RouteNavigationState` in `telemetry`.
+- Created and passed unit test suites in `MockRideSimulatorTest` and `DefaultRideRepositoryNavigationTest`. Verified `./gradlew :app:testDebugUnitTest detekt lintDebug`.
 
 ## Out of scope
 MapLibre View rendering (covered in ticket `046`).
+

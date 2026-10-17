@@ -187,19 +187,19 @@ class RouteNavigationEngineTest {
         val engine = RouteNavigationEngine()
 
         // Directly North
-        val north = engine.computeBearing(45.0, 6.0, 46.0, 6.0)
+        val north = RouteNavigationEngine.computeBearing(45.0, 6.0, 46.0, 6.0)
         assertEquals(0.0f, north, 1.0f)
 
         // Directly East
-        val east = engine.computeBearing(45.0, 6.0, 45.0, 7.0)
+        val east = RouteNavigationEngine.computeBearing(45.0, 6.0, 45.0, 7.0)
         assertEquals(90.0f, east, 1.0f)
 
         // Directly South
-        val south = engine.computeBearing(46.0, 6.0, 45.0, 6.0)
+        val south = RouteNavigationEngine.computeBearing(46.0, 6.0, 45.0, 6.0)
         assertEquals(180.0f, south, 1.0f)
 
         // Directly West
-        val west = engine.computeBearing(45.0, 7.0, 45.0, 6.0)
+        val west = RouteNavigationEngine.computeBearing(45.0, 7.0, 45.0, 6.0)
         assertEquals(270.0f, west, 1.0f)
     }
 }

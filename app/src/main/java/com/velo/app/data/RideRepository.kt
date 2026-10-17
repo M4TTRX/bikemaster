@@ -36,6 +36,9 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import androidx.annotation.VisibleForTesting
+import com.velo.app.data.gpx.RouteNavigationEngine
+import com.velo.app.data.gpx.RouteRepository
+import com.velo.app.model.gpx.GpxRoute
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -72,6 +75,8 @@ interface RideRepository {
     fun disconnectSensor(address: String)
     fun connectSensor(address: String)
     fun installWearOsCompanion()
+    fun setActiveRoute(route: GpxRoute?)
+    fun attachRouteRepository(routeRepository: RouteRepository)
 }
 
 /**
@@ -137,6 +142,25 @@ class DefaultRideRepository(
     private var maxCadenceRpm = 0
     private var maxHeartRateBpm = 0
     private var simulatedGpsTick = 0
+
+    private val navigationEngine = RouteNavigationEngine()
+    private val _activeRoute = MutableStateFlow<GpxRoute?>(null)
+
+    override fun setActiveRoute(route: GpxRoute?) {
+        _activeRoute.value = route
+        simulator.setActiveRoute(route)
+        if (route == null) {
+            navigationEngine.reset()
+        }
+    }
+
+    override fun attachRouteRepository(routeRepository: RouteRepository) {
+        scope.launch {
+            routeRepository.activeRoute.collect { route ->
+                setActiveRoute(route)
+            }
+        }
+    }
 
     companion object {
         const val AUTO_PAUSE_SPEED_THRESHOLD_KMH = 1.0f
@@ -212,8 +236,26 @@ class DefaultRideRepository(
         base.copy(speedSource = speedSrc)
     }
 
-    override val telemetry: StateFlow<RideTelemetry> = combine(
+    private val baseWithNavFlow = combine(
         baseFlow,
+        _activeRoute
+    ) { base, route ->
+        val navState = if (route == null || base.latitude == null || base.longitude == null) {
+            null
+        } else {
+            navigationEngine.updateNavigation(
+                route = route,
+                riderLatitude = base.latitude,
+                riderLongitude = base.longitude,
+                cumulativeRideDistanceMeters = base.distanceMeters,
+                timeInHrZoneSeconds = base.timeInCurrentHrZoneSeconds
+            )
+        }
+        base.copy(navigationState = navState)
+    }
+
+    override val telemetry: StateFlow<RideTelemetry> = combine(
+        baseWithNavFlow,
         bleSensorManager.isCadenceConnected,
         bleSensorManager.isSpeedConnected,
         bleSensorManager.isPowerConnected,
@@ -555,8 +597,16 @@ class DefaultRideRepository(
             } else {
                 val sim = simulator.telemetry.value
                 simulatedGpsTick++
-                val lat = 37.7749 + sin(simulatedGpsTick * 0.02) * 0.003
-                val lon = -122.4194 + cos(simulatedGpsTick * 0.02) * 0.003
+                val lat = if (sim.latitude != null && sim.longitude != null) {
+                    sim.latitude
+                } else {
+                    45.5017 + sin(simulatedGpsTick * 0.02) * 0.003
+                }
+                val lon = if (sim.latitude != null && sim.longitude != null) {
+                    sim.longitude
+                } else {
+                    -73.5673 + cos(simulatedGpsTick * 0.02) * 0.003
+                }
                 val alt = 25.0 + sin(simulatedGpsTick * 0.05) * 10.0
                 locationPointsBuffer.add(
                     RecordedLocationPoint(
@@ -900,6 +950,7 @@ class DefaultRideRepository(
         wearOsManager.startListening()
         _rideStatus.value = RideStatus.IDLE
         accumulator.reset()
+        navigationEngine.reset()
         _lastCompletedRide.value = null
         locationPointsBuffer.clear()
         speedSamplesBuffer.clear()
