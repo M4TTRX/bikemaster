@@ -148,6 +148,27 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 - **Paused State**: Split row with crimson `"Finish"` (`#5A1D1D`) and slate `"Resume"` (`#3E4853`).
 - **Zero Bottom Navigation**: Never render tabs or bottom navigation bars on the dashboard.
 
+### 4.5 GPX Split-Screen Cockpit HUD & Navigation Architecture
+- **Pure `#000000` Map Canvas**: Built on MapLibre Native SDK with custom dark OLED style (`map_style_oled.json`). Bleeds edge-to-edge behind the Android status bar and header row with animated spring height (`0.dp` No-Map, `355.dp` Route Preview, `445.dp` Split-Screen HUD).
+- **Legibility Vignettes**: Top linear gradient (`96.dp`, 94% black to transparent) shields white status bar and header pills; bottom linear gradient (`144.dp`, transparent to pure black `#000000`) grounds the floating speed/HR metrics and eliminates map-to-grid seams.
+- **Top Header Integration**:
+  - **Active Route Pill**: Left-aligned `#1E2125` tonal pill (`34.dp` height) with a live status dot (`#4ADE80` emerald on flats/approaches, `#F97316` orange during active climbs) and route name. Tapping re-opens the route overview.
+  - **Off-Course Alert Banner**: High-priority `#5A1D1D` crimson container with `#FFDAD6` text showing lateral off-course distance and `"◄ REJOIN"` tag.
+- **Floating Bottom Map HUD**:
+  - **Speedometer**: Compact Barlow Condensed bold italic speed (`86.sp`, pure `#FFFFFF`) with upper `"SPEED • KM/H"` label (`#A3A3A3`), floating over the bottom-left map vignette.
+  - **Compact Heart Rate**: Right-aligned 4-bar physiological zone capsules (`compactHud = true`, `24.dp` height) with adaptive climb orange accents (`#F97316`).
+- **Dynamic Context Row 1**:
+  - **Approach**: Distance done alongside `"APPROACHING CLIMB"` badge, hill title, distance away, and gradient.
+  - **In-Climb**: Climb title & grade badge (`"CAT 2 • 8.4%"`), horizontal distance done/total progress bar, and vertical elevation gained/total height progress bar.
+  - **No-Hills Ahead**: Route name alongside remaining distance and elevation gain.
+- **Expanded Metrics Grid (`expandVertically = true`)**: In navigation mode, rows expand to `72.dp` with balanced vertical spacing and pure white tabular `#FFFFFF` Roboto Flex metric values.
+- **Tactile Action Controls**:
+  - Idle state provides dual pills: Left `Load GPX` (`#1E2125`) ↔ `Remove` (`#3A1D1D` crimson) route pill; Right expanded `Start Ride` (`#272A30`).
+  - Active recording morphs into a compact centered `Pause` pill (`38.dp`, `#1E2125`), maximizing vertical cockpit legibility.
+- **Route Picker & Preview Screens**:
+  - **Route Picker Sheet (`RouteSourceSheet`)**: Zero-border `#141416` modal sheet for selecting saved routes, importing external GPX files, or loading built-in alpine test routes.
+  - **Route Preview Screen (`GpxRoutePreviewScreen`)**: Full-screen modal combining bounding-box overview map, climb count badge, pure white summary stats, and Canvas elevation profile with `#4ADE80` emerald track and `#F97316` climb highlights.
+
 ---
 
 ## 5. Settings Screen & Pairing Modals

@@ -125,8 +125,17 @@ This living document tracks architectural assumptions, discoveries, library quir
   - Detekt thresholds: Top-level composables with rich parameter lists and formatting logic require `@file:Suppress("LongParameterList", "MagicNumber", "LongMethod", "FunctionNaming", "CyclomaticComplexMethod")`.
 - **Deviations from Blueprint (if any)**:
   - None; adheres strictly to the interactive mock and zero-border design language.
-- **Impact on Downstream Tickets**:
-  - Ticket 050 (Split-Screen Cockpit) incorporates `DynamicRouteTopRow` into Row 1 of `BottomMetricsGrid` and embeds `HeartRateZoneCapsules(compactHud = true)` into the floating bottom HUD.
+### Ticket 050: Assemble animated Split-Screen Cockpit HUD and verify end-to-end GPX navigation
+- **Key Discoveries**:
+  - `WindowCompat.getInsetsController(window, window.decorView)` configured in `MainActivity.kt` with `isAppearanceLightStatusBars = !isDarkTheme` and `isAppearanceLightNavigationBars = !isDarkTheme`, guaranteeing pure `#FFFFFF` system icons and gesture navigation bar over edge-to-edge `#000000` canvas and map vignettes.
+  - Layered Box architecture in `RideDashboardScreen.kt`:
+    1. Background Layer: `VeloMapLibreCanvas` with spring animated height `animateDpAsState` (`0.dp` No-Map ↔ `445.dp` Split-Screen HUD) bleeding edge-to-edge behind status bar and header row.
+    2. Foreground HUD Column: Top Section (Status pills + Route pill + Off-course alert), Hero Section (Colossal Centered Speed ↔ Floating compact speed & HR capsules), and Bottom Section (`BottomMetricsGrid` with `expandVertically = true` and `BottomActionControls`).
+    3. Route Preview Overlay: Full-screen `GpxRoutePreviewScreen` with hardware/gesture `BackHandler`.
+  - Seamless state flow: Tapping `Load GPX` on `BottomActionControls` opens `RouteSourceSheet`. Selecting/importing a route triggers `GpxRoutePreviewScreen`. Confirming route animates into Split-Screen Navigation. Tapping `Remove` cleanly tears down active navigation back to No-Map cockpit.
+  - Verification suite: `./gradlew assembleDebug testDebugUnitTest detekt lintDebug` passed 100% across all 103 actionable tasks.
+- **Milestone Complete**:
+  - All 10 tickets in the GPX Map & Breadcrumb Navigation milestone (`041`–`050`) are fully implemented, verified, and integrated on branch `v2`.
 
 ---
 
@@ -136,3 +145,4 @@ This living document tracks architectural assumptions, discoveries, library quir
 - `routeRepository.previewRoute` drives the full-screen modal GPX Route Preview screen (Ticket 048). Confirming the preview promotes it to `activeRoute` and closes the preview sheet.
 - `DefaultRideRepository.telemetry` already includes `navigationState` computed via `RouteNavigationEngine`. `RideViewModel.navigationState` is mapped directly from `rideRepository.telemetry.map { it.navigationState }`.
 - Built-in `SampleGpxRoutes.galibierLoop()` provides a reliable zero-setup multi-climb alpine track available to tests, simulator, and route selection fallbacks.
+- All code and tickets are maintained on branch `v2` as requested by user.

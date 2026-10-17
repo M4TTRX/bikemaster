@@ -14,6 +14,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velo.app.model.ThemeMode
 import com.velo.app.ui.MainScreen
@@ -62,6 +63,13 @@ class MainActivity : ComponentActivity() {
             }
 
             VeloTheme(darkTheme = isDarkTheme) {
+                DisposableEffect(isDarkTheme) {
+                    val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+                    insetsController.isAppearanceLightStatusBars = !isDarkTheme
+                    insetsController.isAppearanceLightNavigationBars = !isDarkTheme
+                    onDispose { }
+                }
+
                 val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
                 val unitSystem by viewModel.unitSystem.collectAsStateWithLifecycle()
                 val rideStatus by viewModel.rideStatus.collectAsStateWithLifecycle()
@@ -83,6 +91,10 @@ class MainActivity : ComponentActivity() {
                 val healthConnectConfig by viewModel.healthConnectConfig.collectAsStateWithLifecycle()
                 val healthConnectAvailability by viewModel.healthConnectAvailability.collectAsStateWithLifecycle()
                 val isHealthConnectAuthorized by viewModel.isHealthConnectAuthorized.collectAsStateWithLifecycle()
+                val savedRoutes by viewModel.savedRoutes.collectAsStateWithLifecycle()
+                val previewRoute by viewModel.previewRoute.collectAsStateWithLifecycle()
+                val activeRoute by viewModel.activeRoute.collectAsStateWithLifecycle()
+                val navigationState by viewModel.navigationState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(errorMessage) {
                     errorMessage?.let { msg ->
@@ -151,7 +163,18 @@ class MainActivity : ComponentActivity() {
                     onDismissSaveDialog = { viewModel.onDismissSaveDialog() },
                     onUpdateHealthConnectConfig = { viewModel.onUpdateHealthConnectConfig(it) },
                     onRefreshHealthConnectStatus = { viewModel.refreshHealthConnectStatus() },
-                    onToggleHealthConnectSyncEnabled = { viewModel.setHealthConnectSyncEnabled(it) }
+                    onToggleHealthConnectSyncEnabled = { viewModel.setHealthConnectSyncEnabled(it) },
+                    activeRoute = activeRoute,
+                    previewRoute = previewRoute,
+                    savedRoutes = savedRoutes,
+                    navigationState = navigationState,
+                    onImportGpxUri = { viewModel.onImportGpxUri(it) },
+                    onSelectSavedRouteForPreview = { viewModel.onSelectSavedRouteForPreview(it) },
+                    onLoadSampleRouteForPreview = { viewModel.onLoadSampleRouteForPreview() },
+                    onConfirmPreviewRoute = { viewModel.onConfirmPreviewRoute() },
+                    onCancelPreviewRoute = { viewModel.onCancelPreviewRoute() },
+                    onClearActiveRoute = { viewModel.onClearActiveRoute() },
+                    onDeleteSavedRoute = { viewModel.onDeleteSavedRoute(it) }
                 )
             }
         }

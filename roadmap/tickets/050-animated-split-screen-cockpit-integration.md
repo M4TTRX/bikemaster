@@ -3,7 +3,7 @@ id: "050"
 title: Assemble animated Split-Screen Cockpit HUD and verify end-to-end GPX navigation
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: M
 audit_ref: []
@@ -44,10 +44,21 @@ while maintaining white edge-to-edge Android system status and gesture navigatio
   4. Tapping `Start Ride` with Mock Simulator enabled animates to the compact `Pause` button and traverses the route through Approach and In-Climb states.
 
 ## Acceptance criteria
-- [ ] White Android system status bar and gesture nav bar over edge-to-edge `#000000` canvas and map vignette.
-- [ ] Smooth spring transitions between No-Map Cockpit, Route Preview, and Split-Screen Map HUD (Approach, In-Climb, Time-in-Zone, Off-Course).
-- [ ] `./gradlew assembleDebug testDebugUnitTest detekt lintDebug` passes with 0 errors.
-- [ ] Final verification summary recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] White Android system status bar and gesture nav bar over edge-to-edge `#000000` canvas and map vignette.
+- [x] Smooth spring transitions between No-Map Cockpit, Route Preview, and Split-Screen Map HUD (Approach, In-Climb, Time-in-Zone, Off-Course).
+- [x] `./gradlew assembleDebug testDebugUnitTest detekt lintDebug` passes with 0 errors.
+- [x] Final verification summary recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+
+## Resolution
+- Wired `WindowCompat.getInsetsController` in `MainActivity.kt` with `isAppearanceLightStatusBars = !isDarkTheme` and `isAppearanceLightNavigationBars = !isDarkTheme` to maintain crisp white system status and navigation bar indicators on OLED black canvas.
+- Integrated `VeloMapLibreCanvas` into `RideDashboardScreen.kt` with spring-animated container height (`animateDpAsState` from `0.dp` to `445.dp`), rendering the OLED vector map under top and bottom vignettes.
+- Added animated top header route pill (`#1E2125`) showing active climb/flat status dot (`#4ADE80` / `#F97316`) and route title with tap-to-inspect trigger.
+- Added animated crimson `#5A1D1D` Off-Course alert banner with lateral distance and `"◄ REJOIN"` pill tag.
+- Connected `BottomActionControls` `Load GPX` button to `RouteSourceSheet`, leading to `GpxRoutePreviewScreen` full-screen modal overlay with back handler, elevation profile, and route confirmation.
+- Transitioned Hero Section: in No-Map mode, colossal centered speed (`156.sp`) and full-width top HR shelf; in Split-Screen Map mode, compact speed (`86.sp`) bottom-left of map vignette and compact HR zone capsules (`compactHud = true`) bottom-right.
+- Set `expandVertically = true` on `BottomMetricsGrid` during navigation, expanding cells to `72.dp` with pure white tabular digits.
+- Documented Section 4.5 in `DESIGN.md`.
+- Verified with `./gradlew assembleDebug testDebugUnitTest detekt lintDebug` passing 100% with 0 errors.
 
 ## Out of scope
 Turn-by-turn street routing engine (planned for a future milestone after breadcrumb navigation).

@@ -2,6 +2,7 @@
 
 package com.velo.app.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,6 +49,7 @@ fun GpxRoutePreviewScreen(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onCancel)
     val view = LocalView.current
 
     val totalDistKm = String.format(Locale.US, "%.1f", route.totalDistanceMeters / 1000.0)

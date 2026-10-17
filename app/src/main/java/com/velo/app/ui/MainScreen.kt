@@ -2,6 +2,7 @@
 
 package com.velo.app.ui
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +27,9 @@ import com.velo.app.model.SensorDataType
 import com.velo.app.model.SpeedSource
 import com.velo.app.model.ThemeMode
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.gpx.GpxRoute
+import com.velo.app.model.gpx.GpxRouteSummary
+import com.velo.app.model.gpx.RouteNavigationState
 import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.ui.dashboard.RideDashboardScreen
 import com.velo.app.ui.settings.SensorPairingDialog
@@ -98,7 +103,18 @@ fun MainScreen(
             )
         }
     },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeRoute: GpxRoute? = null,
+    previewRoute: GpxRoute? = null,
+    savedRoutes: List<GpxRouteSummary> = emptyList(),
+    navigationState: RouteNavigationState? = null,
+    onImportGpxUri: (Uri) -> Unit = {},
+    onSelectSavedRouteForPreview: (String) -> Unit = {},
+    onLoadSampleRouteForPreview: () -> Unit = {},
+    onConfirmPreviewRoute: () -> Unit = {},
+    onCancelPreviewRoute: () -> Unit = {},
+    onClearActiveRoute: () -> Unit = {},
+    onDeleteSavedRoute: (String) -> Unit = {}
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val coroutineScope = rememberCoroutineScope()
@@ -137,6 +153,15 @@ fun MainScreen(
         )
     }
 
+    LaunchedEffect(previewRoute) {
+        if (previewRoute != null) {
+            isDashboardPairingDialogOpen = false
+            if (pagerState.currentPage != 0) {
+                pagerState.scrollToPage(0)
+            }
+        }
+    }
+
     val isDark = when (themeMode) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
@@ -147,13 +172,14 @@ fun MainScreen(
 
     HorizontalPager(
         state = pagerState,
+        userScrollEnabled = previewRoute == null,
         modifier = modifier
             .fillMaxSize()
             .background(mainBackgroundColor)
     ) { page ->
         when (page) {
             0 -> {
-                if (rideStatus == RideStatus.FINISHED) {
+                if (rideStatus == RideStatus.FINISHED && previewRoute == null) {
                     RideSummaryScreen(
                         ride = completedRide,
                         unitSystem = unitSystem,
@@ -181,7 +207,21 @@ fun MainScreen(
                         onPauseClick = onPauseClick,
                         onResumeClick = onResumeClick,
                         onFinishClick = onFinishClick,
-                        onResetClick = onResetClick
+                        onResetClick = onResetClick,
+                        activeRoute = activeRoute,
+                        previewRoute = previewRoute,
+                        savedRoutes = savedRoutes,
+                        navigationState = navigationState,
+                        onImportGpxUri = onImportGpxUri,
+                        onSelectSavedRoute = onSelectSavedRouteForPreview,
+                        onLoadSampleRoute = onLoadSampleRouteForPreview,
+                        onDeleteSavedRoute = onDeleteSavedRoute,
+                        onConfirmPreviewRoute = onConfirmPreviewRoute,
+                        onCancelPreviewRoute = onCancelPreviewRoute,
+                        onClearActiveRoute = onClearActiveRoute,
+                        onInspectActiveRoute = {
+                            activeRoute?.let { onSelectSavedRouteForPreview(it.id) }
+                        }
                     )
                 }
             }
