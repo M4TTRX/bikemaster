@@ -39,6 +39,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+import android.net.Uri
+import com.velo.app.data.gpx.DefaultRouteRepository
+import com.velo.app.data.gpx.LocalUriGpxRouteSource
+import com.velo.app.data.gpx.RouteRepository
+import com.velo.app.model.gpx.GpxRoute
+import com.velo.app.model.gpx.GpxRouteSummary
+import java.io.File
+
 private const val TAG = "RideViewModel"
 
 sealed interface SaveRideState {
@@ -52,14 +60,71 @@ sealed interface SaveRideState {
 class RideViewModel(
     application: Application,
     private val settingsRepository: SettingsRepository,
-    private val rideRepository: RideRepository
+    private val rideRepository: RideRepository,
+    private val routeRepository: RouteRepository
 ) : AndroidViewModel(application) {
+
+    constructor(
+        application: Application,
+        settingsRepository: SettingsRepository,
+        rideRepository: RideRepository
+    ) : this(
+        application,
+        settingsRepository,
+        rideRepository,
+        (application as? VeloApplication)?.routeRepository
+            ?: DefaultRouteRepository(
+                File(application.filesDir, "routes"),
+                LocalUriGpxRouteSource(application.contentResolver)
+            )
+    )
 
     constructor(application: Application) : this(
         application,
         (application as VeloApplication).settingsRepository,
-        (application as VeloApplication).rideRepository
+        (application as VeloApplication).rideRepository,
+        (application as VeloApplication).routeRepository
     )
+
+    val savedRoutes: StateFlow<List<GpxRouteSummary>> = routeRepository.savedRoutes
+    val previewRoute: StateFlow<GpxRoute?> = routeRepository.previewRoute
+    val activeRoute: StateFlow<GpxRoute?> = routeRepository.activeRoute
+
+    fun onImportGpxUri(uri: Uri) {
+        viewModelScope.launch {
+            routeRepository.importAndPreviewRoute(uri).onFailure { error ->
+                Log.e(TAG, "Failed to import GPX from $uri", error)
+                reportError("Failed to import GPX: ${error.message}")
+            }
+        }
+    }
+
+    fun onSelectSavedRouteForPreview(routeId: String) {
+        viewModelScope.launch {
+            routeRepository.selectSavedRouteForPreview(routeId).onFailure { error ->
+                Log.e(TAG, "Failed to load saved route $routeId", error)
+                reportError("Failed to load route: ${error.message}")
+            }
+        }
+    }
+
+    fun onConfirmPreviewRoute() {
+        routeRepository.confirmPreviewRoute()
+    }
+
+    fun onCancelPreviewRoute() {
+        routeRepository.cancelPreview()
+    }
+
+    fun onClearActiveRoute() {
+        routeRepository.clearActiveRoute()
+    }
+
+    fun onDeleteSavedRoute(routeId: String) {
+        viewModelScope.launch {
+            routeRepository.deleteSavedRoute(routeId)
+        }
+    }
 
     val isEmulator: Boolean = isRunningOnEmulator()
 

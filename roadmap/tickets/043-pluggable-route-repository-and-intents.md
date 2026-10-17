@@ -3,7 +3,7 @@ id: "043"
 title: Pluggable GpxRouteSource, local route persistence, and external GPX intents
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: S
 audit_ref: []
@@ -36,11 +36,19 @@ Users need to load GPX files both from an in-app picker (which also lists previo
 - Run `./gradlew :app:testDebugUnitTest detekt lintDebug`.
 
 ## Acceptance criteria
-- [ ] `GpxRouteSource` abstraction and `DefaultRouteRepository` implemented with off-main-thread disk persistence.
-- [ ] `previewRoute` -> `confirmPreviewRoute()` -> `activeRoute` -> `clearActiveRoute()` state transitions work deterministically.
-- [ ] `AndroidManifest.xml` and `MainActivity` handle external `.gpx` `ACTION_VIEW` intents by opening the Route Preview.
-- [ ] Unit tests in `DefaultRouteRepositoryTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `GpxRouteSource` abstraction and `DefaultRouteRepository` implemented with off-main-thread disk persistence.
+- [x] `previewRoute` -> `confirmPreviewRoute()` -> `activeRoute` -> `clearActiveRoute()` state transitions work deterministically.
+- [x] `AndroidManifest.xml` and `MainActivity` handle external `.gpx` `ACTION_VIEW` intents by opening the Route Preview.
+- [x] Unit tests in `DefaultRouteRepositoryTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
 
 ## Out of scope
 Map rendering and Compose bottom sheets (covered in tickets `046`–`048`).
+
+## Resolution
+- Implemented `GpxRouteSource` and `LocalUriGpxRouteSource` in `com.velo.app.data.gpx`.
+- Created `RouteRepository` and `DefaultRouteRepository` with `RouteDiskStorage` isolating JSON file persistence in `context.filesDir/routes/` on `Dispatchers.IO`.
+- Exposed `savedRoutes`, `previewRoute`, and `activeRoute` StateFlows, along with `confirmPreviewRoute()`, `cancelPreview()`, `clearActiveRoute()`, and `deleteSavedRoute()`.
+- Wired `RouteRepository` into `VeloApplication` and `RideViewModel`.
+- Added `<intent-filter>` for GPX files to `MainActivity` in `AndroidManifest.xml` (with `tools:ignore="AppLinkUrlError"` for content schemes) and handled intents in `MainActivity.kt`.
+- Added unit tests in `DefaultRouteRepositoryTest` and verified `./gradlew :app:testDebugUnitTest detekt lintDebug` passes with 0 warnings or errors.

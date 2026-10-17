@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleGpxIntent(intent)
 
         val permissionsToRequest = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -155,4 +156,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleGpxIntent(intent)
+    }
+
+    private fun handleGpxIntent(incomingIntent: android.content.Intent?) {
+        val uri = incomingIntent?.data ?: return
+        viewModel.onImportGpxUri(uri)
+    }
 }
+

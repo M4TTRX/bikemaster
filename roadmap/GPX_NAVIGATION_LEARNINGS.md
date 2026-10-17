@@ -42,8 +42,22 @@ This living document tracks architectural assumptions, discoveries, library quir
 - **Impact on Downstream Tickets**:
   - Ticket 044 (Navigation Engine) and Ticket 049 (Dynamic Row 1) can rely on `route.climbs` containing sorted `ClimbSegment`s with `startDistanceMeters`, `endDistanceMeters`, `lengthMeters`, `elevationGainMeters`, and `avgGradePercent`.
 
+### Ticket 043 — Pluggable GpxRouteSource, local route persistence, and external GPX intents
+- **Status**: done
+- **Key Decisions / Findings**:
+  - Implemented pluggable `GpxRouteSource` interface and `LocalUriGpxRouteSource` using `ContentResolver` + `GpxParser`.
+  - Implemented `DefaultRouteRepository` with internal `RouteDiskStorage` persisting `GpxRoute` JSON files in `context.filesDir/routes/` on `Dispatchers.IO`, exposing lightweight `GpxRouteSummary` for listing saved routes.
+  - Implemented deterministic preview flow: `importAndPreviewRoute` / `selectSavedRouteForPreview` sets `previewRoute`, `confirmPreviewRoute()` atomically promotes to `activeRoute` and clears `previewRoute`, `clearActiveRoute()` resets `activeRoute` to null.
+  - In `AndroidManifest.xml`, file opening intent filters using `content:` and `file:` schemes trigger lint's `AppLinkUrlError` unless annotated with `tools:ignore="AppLinkUrlError"`. `MainActivity` forwards incoming intent URIs directly to `RideViewModel.onImportGpxUri(uri)`.
+- **Deviations from Blueprint (if any)**:
+  - Added `tools:ignore="AppLinkUrlError"` to the intent filter to satisfy Android Lint since content URIs do not have web host domains.
+- **Impact on Downstream Tickets**:
+  - Ticket 044 (Navigation Engine) and Ticket 045 (Mock Simulator Replay) can observe `routeRepository.activeRoute: StateFlow<GpxRoute?>` to project real/simulated telemetry against the route.
+  - Ticket 048 (Route Picker & Preview Screen) binds directly to `savedRoutes`, `previewRoute`, `onSelectSavedRouteForPreview`, `onConfirmPreviewRoute`, and `onCancelPreviewRoute`.
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)
 
-- `GpxParser.parse(...)` automatically attaches detected `climbs` to `GpxRoute`. Subsequent consumers (RouteRepository, Preview Screen, Navigation Engine) do not need to invoke `ClimbDetector` manually.
+- `routeRepository.activeRoute` is the single source of truth for whether navigation is active. When null, navigation is disabled and HUD runs in Standard / No-Map mode.
+- `routeRepository.previewRoute` drives the full-screen modal GPX Route Preview screen (Ticket 048). Confirming the preview promotes it to `activeRoute` and closes the preview sheet.

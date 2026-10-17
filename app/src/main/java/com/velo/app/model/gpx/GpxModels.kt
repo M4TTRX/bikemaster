@@ -40,3 +40,26 @@ data class GpxRoute(
     val climbs: List<ClimbSegment> = emptyList(),
     val importedAtEpochMs: Long = System.currentTimeMillis()
 )
+
+@Keep
+@Serializable
+data class GpxRouteSummary(
+    val id: String,
+    val name: String,
+    val totalDistanceMeters: Double,
+    val totalElevationGainMeters: Double,
+    val estimatedDurationSeconds: Long,
+    val climbCount: Int,
+    val importedAtEpochMs: Long
+)
+
+fun GpxRoute.toSummary(): GpxRouteSummary = GpxRouteSummary(
+    id = id,
+    name = name,
+    totalDistanceMeters = totalDistanceMeters,
+    totalElevationGainMeters = totalElevationGainMeters,
+    estimatedDurationSeconds = estimatedDurationSeconds,
+    climbCount = climbs.size,
+    importedAtEpochMs = importedAtEpochMs
+)
+
