@@ -1,6 +1,15 @@
+@file:Suppress(
+    "MagicNumber",
+    "LongMethod",
+    "FunctionNaming",
+    "CyclomaticComplexMethod"
+)
+
 package com.velo.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.model.HeartRateZone
@@ -42,7 +49,9 @@ private val HrZoneList = listOf(
 fun HeartRateZoneCapsules(
     heartRateBpm: Int,
     zone: HeartRateZone?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactHud: Boolean = false,
+    isClimbing: Boolean = false
 ) {
     val activeColor = when (zone) {
         HeartRateZone.WARMUP -> HrZone1Warmup
@@ -58,16 +67,39 @@ fun HeartRateZoneCapsules(
         label = "HrColorAnimation"
     )
 
+    val targetRowWidth = when {
+        !compactHud -> 280.dp
+        isClimbing -> 128.dp
+        else -> 96.dp
+    }
+    val targetBarHeight = when {
+        !compactHud -> 18.dp
+        isClimbing -> 12.dp
+        else -> 8.dp
+    }
+    val targetFontSize = when {
+        !compactHud -> 50.sp
+        isClimbing -> 46.sp
+        else -> 34.sp
+    }
+
+    val animatedWidth by animateDpAsState(targetValue = targetRowWidth, label = "HrRowWidth")
+    val animatedHeight by animateDpAsState(targetValue = targetBarHeight, label = "HrBarHeight")
+    val animatedFontSizeSp by animateFloatAsState(targetValue = targetFontSize.value, label = "HrFontSize")
+
+    val colAlignment = if (compactHud) Alignment.End else Alignment.CenterHorizontally
+    val rowArrangement = if (compactHud) Arrangement.End else Arrangement.Center
+
     Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = if (compactHud) modifier else modifier.fillMaxWidth(),
+        horizontalAlignment = colAlignment
     ) {
-        // 4 Horizontal Thick Capsules (18dp height)
+        // 4 Horizontal Thick Capsules
         Row(
             modifier = Modifier
-                .width(280.dp)
-                .height(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .width(animatedWidth)
+                .height(animatedHeight),
+            horizontalArrangement = Arrangement.spacedBy(if (compactHud) 4.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             HrZoneList.forEach { (z, targetColor) ->
@@ -77,37 +109,37 @@ fun HeartRateZoneCapsules(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(18.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .height(animatedHeight)
+                        .clip(RoundedCornerShape(animatedHeight / 2))
                         .background(capsuleColor)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(if (compactHud) 3.dp else 6.dp))
 
-        // Much Larger & Thicker BPM Readout (50sp)
+        // BPM Readout
         Row(
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = rowArrangement
         ) {
             val bpmText = if (heartRateBpm > 0) heartRateBpm.toString() else "--"
             Text(
                 text = bpmText,
                 color = animatedColor,
-                fontSize = 50.sp,
+                fontSize = animatedFontSizeSp.sp,
                 fontFamily = getRobotoFlexFont(width = 75f, weight = 700),
-                lineHeight = 50.sp
+                lineHeight = animatedFontSizeSp.sp
             )
 
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(3.dp))
 
             Text(
                 text = "bpm",
                 color = animatedColor,
-                fontSize = 16.sp,
+                fontSize = if (compactHud) 13.sp else 16.sp,
                 fontFamily = getRobotoFlexFont(width = 95f, weight = 500),
-                modifier = Modifier.padding(bottom = 6.dp)
+                modifier = Modifier.padding(bottom = if (compactHud) 2.dp else 6.dp)
             )
         }
     }

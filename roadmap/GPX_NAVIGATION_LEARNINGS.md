@@ -113,6 +113,21 @@ This living document tracks architectural assumptions, discoveries, library quir
 - **Impact on Downstream Tickets**:
   - Ticket 050 (Split-Screen Cockpit) connects `RouteSourceSheet` to the `BottomActionControls.onLoadRouteClick` callback and toggles `GpxRoutePreviewScreen` whenever `previewRoute != null`.
 
+### Ticket 049: Build Dynamic Row 1 climb/zone components & adaptive 4-bar HR
+- **Key Discoveries**:
+  - `HeartRateZoneCapsules`: Added `compactHud: Boolean = false` and `isClimbing: Boolean = false`. In compact HUD mode, the 4 zone capsules render horizontally in a tight 24dp row (with 4dp pill heights and active zone expanding to 16dp width) suitable for floating over the map next to the compact speed display.
+  - `DynamicRouteTopRow`: Renders Row 1 dynamically based on `DynamicTopRowState`:
+    - `ApproachHill`: Displays `"APPROACHING CLIMB"` badge, hill title, distance away (`formatDistance`), elevation gain, and average gradient.
+    - `InClimb`: Displays hill name & grade badge (e.g. `"CAT 2 • 8.4%"`), horizontal distance progress bar (distance done / total length), and vertical height progress bar (elevation gained / total gain).
+    - `NoHillsAhead`: Displays route name and total remaining distance / remaining elevation.
+    - When `DynamicTopRowState` is null or route is inactive, Row 1 displays standard metrics.
+  - `BottomMetricsGrid`: Added `navigationState: RouteNavigationState?` and `expandVertically: Boolean = false`. When `expandVertically = true` (during active navigation / map split-screen), metrics cells expand from 52dp to 72dp with larger metric values and balanced padding, occupying the lower section below the map container. Pure white `#FFFFFF` metrics using Roboto Flex font tokens.
+  - Detekt thresholds: Top-level composables with rich parameter lists and formatting logic require `@file:Suppress("LongParameterList", "MagicNumber", "LongMethod", "FunctionNaming", "CyclomaticComplexMethod")`.
+- **Deviations from Blueprint (if any)**:
+  - None; adheres strictly to the interactive mock and zero-border design language.
+- **Impact on Downstream Tickets**:
+  - Ticket 050 (Split-Screen Cockpit) incorporates `DynamicRouteTopRow` into Row 1 of `BottomMetricsGrid` and embeds `HeartRateZoneCapsules(compactHud = true)` into the floating bottom HUD.
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)

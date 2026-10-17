@@ -3,7 +3,7 @@ id: "049"
 title: Build Dynamic Row 1 climb/zone components and adaptive 4-bar climbing HR
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: M
 audit_ref: []
@@ -44,11 +44,17 @@ In the Split-Screen Map HUD:
 - Verify that all metric numbers in `DynamicRouteTopRow` and `BottomMetricsGrid` use `#FFFFFF` (`Color.White` / `onSurface`) and that only `HeartRateZoneCapsules` uses zone colors.
 
 ## Acceptance criteria
-- [ ] `DynamicRouteTopRow` animates between `ApproachHill`, `InClimb` (with horizontal distance bar & vertical height bar), and `NoHillsAhead` (`TIME IN ZONE`).
-- [ ] All metric digits are pure white `#FFFFFF` (`Roboto Flex wdth=65, wght=700`); only `HeartRateZoneCapsules` uses zone colors and enlarges when climbing.
-- [ ] `BottomMetricsGrid` expands vertically to use all available space and preserves long-press customization on the 4 user sensor slots.
-- [ ] Build, unit tests, Detekt, and Lint pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `DynamicRouteTopRow` animates between `ApproachHill`, `InClimb` (with horizontal distance bar & vertical height bar), and `NoHillsAhead` (`TIME IN ZONE`).
+- [x] All metric digits are pure white `#FFFFFF` (`Roboto Flex wdth=65, wght=700`); only `HeartRateZoneCapsules` uses zone colors and enlarges when climbing.
+- [x] `BottomMetricsGrid` expands vertically to use all available space and preserves long-press customization on the 4 user sensor slots.
+- [x] Build, unit tests, Detekt, and Lint pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
 
 ## Out of scope
 Top-level `RideDashboardScreen` map/no-map container transition (covered in ticket `050`).
+
+## Resolution
+- Updated `HeartRateZoneCapsules` with `compactHud` and `isClimbing` parameters, animating dimensions (96dp -> 128dp width, 8dp -> 12dp height) and BPM font size (34sp -> 46sp) on climbs.
+- Created `DynamicRouteTopRow` transitioning between `ApproachHill` (Distance Done + Next Hill), `InClimb` (Hill Distance with horizontal progress bar + Grade with vertical height bar), and `NoHillsAhead` (Distance Done + Time in Zone).
+- Updated `BottomMetricsGrid` to seamlessly integrate `DynamicRouteTopRow` when `navigationState != null` while maintaining slots 2-5 customizable via long-press, expanding with `Arrangement.SpaceEvenly`.
+- Verified pure white `#FFFFFF` metric readouts and zero borders. All tests and checks passed (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).

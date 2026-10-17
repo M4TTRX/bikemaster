@@ -1,3 +1,5 @@
+@file:Suppress("LongParameterList", "MagicNumber", "LongMethod", "FunctionNaming")
+
 package com.velo.app.ui.components
 
 import androidx.compose.animation.core.Spring
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.velo.app.model.MetricType
 import com.velo.app.model.RideTelemetry
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.gpx.RouteNavigationState
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import java.util.Locale
@@ -44,7 +48,9 @@ fun BottomMetricsGrid(
     unitSystem: UnitSystem,
     tiles: List<MetricType>,
     onTileLongClick: (slotIndex: Int) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    navigationState: RouteNavigationState? = null,
+    expandVertically: Boolean = false
 ) {
     val effectiveTiles = remember(tiles) {
         if (tiles.size >= 6) tiles else listOf(
@@ -57,77 +63,136 @@ fun BottomMetricsGrid(
         )
     }
 
+    val arrangement = if (expandVertically) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)
+
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = arrangement
     ) {
-        // ROW 1: Slots 0 & 1
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            ConfigurableMetricSlot(
-                slotIndex = 0,
-                metricType = effectiveTiles[0],
-                telemetry = telemetry,
+        if (navigationState != null) {
+            // ROW 1: Context-aware dynamic navigation route row (Approach / Climb / Time-in-zone)
+            DynamicRouteTopRow(
+                topRowState = navigationState.topRowState,
+                distanceDoneMeters = telemetry.distanceMeters,
                 unitSystem = unitSystem,
-                onLongClick = { onTileLongClick(0) },
-                modifier = Modifier.weight(1f)
+                modifier = if (expandVertically) Modifier.weight(1f) else Modifier
             )
-            ConfigurableMetricSlot(
-                slotIndex = 1,
-                metricType = effectiveTiles[1],
-                telemetry = telemetry,
-                unitSystem = unitSystem,
-                onLongClick = { onTileLongClick(1) },
-                modifier = Modifier.weight(1f)
-            )
-        }
 
-        // ROW 2: Slots 2 & 3
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            ConfigurableMetricSlot(
-                slotIndex = 2,
-                metricType = effectiveTiles[2],
-                telemetry = telemetry,
-                unitSystem = unitSystem,
-                onLongClick = { onTileLongClick(2) },
-                modifier = Modifier.weight(1f)
-            )
-            ConfigurableMetricSlot(
-                slotIndex = 3,
-                metricType = effectiveTiles[3],
-                telemetry = telemetry,
-                unitSystem = unitSystem,
-                onLongClick = { onTileLongClick(3) },
-                modifier = Modifier.weight(1f)
-            )
-        }
+            // ROW 2: Slots 2 & 3 (Customizable by user)
+            Row(
+                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                ConfigurableMetricSlot(
+                    slotIndex = 2,
+                    metricType = effectiveTiles[2],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(2) },
+                    modifier = Modifier.weight(1f)
+                )
+                ConfigurableMetricSlot(
+                    slotIndex = 3,
+                    metricType = effectiveTiles[3],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(3) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
-        // ROW 3: Slots 4 & 5
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            ConfigurableMetricSlot(
-                slotIndex = 4,
-                metricType = effectiveTiles[4],
-                telemetry = telemetry,
-                unitSystem = unitSystem,
-                onLongClick = { onTileLongClick(4) },
-                modifier = Modifier.weight(1f)
-            )
-            ConfigurableMetricSlot(
-                slotIndex = 5,
-                metricType = effectiveTiles[5],
-                telemetry = telemetry,
-                unitSystem = unitSystem,
-                onLongClick = { onTileLongClick(5) },
-                modifier = Modifier.weight(1f)
-            )
+            // ROW 3: Slots 4 & 5 (Customizable by user)
+            Row(
+                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                ConfigurableMetricSlot(
+                    slotIndex = 4,
+                    metricType = effectiveTiles[4],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(4) },
+                    modifier = Modifier.weight(1f)
+                )
+                ConfigurableMetricSlot(
+                    slotIndex = 5,
+                    metricType = effectiveTiles[5],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(5) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        } else {
+            // Standard Full 3x2 Grid (No Navigation)
+            // ROW 1: Slots 0 & 1
+            Row(
+                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                ConfigurableMetricSlot(
+                    slotIndex = 0,
+                    metricType = effectiveTiles[0],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(0) },
+                    modifier = Modifier.weight(1f)
+                )
+                ConfigurableMetricSlot(
+                    slotIndex = 1,
+                    metricType = effectiveTiles[1],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(1) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // ROW 2: Slots 2 & 3
+            Row(
+                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                ConfigurableMetricSlot(
+                    slotIndex = 2,
+                    metricType = effectiveTiles[2],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(2) },
+                    modifier = Modifier.weight(1f)
+                )
+                ConfigurableMetricSlot(
+                    slotIndex = 3,
+                    metricType = effectiveTiles[3],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(3) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // ROW 3: Slots 4 & 5
+            Row(
+                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                ConfigurableMetricSlot(
+                    slotIndex = 4,
+                    metricType = effectiveTiles[4],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(4) },
+                    modifier = Modifier.weight(1f)
+                )
+                ConfigurableMetricSlot(
+                    slotIndex = 5,
+                    metricType = effectiveTiles[5],
+                    telemetry = telemetry,
+                    unitSystem = unitSystem,
+                    onLongClick = { onTileLongClick(5) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -182,12 +247,12 @@ private fun ConfigurableMetricSlot(
             Icon(
                 imageVector = getMetricIcon(metricType),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = Color(0xFFA3A3A3),
                 modifier = Modifier.size(13.dp)
             )
             Text(
                 text = metricType.title.uppercase(Locale.US),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color(0xFFA3A3A3),
                 fontSize = 11.sp,
                 fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
                 letterSpacing = 1.sp
@@ -199,7 +264,7 @@ private fun ConfigurableMetricSlot(
         ) {
             Text(
                 text = formattedValue,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = Color.White,
                 fontSize = 44.sp,
                 fontFamily = getRobotoFlexFont(width = 65f, weight = 700),
                 lineHeight = 44.sp
@@ -209,7 +274,7 @@ private fun ConfigurableMetricSlot(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = unit,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color(0xFFA3A3A3),
                     fontSize = 13.sp,
                     fontFamily = getRobotoFlexFont(width = 100f, weight = 500),
                     modifier = Modifier.padding(bottom = 6.dp)
