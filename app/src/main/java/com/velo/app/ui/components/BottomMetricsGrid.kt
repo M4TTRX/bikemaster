@@ -75,12 +75,12 @@ fun BottomMetricsGrid(
                 topRowState = navigationState.topRowState,
                 distanceDoneMeters = telemetry.distanceMeters,
                 unitSystem = unitSystem,
-                modifier = if (expandVertically) Modifier.weight(1f) else Modifier
+                modifier = Modifier.fillMaxWidth()
             )
 
             // ROW 2: Slots 2 & 3 (Customizable by user)
             Row(
-                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 ConfigurableMetricSlot(
@@ -103,7 +103,7 @@ fun BottomMetricsGrid(
 
             // ROW 3: Slots 4 & 5 (Customizable by user)
             Row(
-                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 ConfigurableMetricSlot(
@@ -127,7 +127,7 @@ fun BottomMetricsGrid(
             // Standard Full 3x2 Grid (No Navigation)
             // ROW 1: Slots 0 & 1
             Row(
-                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 ConfigurableMetricSlot(
@@ -150,7 +150,7 @@ fun BottomMetricsGrid(
 
             // ROW 2: Slots 2 & 3
             Row(
-                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 ConfigurableMetricSlot(
@@ -173,7 +173,7 @@ fun BottomMetricsGrid(
 
             // ROW 3: Slots 4 & 5
             Row(
-                modifier = (if (expandVertically) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 ConfigurableMetricSlot(

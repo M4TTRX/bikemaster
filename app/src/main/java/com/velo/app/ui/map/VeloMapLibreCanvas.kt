@@ -117,8 +117,9 @@ fun VeloMapLibreCanvas(
         )
     }
 
-    LaunchedEffect(mapLibreMap, isOverviewMode, route, riderLatitude, riderLongitude, bearingDegrees) {
+    LaunchedEffect(mapLibreMap, isStyleLoaded, isOverviewMode, route, riderLatitude, riderLongitude, bearingDegrees) {
         val map = mapLibreMap ?: return@LaunchedEffect
+        if (!isStyleLoaded) return@LaunchedEffect
         if (isOverviewMode && route != null && route.points.isNotEmpty()) {
             val boundsBuilder = LatLngBounds.Builder()
             route.points.forEach { pt ->
@@ -129,15 +130,23 @@ fun VeloMapLibreCanvas(
             } catch (e: IllegalArgumentException) {
                 android.util.Log.w("VeloMapLibreCanvas", "Failed to fit route bounds", e)
             }
-        } else if (!isOverviewMode && riderLatitude != null && riderLongitude != null) {
-            val target = LatLng(riderLatitude, riderLongitude)
-            val camPos = CameraPosition.Builder()
-                .target(target)
-                .zoom(16.0)
-                .bearing(bearingDegrees.toDouble())
-                .tilt(30.0)
-                .build()
-            map.animateCamera(CameraUpdateFactory.newCameraPosition(camPos), 800)
+        } else if (!isOverviewMode) {
+            val target = if (riderLatitude != null && riderLongitude != null) {
+                LatLng(riderLatitude, riderLongitude)
+            } else if (route != null && route.points.isNotEmpty()) {
+                LatLng(route.points.first().latitude, route.points.first().longitude)
+            } else {
+                null
+            }
+            if (target != null) {
+                val camPos = CameraPosition.Builder()
+                    .target(target)
+                    .zoom(if (riderLatitude != null) 16.0 else 14.5)
+                    .bearing(bearingDegrees.toDouble())
+                    .tilt(if (riderLatitude != null) 30.0 else 0.0)
+                    .build()
+                map.animateCamera(CameraUpdateFactory.newCameraPosition(camPos), 800)
+            }
         }
     }
 
