@@ -6,9 +6,10 @@ import com.velo.app.model.gpx.GpxTrackPoint
 object GpxGeoJsonBuilder {
 
     const val COLOR_RIDDEN = "#525866"
-    const val COLOR_UPCOMING_FLAT = "#4ADE80"
+    const val COLOR_UPCOMING_FLAT = "#38BDF8"
     const val COLOR_UPCOMING_CLIMB = "#F97316"
     const val COLOR_OFF_COURSE_TETHER = "#EF4444"
+    const val COLOR_ARRIVAL = "#38BDF8"
     const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
 
     fun buildRiddenTrackGeoJson(points: List<GpxTrackPoint>, matchedIndex: Int): String {
@@ -72,5 +73,15 @@ object GpxGeoJsonBuilder {
     fun buildRiderPuckGeoJson(riderLat: Double, riderLon: Double, bearingDegrees: Float): String {
         return """{"type":"FeatureCollection","features":[{"type":"Feature","properties":""" +
             """{"bearing":$bearingDegrees},"geometry":{"type":"Point","coordinates":[$riderLon,$riderLat]}}]}"""
+    }
+
+    fun buildArrivalPointGeoJson(route: GpxRoute): String {
+        if (route.points.isEmpty()) {
+            return EMPTY_FEATURE_COLLECTION
+        }
+        val last = route.points.last()
+        return """{"type":"FeatureCollection","features":[{"type":"Feature","properties":""" +
+            """{"color":"$COLOR_ARRIVAL"},"geometry":{"type":"Point",""" +
+            """"coordinates":[${last.longitude},${last.latitude}]}}]}"""
     }
 }

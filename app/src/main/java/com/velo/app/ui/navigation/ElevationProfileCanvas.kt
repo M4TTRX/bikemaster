@@ -31,7 +31,7 @@ fun ElevationProfileCanvas(
     val maxElev = (elevations.maxOrNull() ?: 100.0).toFloat()
     val elevRange = (maxElev - minElev).coerceAtLeast(20.0f)
 
-    val emeraldColor = Color(0xFF4ADE80)
+    val baselineBlueColor = Color(0xFF38BDF8)
     val climbOrangeColor = Color(0xFFF97316)
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -49,7 +49,7 @@ fun ElevationProfileCanvas(
             return h - padBottom - (normalized * usableH)
         }
 
-        // 1. Draw entire elevation baseline in Emerald Green (#4ADE80)
+        // 1. Draw entire elevation baseline in Blue (#38BDF8)
         val basePath = Path().apply {
             moveTo(mapX(points[0].cumulativeDistanceMeters), mapY(points[0].elevationMeters))
             for (i in 1 until points.size) {
@@ -60,7 +60,7 @@ fun ElevationProfileCanvas(
 
         drawPath(
             path = basePath,
-            color = emeraldColor,
+            color = baselineBlueColor,
             style = Stroke(
                 width = 2.5.dp.toPx(),
                 cap = StrokeCap.Round,

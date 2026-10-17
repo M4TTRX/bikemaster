@@ -137,6 +137,18 @@ This living document tracks architectural assumptions, discoveries, library quir
 - **Milestone Complete**:
   - All 10 tickets in the GPX Map & Breadcrumb Navigation milestone (`041`–`050`) are fully implemented, verified, and integrated on branch `v2`.
 
+### Ticket 051: System Dynamic Accent & Strict Physiological/Map Color Discipline
+- **Key Discoveries**:
+  - Removed all hardcoded emerald green (`#4ADE80`) and teal (`#14B8A6`) accents across UI buttons, sheets, action bars, and pills in favor of `MaterialTheme.colorScheme.primary` / `primaryContainer` / `onPrimary` (which resolves to the user's Material You dynamic system color scheme in `VeloTheme`).
+  - Reserved the 4 physiological colors (`#38BDF8` Blue, `#22C55E` Green, `#F97316` Orange, `#EF4444` Red) strictly for Heart Rate zones, with **Orange (`#F97316`)** shared for climb segments/badges and **Blue (`#38BDF8`)** used for the map route baseline (`COLOR_UPCOMING_FLAT`), elevation profile baseline, rider location puck, and the new blue destination/arrival marker (`buildArrivalPointGeoJson` rendered via `LAYER_ARRIVAL_HALO` and `LAYER_ARRIVAL_CORE`).
+
+### Ticket 052: High-Contrast OLED Map Style with City, Park & Street Labels
+- **Key Discoveries**:
+  - OpenFreeMap (`https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf`) only serves `["Noto Sans Regular"]`, `["Noto Sans Bold"]`, and `["Noto Sans Italic"]`. Omitting `"text-font"` caused MapLibre to request its built-in default `["Open Sans Regular", "Arial Unicode MS Regular"]` which 404s on OpenFreeMap. Explicitly setting `"text-font"` fixed all label rendering.
+  - Added `place-city-town` (`Noto Sans Bold`, `#F1F5F9`), `place-village-suburb` (`Noto Sans Regular`, `#CBD5E1`), `park-label` (`Noto Sans Italic`, `#7FA896`), `poi-park-label`, `mountain-peak-label` (`#F97316`), and `road-label` (`#94A3B8`) with crisp `#000000` halos.
+  - Boosted contrast of `roads-minor` (`#2C3442`), `roads-secondary-tertiary` (`#3D4758`), `roads-major` (`#526077`), `water` (`#0E2439`), `park` (`#0F291E`), and `building` (`#161A22`) while keeping the `#000000` OLED canvas intact.
+
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)

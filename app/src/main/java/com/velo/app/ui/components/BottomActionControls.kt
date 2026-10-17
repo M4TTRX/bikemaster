@@ -105,7 +105,7 @@ fun BottomActionControls(
                                         .background(Color(0xFF1E2125))
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(color = Color(0xFF4ADE80)),
+                                            indication = ripple(color = MaterialTheme.colorScheme.primary),
                                             onClick = {
                                                 view.performAppClickHaptic()
                                                 onLoadRouteClick()
@@ -121,7 +121,7 @@ fun BottomActionControls(
                                         Icon(
                                             imageVector = Icons.Default.Map,
                                             contentDescription = "Load GPX",
-                                            tint = Color(0xFF4ADE80),
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
@@ -194,7 +194,7 @@ fun BottomActionControls(
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = "Start Ride",
-                                    tint = Color(0xFF4ADE80),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))

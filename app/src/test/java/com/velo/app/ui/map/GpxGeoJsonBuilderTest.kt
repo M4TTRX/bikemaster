@@ -99,6 +99,18 @@ class GpxGeoJsonBuilderTest {
     }
 
     @Test
+    fun testArrivalPointGeoJson() {
+        val route = SampleGpxRoutes.galibierLoop()
+        val arrival = GpxGeoJsonBuilder.buildArrivalPointGeoJson(route)
+        val lastPoint = route.points.last()
+        assertTrue("Arrival GeoJSON must contain blue color", arrival.contains(GpxGeoJsonBuilder.COLOR_ARRIVAL))
+        assertTrue(
+            "Arrival GeoJSON must contain last point coordinates",
+            arrival.contains("[${lastPoint.longitude},${lastPoint.latitude}]")
+        )
+    }
+
+    @Test
     fun testMapStyleOledJsonIsValidAndContainsRequiredLayers() {
         val styleFile = java.io.File("src/main/assets/map_style_oled.json")
         val content = if (styleFile.exists()) {
@@ -108,10 +120,15 @@ class GpxGeoJsonBuilderTest {
         }
 
         assertTrue("Style must specify pure black #000000 background", content.contains("#000000"))
-        assertTrue("Style must specify deep botanical green park #081B12", content.contains("#081B12"))
-        assertTrue("Style must specify minor roads #181C23", content.contains("#181C23"))
-        assertTrue("Style must specify major roads #2A303C", content.contains("#2A303C"))
-        assertTrue("Style must specify dashed teal cycleways #14B8A6", content.contains("#14B8A6"))
-        assertTrue("Style must specify deep navy water #050D14", content.contains("#050D14"))
+        assertTrue("Style must specify deep botanical green park #0F291E", content.contains("#0F291E"))
+        assertTrue("Style must specify navy water #0E2439", content.contains("#0E2439"))
+        assertTrue("Style must specify minor roads #2C3442", content.contains("#2C3442"))
+        assertTrue("Style must specify major roads #526077", content.contains("#526077"))
+        assertTrue("Style must specify Noto Sans Regular font", content.contains("Noto Sans Regular"))
+        assertTrue("Style must specify Noto Sans Bold font", content.contains("Noto Sans Bold"))
+        assertTrue("Style must contain place-city-town layer", content.contains("place-city-town"))
+        assertTrue("Style must contain place-village-suburb layer", content.contains("place-village-suburb"))
+        assertTrue("Style must contain park-label layer", content.contains("park-label"))
+        assertTrue("Style must contain road-label layer", content.contains("road-label"))
     }
 }

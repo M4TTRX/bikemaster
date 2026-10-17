@@ -433,14 +433,14 @@ private fun SensorListItemCard(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(
-                        if (isActive) Color(0xFF1B3828) else Color(0xFF2B2E34)
+                        if (isActive) MaterialTheme.colorScheme.primaryContainer else Color(0xFF2B2E34)
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (isActive) activeStatusText else inactiveStatusText,
-                    color = if (isActive) Color(0xFF4ADE80) else Color(0xFF8E9196),
+                    color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFF8E9196),
                     fontSize = 11.sp,
                     fontFamily = getRobotoFlexFont(width = 90f, weight = 600)
                 )

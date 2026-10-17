@@ -63,6 +63,9 @@ private const val SOURCE_UPCOMING = "source-gpx-upcoming"
 private const val LAYER_UPCOMING = "layer-gpx-upcoming"
 private const val SOURCE_TETHER = "source-gpx-tether"
 private const val LAYER_TETHER = "layer-gpx-tether"
+private const val SOURCE_ARRIVAL = "source-gpx-arrival"
+private const val LAYER_ARRIVAL_HALO = "layer-gpx-arrival-halo"
+private const val LAYER_ARRIVAL_CORE = "layer-gpx-arrival-core"
 private const val SOURCE_PUCK = "source-rider-puck"
 private const val LAYER_PUCK_HALO = "layer-rider-puck-halo"
 private const val LAYER_PUCK_DISC = "layer-rider-puck-disc"
@@ -253,14 +256,37 @@ private fun initMapLayers(style: Style) {
         }
     )
 
-    // 4. Oversized Rider location puck
+    // 4. Arrival destination marker
+    val arrivalSource = GeoJsonSource(SOURCE_ARRIVAL)
+    style.addSource(arrivalSource)
+    style.addLayer(
+        CircleLayer(LAYER_ARRIVAL_HALO, SOURCE_ARRIVAL).apply {
+            setProperties(
+                circleRadius(14f),
+                circleColor(GpxGeoJsonBuilder.COLOR_ARRIVAL),
+                circleOpacity(0.35f)
+            )
+        }
+    )
+    style.addLayer(
+        CircleLayer(LAYER_ARRIVAL_CORE, SOURCE_ARRIVAL).apply {
+            setProperties(
+                circleRadius(7f),
+                circleColor(GpxGeoJsonBuilder.COLOR_ARRIVAL),
+                circleStrokeWidth(2.5f),
+                circleStrokeColor("#FFFFFF")
+            )
+        }
+    )
+
+    // 5. Oversized Rider location puck
     val puckSource = GeoJsonSource(SOURCE_PUCK)
     style.addSource(puckSource)
     style.addLayer(
         CircleLayer(LAYER_PUCK_HALO, SOURCE_PUCK).apply {
             setProperties(
                 circleRadius(24f),
-                circleColor("#14B8A6"),
+                circleColor(GpxGeoJsonBuilder.COLOR_ARRIVAL),
                 circleOpacity(0.25f)
             )
         }
@@ -271,7 +297,7 @@ private fun initMapLayers(style: Style) {
                 circleRadius(12f),
                 circleColor("#FFFFFF"),
                 circleStrokeWidth(3f),
-                circleStrokeColor("#14B8A6")
+                circleStrokeColor(GpxGeoJsonBuilder.COLOR_ARRIVAL)
             )
         }
     )
@@ -315,6 +341,14 @@ private fun updateMapSources(
         GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
     }
     (style.getSource(SOURCE_TETHER) as? GeoJsonSource)?.setGeoJson(tetherGeoJson)
+
+    // Update Arrival Marker
+    val arrivalGeoJson = if (route != null) {
+        GpxGeoJsonBuilder.buildArrivalPointGeoJson(route)
+    } else {
+        GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
+    }
+    (style.getSource(SOURCE_ARRIVAL) as? GeoJsonSource)?.setGeoJson(arrivalGeoJson)
 
     // Update Rider Puck
     val puckGeoJson = if (riderLatitude != null && riderLongitude != null) {

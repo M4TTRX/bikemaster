@@ -269,7 +269,7 @@ fun RideDashboardScreen(
                     ) {
                         activeRoute?.let { route ->
                             val isClimbing = navigationState?.topRowState is DynamicTopRowState.InClimb
-                            val dotColor = if (isClimbing) Color(0xFFF97316) else Color(0xFF4ADE80)
+                            val dotColor = if (isClimbing) Color(0xFFF97316) else MaterialTheme.colorScheme.primary
                             Surface(
                                 shape = CircleShape,
                                 color = Color(0xFF1E2125),

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -140,7 +141,11 @@ fun GpxRoutePreviewScreen(
                     } else {
                         "Flat Route"
                     }
-                    val climbBadgeColor = if (route.climbs.isNotEmpty()) Color(0xFFF97316) else Color(0xFF4ADE80)
+                    val climbBadgeColor = if (route.climbs.isNotEmpty()) {
+                        Color(0xFFF97316)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
@@ -316,10 +321,10 @@ fun GpxRoutePreviewScreen(
                             .weight(1f)
                             .height(46.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF4ADE80))
+                            .background(MaterialTheme.colorScheme.primary)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = Color.Black),
+                                indication = ripple(color = MaterialTheme.colorScheme.onPrimary),
                                 onClick = {
                                     view.performAppClickHaptic()
                                     onConfirm()
@@ -329,7 +334,7 @@ fun GpxRoutePreviewScreen(
                     ) {
                         Text(
                             text = "CONFIRM ROUTE",
-                            color = Color.Black,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             fontSize = 13.sp,
                             fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
                             letterSpacing = 1.sp

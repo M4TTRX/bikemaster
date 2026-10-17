@@ -90,3 +90,5 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [048](tickets/048-route-source-sheet-and-preview-screen.md) | Build OLED Route Picker sheet and animated GPX Route Preview screen | chore | P1 | done | GPX-8 |
 | [049](tickets/049-dynamic-row1-and-climbing-hr-hud.md) | Build Dynamic Row 1 climb/zone components and adaptive 4-bar climbing HR | chore | P1 | done | GPX-9 |
 | [050](tickets/050-animated-split-screen-cockpit-integration.md) | Assemble animated Split-Screen Cockpit HUD and verify end-to-end GPX navigation | chore | P1 | done | GPX-10 |
+| [051](051-system-accent-and-color-discipline.md) | Replace hardcoded emerald green with system dynamic accent, blue route/arrival, and orange climbs | chore | P1 | done | GPX-11 |
+| [052](052-map-contrast-and-place-labels.md) | Overhaul OLED MapLibre style for higher contrast and city, park, and street name labels | chore | P1 | done | GPX-12 |
