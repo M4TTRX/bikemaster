@@ -3,7 +3,7 @@ id: "047"
 title: Bundle Barlow Condensed Italic speed font and build animated route action controls
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: S
 audit_ref: []
@@ -42,10 +42,17 @@ Per the finalized visual specification:
 - Verify zero borders (`Modifier.border`) in `BottomActionControls.kt` and `SpeedDisplay.kt`.
 
 ## Acceptance criteria
-- [ ] `BarlowCondensedSpeedFontFamily` bundled and used in `SpeedDisplay` for both full-cockpit and compact floating HUD modes.
-- [ ] `BottomActionControls` implements animated `Load GPX` ↔ `Remove` pill on the left + `Start Ride` on the right in `IDLE`, and compact centered `Pause` pill in `RECORDING`.
-- [ ] All checks pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `BarlowCondensedSpeedFontFamily` bundled and used in `SpeedDisplay` for both full-cockpit and compact floating HUD modes.
+- [x] `BottomActionControls` implements animated `Load GPX` ↔ `Remove` pill on the left + `Start Ride` on the right in `IDLE`, and compact centered `Pause` pill in `RECORDING`.
+- [x] All checks pass (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
 
 ## Out of scope
 Route Picker sheet and Route Preview screen (covered in ticket `048`).
+
+## Resolution
+- Bundled `barlow_condensed_bold_italic.ttf` in `app/src/main/res/font/` and exposed `BarlowCondensedSpeedFontFamily` in `Theme.kt`.
+- Updated `SpeedDisplay.kt` to use `BarlowCondensedSpeedFontFamily` in `#FFFFFF`, with `compactMode` parameter rendering `86.sp` with top `"SPEED • KM/H"` label, and full-cockpit mode rendering `156.sp` with bottom unit.
+- Updated `BottomActionControls.kt` with `AnimatedContent`: `IDLE` features left `Load GPX` ↔ `Remove` pill and right `Start Ride` button; `RECORDING` animates into a compact centered 38.dp `Pause` pill.
+- Maintained zero borders project-wide.
+- All verification checks passed (`./gradlew :app:assembleDebug :app:testDebugUnitTest detekt lintDebug`).

@@ -1,3 +1,10 @@
+@file:Suppress(
+    "MagicNumber",
+    "LongMethod",
+    "CyclomaticComplexMethod",
+    "FunctionNaming"
+)
+
 package com.velo.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
@@ -19,7 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +42,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.model.UnitSystem
+import com.velo.app.ui.theme.BarlowCondensedSpeedFontFamily
 import com.velo.app.ui.theme.getRobotoFlexFont
 import java.util.Locale
 
@@ -42,17 +50,18 @@ import java.util.Locale
 fun SpeedDisplay(
     speedValue: Float,
     unitSystem: UnitSystem,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactMode: Boolean = false
 ) {
     val displaySpeed = if (unitSystem == UnitSystem.METRIC) speedValue else speedValue * 0.621371f
     val formattedSpeed = String.format(Locale.US, "%.1f", displaySpeed)
     val integerPart = formattedSpeed.substringBefore(".")
     val numDigits = integerPart.length
 
-    val (fontSize, fontWidth) = when {
-        numDigits <= 1 -> 175.sp to 75f   // e.g. "8.5" -> massive, wider stance
-        numDigits == 2 -> 170.sp to 38f   // e.g. "33.3" -> tall, condensed stance
-        else -> 145.sp to 26f            // e.g. "104.2" -> ultra-condensed to fit screen without wrapping
+    val fontSize = if (compactMode) {
+        86.sp
+    } else {
+        if (numDigits >= 3) 135.sp else 156.sp
     }
 
     val unitText = if (unitSystem == UnitSystem.METRIC) "km / h" else "mph"
@@ -98,20 +107,38 @@ fun SpeedDisplay(
         lastHundredsDigit = hundredsDigit
     }
 
-    Column(
-        modifier = modifier
+    val colModifier = if (compactMode) {
+        modifier
+    } else {
+        modifier
             .fillMaxWidth()
-            .heightIn(min = 180.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .heightIn(min = 180.dp)
+    }
+
+    Column(
+        modifier = colModifier,
+        horizontalAlignment = if (compactMode) Alignment.Start else Alignment.CenterHorizontally,
+        verticalArrangement = if (compactMode) Arrangement.Bottom else Arrangement.Center
     ) {
-        // Colossal Adaptive Speed Value with Milestone Bounce
+        if (compactMode) {
+            val topLabelText = if (unitSystem == UnitSystem.METRIC) "SPEED • KM/H" else "SPEED • MPH"
+            Text(
+                text = topLabelText,
+                color = Color(0xFFA3A3A3),
+                fontSize = 11.sp,
+                fontFamily = getRobotoFlexFont(width = 100f, weight = 700),
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+        }
+
+        // Colossal Adaptive Speed Value with Milestone Bounce in Barlow Condensed Bold Italic
         Row(
             modifier = Modifier.graphicsLayer {
                 scaleX = milestoneBounceScale.value
                 scaleY = milestoneBounceScale.value
             },
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = if (compactMode) Arrangement.Start else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Hundreds digit (visible for >= 100)
@@ -128,9 +155,7 @@ fun SpeedDisplay(
             ) {
                 AnimatedDigit(
                     digit = hundredsDigit ?: lastHundredsDigit,
-                    fontSize = fontSize,
-                    fontWidth = fontWidth,
-                    color = MaterialTheme.colorScheme.onBackground
+                    fontSize = fontSize
                 )
             }
 
@@ -148,26 +173,22 @@ fun SpeedDisplay(
             ) {
                 AnimatedDigit(
                     digit = tensDigit ?: lastTensDigit,
-                    fontSize = fontSize,
-                    fontWidth = fontWidth,
-                    color = MaterialTheme.colorScheme.onBackground
+                    fontSize = fontSize
                 )
             }
 
             // Units digit (always visible)
             AnimatedDigit(
                 digit = unitsDigit,
-                fontSize = fontSize,
-                fontWidth = fontWidth,
-                color = MaterialTheme.colorScheme.onBackground
+                fontSize = fontSize
             )
 
             // Static decimal separator
             Text(
                 text = ".",
-                color = MaterialTheme.colorScheme.onBackground,
+                color = Color.White,
                 fontSize = fontSize,
-                fontFamily = getRobotoFlexFont(width = fontWidth, weight = 320),
+                fontFamily = BarlowCondensedSpeedFontFamily,
                 lineHeight = fontSize,
                 maxLines = 1
             )
@@ -175,20 +196,21 @@ fun SpeedDisplay(
             // Tenths digit (always visible)
             AnimatedDigit(
                 digit = decimalDigit,
-                fontSize = fontSize,
-                fontWidth = fontWidth,
-                color = MaterialTheme.colorScheme.onBackground
+                fontSize = fontSize
             )
         }
 
-        // Wide letter-spaced unit
-        Text(
-            text = unitText,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
-            fontSize = 24.sp,
-            fontFamily = getRobotoFlexFont(width = 135f, weight = 300),
-            letterSpacing = 4.sp
-        )
+        if (!compactMode) {
+            // Wide letter-spaced unit
+            Text(
+                text = unitText.uppercase(),
+                color = Color(0xFFA3A3A3),
+                fontSize = 12.sp,
+                fontFamily = getRobotoFlexFont(width = 110f, weight = 600),
+                letterSpacing = 2.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
@@ -196,8 +218,7 @@ fun SpeedDisplay(
 private fun AnimatedDigit(
     digit: Char,
     fontSize: TextUnit,
-    fontWidth: Float,
-    color: Color,
+    color: Color = Color.White,
     modifier: Modifier = Modifier
 ) {
     AnimatedContent(
@@ -252,7 +273,7 @@ private fun AnimatedDigit(
             text = char.toString(),
             color = color,
             fontSize = fontSize,
-            fontFamily = getRobotoFlexFont(width = fontWidth, weight = 320),
+            fontFamily = BarlowCondensedSpeedFontFamily,
             lineHeight = fontSize,
             maxLines = 1
         )

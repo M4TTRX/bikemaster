@@ -78,6 +78,10 @@ val RobotoFlexFontFamily = FontFamily(
     Font(R.font.roboto_flex)
 )
 
+val BarlowCondensedSpeedFontFamily = FontFamily(
+    Font(R.font.barlow_condensed_bold_italic)
+)
+
 private val fontCache = java.util.concurrent.ConcurrentHashMap<Pair<Float, Int>, FontFamily>()
 
 /**

@@ -89,6 +89,19 @@ This living document tracks architectural assumptions, discoveries, library quir
 - **Impact on Downstream Tickets**:
   - Ticket 048 (Route Preview) and Ticket 050 (Split-Screen Cockpit) can embed `VeloMapLibreCanvas` with either `isOverview = true` (bounding box fit) or `isOverview = false` (heading-up navigation with black vignettes).
 
+### Ticket 047: Bundle Barlow Condensed Italic speed font and build animated route action controls
+- **Key Discoveries**:
+  - `BarlowCondensed-BoldItalic.ttf` was bundled under `app/src/main/res/font/barlow_condensed_bold_italic.ttf` and mapped to `val BarlowCondensedSpeedFontFamily` in `Theme.kt`.
+  - Added `androidx.compose.material:material-icons-extended` dependency to `:app` to provide standard material icons (e.g. `Icons.Default.Map` and `Icons.Default.Close`) across Compose components without hand-crafting path vectors.
+  - `SpeedDisplay` parameterization: Added `compactMode: Boolean = false`. In full cockpit mode, speed renders at `156.sp` (or `135.sp` for 3 digits) in `#FFFFFF` with rolling digits and bottom unit label. In compact mode, speed renders at `86.sp` left-aligned with top `"SPEED • KM/H"` label, ready for the split-screen floating HUD.
+  - `BottomActionControls`: Implemented animated route action controls using `AnimatedContent`: `IDLE` features the left `Load GPX` (`#1E2125`) ↔ `Remove` (`#3A1D1D`) pill alongside `Start Ride` (`#272A30`); `RECORDING` smoothly morphs into a compact centered 38.dp `Pause` pill (`#1E2125`).
+  - Strict compliance with Zero-Border Policy: completely free of outline strokes or border modifiers.
+- **Deviations from Blueprint (if any)**:
+  - Added `androidx.compose.material:material-icons-extended` to `app/build.gradle.kts` for standard icon access.
+- **Impact on Downstream Tickets**:
+  - Ticket 048 (Route Picker Sheet & Preview Screen) wires `onLoadRouteClick` and `onRemoveRouteClick`.
+  - Ticket 050 (Split-Screen Cockpit) embeds `SpeedDisplay(compactMode = true)` into the floating bottom HUD.
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)

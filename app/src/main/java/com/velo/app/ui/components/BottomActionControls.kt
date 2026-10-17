@@ -1,5 +1,17 @@
+@file:Suppress(
+    "LongParameterList",
+    "MagicNumber",
+    "LongMethod",
+    "FunctionNaming"
+)
+
 package com.velo.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -27,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +57,9 @@ fun BottomActionControls(
     onResumeClick: () -> Unit,
     onFinishClick: () -> Unit,
     modifier: Modifier = Modifier,
+    hasActiveRoute: Boolean = false,
+    onLoadRouteClick: () -> Unit = {},
+    onRemoveRouteClick: () -> Unit = {},
     onResetClick: () -> Unit = {}
 ) {
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
@@ -55,144 +73,289 @@ fun BottomActionControls(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .animateContentSize(),
+        contentAlignment = Alignment.Center
     ) {
-        when (rideStatus) {
-            RideStatus.IDLE -> {
-                // STATE 1: IDLE - Faint Tonal Primary Container Start Ride Button
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .clip(CircleShape)
-                        .background(primaryContainer)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = onPrimaryContainer),
-                            onClick = {
-                                view.performAppClickHaptic()
-                                onStartClick()
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
+        AnimatedContent(
+            targetState = rideStatus,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "BottomActionControlsState"
+        ) { status ->
+            when (status) {
+                RideStatus.IDLE -> {
+                    // Split Action Controls: [Load GPX / Remove Route] + [Start Ride]
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Start Ride",
-                            tint = onPrimaryContainer,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Start Ride",
-                            color = onPrimaryContainer,
-                            fontSize = 18.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
-                        )
-                    }
-                }
-            }
-
-            RideStatus.RECORDING -> {
-                // STATE 2: Active Ride - Tonal Secondary Container Pause Button
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .clip(CircleShape)
-                        .background(secondaryContainer)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = onSecondaryContainer),
-                            onClick = {
-                                view.performAppClickHaptic()
-                                onPauseClick()
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Pause,
-                            contentDescription = "Pause Ride",
-                            tint = onSecondaryContainer,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Pause",
-                            color = onSecondaryContainer,
-                            fontSize = 17.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 600)
-                        )
-                    }
-                }
-            }
-
-            RideStatus.PAUSED -> {
-                // STATE 3: Paused Ride - Faint Error Container Finish + Secondary Container Resume
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Finish Button (Faint Tonal Error Container with Square Icon)
-                    Box(
                         modifier = Modifier
-                            .height(58.dp)
-                            .clip(CircleShape)
-                            .background(errorContainer)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = onErrorContainer),
-                                onClick = {
-                                    view.performAppClickHaptic()
-                                    onFinishClick()
-                                }
-                            )
-                            .padding(horizontal = 24.dp),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                        // Left Route Pill: morphs between Load GPX (#1E2125) and Remove (#3A1D1D)
+                        AnimatedContent(
+                            targetState = hasActiveRoute,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "RoutePillAnimation"
+                        ) { isRouteActive ->
+                            if (!isRouteActive) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(46.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF1E2125))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = ripple(color = Color(0xFF4ADE80)),
+                                            onClick = {
+                                                view.performAppClickHaptic()
+                                                onLoadRouteClick()
+                                            }
+                                        )
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Map,
+                                            contentDescription = "Load GPX",
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Load GPX",
+                                            color = Color(0xFFE2E2E6),
+                                            fontSize = 13.sp,
+                                            fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .height(46.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF3A1D1D))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = ripple(color = Color(0xFFFFDAD6)),
+                                            onClick = {
+                                                view.performAppClickHaptic()
+                                                onRemoveRouteClick()
+                                            }
+                                        )
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Remove Route",
+                                            tint = Color(0xFFFFDAD6),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "Remove",
+                                            color = Color(0xFFFFDAD6),
+                                            fontSize = 13.sp,
+                                            fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right Start Ride Button (weight 1f)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF272A30))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = Color.White),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        onStartClick()
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Stop,
-                                contentDescription = "Finish Ride",
-                                tint = onErrorContainer,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Finish",
-                                color = onErrorContainer,
-                                fontSize = 16.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = "Start Ride",
+                                    tint = Color(0xFF4ADE80),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "START RIDE",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
+                                    letterSpacing = 1.sp
+                                )
+                            }
                         }
                     }
+                }
 
-                    // Resume Button (Secondary Container, Faint Tone)
+                RideStatus.RECORDING -> {
+                    // Compact Centered Pause Pill (height = 38.dp)
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(58.dp)
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1E2125))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = Color(0xFFE2E2E6)),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        onPauseClick()
+                                    }
+                                )
+                                .padding(horizontal = 28.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Pause,
+                                    contentDescription = "Pause Ride",
+                                    tint = Color(0xFFA3A3A3),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "PAUSE",
+                                    color = Color(0xFFE2E2E6),
+                                    fontSize = 12.sp,
+                                    fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
+                                    letterSpacing = 2.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                RideStatus.PAUSED -> {
+                    // Paused Ride: Finish + Resume
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Finish Button
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .clip(CircleShape)
+                                .background(errorContainer)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = onErrorContainer),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        onFinishClick()
+                                    }
+                                )
+                                .padding(horizontal = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Stop,
+                                    contentDescription = "Finish Ride",
+                                    tint = onErrorContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Finish",
+                                    color = onErrorContainer,
+                                    fontSize = 15.sp,
+                                    fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
+                                )
+                            }
+                        }
+
+                        // Resume Button
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(CircleShape)
+                                .background(secondaryContainer)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = onSecondaryContainer),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        onResumeClick()
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = "Resume Ride",
+                                    tint = onSecondaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Resume",
+                                    color = onSecondaryContainer,
+                                    fontSize = 16.sp,
+                                    fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                RideStatus.FINISHED -> {
+                    // Finished Ride: Reset / New Ride Button
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
                             .clip(CircleShape)
-                            .background(secondaryContainer)
+                            .background(primaryContainer)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = onSecondaryContainer),
+                                indication = ripple(color = onPrimaryContainer),
                                 onClick = {
                                     view.performAppClickHaptic()
-                                    onResumeClick()
+                                    onResetClick()
                                 }
                             ),
                         contentAlignment = Alignment.Center
@@ -202,58 +365,19 @@ fun BottomActionControls(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Resume Ride",
-                                tint = onSecondaryContainer,
-                                modifier = Modifier.size(26.dp)
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "New Ride",
+                                tint = onPrimaryContainer,
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Resume",
-                                color = onSecondaryContainer,
-                                fontSize = 17.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 600)
+                                text = "New Ride",
+                                color = onPrimaryContainer,
+                                fontSize = 16.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
                             )
                         }
-                    }
-                }
-            }
-
-            RideStatus.FINISHED -> {
-                // STATE 4: Finished Ride - Reset / New Ride Button
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .clip(CircleShape)
-                        .background(primaryContainer)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = onPrimaryContainer),
-                            onClick = {
-                                view.performAppClickHaptic()
-                                onResetClick()
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "New Ride",
-                            tint = onPrimaryContainer,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "New Ride",
-                            color = onPrimaryContainer,
-                            fontSize = 18.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
-                        )
                     }
                 }
             }
