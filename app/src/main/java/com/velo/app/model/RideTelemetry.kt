@@ -23,7 +23,21 @@ enum class HeartRateZone(val title: String) {
     WARMUP("Warmup"),
     AEROBIC("Aerobic"),
     CARDIO("Cardio"),
-    PEAK("Peak")
+    PEAK("Peak");
+
+    companion object {
+        const val WARMUP_MAX_BPM = 114
+        const val AEROBIC_MAX_BPM = 139
+        const val CARDIO_MAX_BPM = 164
+
+        fun fromBpm(bpm: Int): HeartRateZone? = when {
+            bpm <= 0 -> null
+            bpm <= WARMUP_MAX_BPM -> WARMUP
+            bpm <= AEROBIC_MAX_BPM -> AEROBIC
+            bpm <= CARDIO_MAX_BPM -> CARDIO
+            else -> PEAK
+        }
+    }
 }
 
 @Keep
@@ -79,16 +93,16 @@ data class RideTelemetry(
     val rideStartTime: Long? = null,
     val rideEndTime: Long? = null,
     val pauseStartTime: Long? = null,
-    val isAutoPaused: Boolean = false
+    val isAutoPaused: Boolean = false,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val bearingDegrees: Float = 0.0f,
+    val hrZoneSeconds: Map<HeartRateZone, Long> = emptyMap(),
+    val timeInCurrentHrZoneSeconds: Long = 0L,
+    val navigationState: com.velo.app.model.gpx.RouteNavigationState? = null
 ) {
     val heartRateZone: HeartRateZone?
-        get() = when {
-            heartRateBpm <= 0 -> null
-            heartRateBpm < 115 -> HeartRateZone.WARMUP
-            heartRateBpm < 140 -> HeartRateZone.AEROBIC
-            heartRateBpm < 165 -> HeartRateZone.CARDIO
-            else -> HeartRateZone.PEAK
-        }
+        get() = HeartRateZone.fromBpm(heartRateBpm)
 
     companion object {
         fun initial(speedSource: SpeedSource = SpeedSource.AUTO): RideTelemetry =

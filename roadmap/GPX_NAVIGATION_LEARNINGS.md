@@ -55,9 +55,22 @@ This living document tracks architectural assumptions, discoveries, library quir
   - Ticket 044 (Navigation Engine) and Ticket 045 (Mock Simulator Replay) can observe `routeRepository.activeRoute: StateFlow<GpxRoute?>` to project real/simulated telemetry against the route.
   - Ticket 048 (Route Picker & Preview Screen) binds directly to `savedRoutes`, `previewRoute`, `onSelectSavedRouteForPreview`, `onConfirmPreviewRoute`, and `onCancelPreviewRoute`.
 
+### Ticket 044: Breadcrumb Navigation Engine, Off-Course Detector, and HR Zone Tracker
+- **Key Discoveries**:
+  - `RideAccumulator` class function limit: Detekt's `thresholdInClasses` is set to 11 (strict maximum 10 member functions). To respect this limit and avoid parameter sprawl, `onLocationUpdate` was consolidated into `onGpsUpdate` using a typed `RideAccumulator.GpsLocation` value object (preventing `LongParameterList` violation).
+  - HR Zone duration is accumulated on 1Hz `onTimerTick` exclusively when `rideStatus == RideStatus.RECORDING`. Switching zones accurately preserves previous zone durations, and pausing or idling freezes accumulation.
+  - Perpendicular projection uses Equirectangular projection on local earth radius with a forward-biased local search window (`[last - 5, last + 50]`), automatically falling back to global search if rider deviates $> 100\text{m}$.
+  - Off-course hysteresis is cleanly maintained: triggers at $> 35\text{m}$ and clears only when re-entering $\le 25\text{m}$.
+- **Deviations from Blueprint (if any)**:
+  - Bundled GPS coordinates and bearing in `RideAccumulator.GpsLocation` parameter to adhere to detekt's `LongParameterList` threshold (< 6 parameters).
+- **Impact on Downstream Tickets**:
+  - Ticket 045 (Mock Simulator Route Replay) can drive simulated rides with realistic coordinates and trigger `DynamicTopRowState` climb transitions.
+  - Ticket 049 (Dynamic Top Row HUD) directly renders the `DynamicTopRowState` union (`InClimb`, `ApproachHill`, `NoHillsAhead`).
+
 ---
 
 ## 3. Downstream Steering Notes (Active Adjustments)
 
 - `routeRepository.activeRoute` is the single source of truth for whether navigation is active. When null, navigation is disabled and HUD runs in Standard / No-Map mode.
 - `routeRepository.previewRoute` drives the full-screen modal GPX Route Preview screen (Ticket 048). Confirming the preview promotes it to `activeRoute` and closes the preview sheet.
+- `RideViewModel.navigationState` combines `RideRepository.telemetry` and `RouteRepository.activeRoute` using `RouteNavigationEngine`.

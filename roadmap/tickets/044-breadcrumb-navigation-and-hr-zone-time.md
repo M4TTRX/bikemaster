@@ -3,7 +3,7 @@ id: "044"
 title: Breadcrumb navigation engine, off-course detector, and HR zone time tracker
 type: chore
 priority: P1
-status: todo
+status: done
 area: app
 effort: M
 audit_ref: []
@@ -46,10 +46,17 @@ When riding with an active `GpxRoute`, Velo must continuously match the rider's 
 - Run `./gradlew :app:testDebugUnitTest detekt lintDebug`.
 
 ## Acceptance criteria
-- [ ] `RideTelemetry` exposes rider coordinates, bearing, `timeInHrZoneSeconds`, and `RouteNavigationState?`.
-- [ ] `RouteNavigationEngine` computes track split index, off-course hysteresis ($35\text{m} / 25\text{m}$), and `DynamicTopRowState` (`ApproachHill`, `InClimb`, `NoHillsAhead`).
-- [ ] Unit tests in `RouteNavigationEngineTest` and `RideAccumulatorTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
-- [ ] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+- [x] `RideTelemetry` exposes rider coordinates, bearing, `timeInHrZoneSeconds`, and `RouteNavigationState?`.
+- [x] `RouteNavigationEngine` computes track split index, off-course hysteresis ($35\text{m} / 25\text{m}$), and `DynamicTopRowState` (`ApproachHill`, `InClimb`, `NoHillsAhead`).
+- [x] Unit tests in `RouteNavigationEngineTest` and `RideAccumulatorTest` pass (`./gradlew :app:testDebugUnitTest detekt lintDebug`).
+- [x] Findings and any downstream notes recorded in [`roadmap/GPX_NAVIGATION_LEARNINGS.md`](../GPX_NAVIGATION_LEARNINGS.md).
+
+## Resolution
+- Implemented `DynamicTopRowState` and `RouteNavigationState` in `NavigationModels.kt`.
+- Extended `RideAccumulator` with GPS location coordinates, bearing, and 1Hz HR zone time tracking.
+- Created `RouteNavigationEngine` with Equirectangular point-to-segment projection, forward search window, $35\text{m} / 25\text{m}$ off-course hysteresis, and `ApproachHill` / `InClimb` / `NoHillsAhead` state machine.
+- Exposed `navigationState: StateFlow<RouteNavigationState?>` on `RideViewModel`.
+- Verified with comprehensive unit test suites in `RouteNavigationEngineTest` and `RideAccumulatorTest`. Passed `./gradlew :app:testDebugUnitTest detekt lintDebug`.
 
 ## Out of scope
 UI rendering of the progress bars or map layers (covered in tickets `046` and `049`).

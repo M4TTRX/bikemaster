@@ -83,7 +83,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [041](tickets/041-gpx-models-and-xml-parser.md) | GPX domain models, streaming XML parser, and elevation-aware ETA | chore | P1 | done | GPX-1 |
 | [042](tickets/042-climb-detection-engine.md) | GPX climb and hill detection engine with steep-incline rule | chore | P1 | done | GPX-2 |
 | [043](tickets/043-pluggable-route-repository-and-intents.md) | Pluggable `GpxRouteSource`, local route persistence, and external GPX intents | chore | P1 | done | GPX-3 |
-| [044](tickets/044-breadcrumb-navigation-and-hr-zone-time.md) | Breadcrumb navigation engine, off-course detector, and HR zone time tracker | chore | P1 | todo | GPX-4 |
+| [044](tickets/044-breadcrumb-navigation-and-hr-zone-time.md) | Breadcrumb navigation engine, off-course detector, and HR zone time tracker | chore | P1 | done | GPX-4 |
 | [045](tickets/045-mock-simulator-gpx-replay.md) | Extend `MockRideSimulator` and `DefaultRideRepository` to replay active GPX routes | chore | P1 | todo | GPX-5 |
 | [046](tickets/046-maplibre-oled-style-and-composable.md) | Integrate MapLibre Native SDK, OLED vector style, and oversized rider puck | chore | P1 | todo | GPX-6 |
 | [047](tickets/047-barlow-speed-and-action-bar-controls.md) | Bundle Barlow Condensed Italic speed font and build animated route action controls | chore | P1 | todo | GPX-7 |

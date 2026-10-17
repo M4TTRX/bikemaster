@@ -36,7 +36,18 @@ class RideAccumulator {
         val elevationGainMeters: Float,
         val smoothedAltitudeMeters: Double?,
         val energyJoules: Long,
-        val elapsedTimeSeconds: Long
+        val elapsedTimeSeconds: Long,
+        val latitude: Double? = null,
+        val longitude: Double? = null,
+        val bearingDegrees: Float = 0.0f,
+        val hrZoneSeconds: Map<com.velo.app.model.HeartRateZone, Long> = emptyMap(),
+        val activeHrZoneSeconds: Long = 0L
+    )
+
+    data class GpsLocation(
+        val latitude: Double,
+        val longitude: Double,
+        val bearingDegrees: Float = 0.0f
     )
 
     /** Current ride state. Guarded by accumulator monitor (`@Synchronized(this)`), `@Volatile` for reads. */
@@ -117,6 +128,33 @@ class RideAccumulator {
     /** Warm-up sample buffer for initial altitude averaging. Guarded by accumulator monitor (`@Synchronized(this)`). */
     private val altitudeInitBuffer = mutableListOf<Double>()
 
+    @Volatile
+    var currentHeartRateBpm: Int = 0
+        private set
+
+    @Volatile
+    var latitude: Double? = null
+        private set
+
+    @Volatile
+    var longitude: Double? = null
+        private set
+
+    @Volatile
+    var bearingDegrees: Float = 0.0f
+        private set
+
+    private val hrZoneSecondsMap = mutableMapOf<com.velo.app.model.HeartRateZone, Long>()
+
+    val hrZoneSeconds: Map<com.velo.app.model.HeartRateZone, Long>
+        @Synchronized get() = hrZoneSecondsMap.toMap()
+
+    val activeHrZoneSeconds: Long
+        @Synchronized get() {
+            val zone = com.velo.app.model.HeartRateZone.fromBpm(currentHeartRateBpm) ?: return 0L
+            return hrZoneSecondsMap.getOrDefault(zone, 0L)
+        }
+
     companion object {
         const val ALTITUDE_SMOOTHING_ALPHA = 0.04
         const val ELEVATION_HYSTERESIS_METERS = 4.5
@@ -141,8 +179,18 @@ class RideAccumulator {
         elevationGainMeters = elevationGainMeters,
         smoothedAltitudeMeters = smoothedAltitudeMeters,
         energyJoules = energyJoules,
-        elapsedTimeSeconds = elapsedTimeSeconds
+        elapsedTimeSeconds = elapsedTimeSeconds,
+        latitude = latitude,
+        longitude = longitude,
+        bearingDegrees = bearingDegrees,
+        hrZoneSeconds = hrZoneSecondsMap.toMap(),
+        activeHrZoneSeconds = activeHrZoneSeconds
     )
+
+    @Synchronized
+    fun onHeartRateSample(bpm: Int) {
+        currentHeartRateBpm = max(0, bpm)
+    }
 
     @Synchronized
     fun setRideStatus(status: RideStatus) {
@@ -167,7 +215,7 @@ class RideAccumulator {
         if (safeSpeed > maxSpeedKmh) {
             maxSpeedKmh = safeSpeed
         }
-        updateAvgSpeed()
+        avgSpeedKmh = calculateAverageSpeed(distanceMeters, elapsedTimeSeconds)
     }
 
     /**
@@ -188,7 +236,18 @@ class RideAccumulator {
      * Consumes GPS distance delta and speed when speed sensor is not used.
      */
     @Synchronized
-    fun onGpsUpdate(distanceDeltaM: Double, speedKmh: Float, isRecording: Boolean = (rideStatus == RideStatus.RECORDING)) {
+    fun onGpsUpdate(
+        distanceDeltaM: Double = 0.0,
+        speedKmh: Float = 0.0f,
+        isRecording: Boolean = (rideStatus == RideStatus.RECORDING),
+        location: GpsLocation? = null
+    ) {
+        if (location != null) {
+            this.latitude = location.latitude
+            this.longitude = location.longitude
+            this.bearingDegrees = location.bearingDegrees
+        }
+
         if (!isRecording) return
 
         if (distanceDeltaM > 0.0) {
@@ -199,7 +258,7 @@ class RideAccumulator {
         if (safeSpeed > maxSpeedKmh) {
             maxSpeedKmh = safeSpeed
         }
-        updateAvgSpeed()
+        avgSpeedKmh = calculateAverageSpeed(distanceMeters, elapsedTimeSeconds)
     }
 
     /**
@@ -233,19 +292,17 @@ class RideAccumulator {
         if (currentPowerWatts > maxPowerWatts) {
             maxPowerWatts = currentPowerWatts
         }
-        updateAvgSpeed()
+        avgSpeedKmh = calculateAverageSpeed(distanceMeters, elapsedTimeSeconds)
         avgPowerWatts = if (elapsedTimeSeconds > 0) {
             (energyJoules / elapsedTimeSeconds).toInt()
         } else {
             0
         }
-    }
 
-    private fun updateAvgSpeed() {
-        avgSpeedKmh = if (elapsedTimeSeconds > 0) {
-            ((distanceMeters / 1000.0) / (elapsedTimeSeconds / 3600.0)).toFloat()
-        } else {
-            0.0f
+        val zone = com.velo.app.model.HeartRateZone.fromBpm(currentHeartRateBpm)
+        if (zone != null) {
+            val current = hrZoneSecondsMap.getOrDefault(zone, 0L)
+            hrZoneSecondsMap[zone] = current + 1L
         }
     }
 
@@ -329,6 +386,21 @@ class RideAccumulator {
         altitudePeakMeters = null
         isClimbing = false
         altitudeInitBuffer.clear()
+        hrZoneSecondsMap.clear()
+        currentHeartRateBpm = 0
+        latitude = null
+        longitude = null
+        bearingDegrees = 0.0f
         rideStatus = RideStatus.IDLE
+    }
+}
+
+private const val KMH_CONVERSION_FACTOR = 3.6
+
+private fun calculateAverageSpeed(distanceMeters: Double, elapsedTimeSeconds: Long): Float {
+    return if (elapsedTimeSeconds > 0) {
+        ((distanceMeters / elapsedTimeSeconds) * KMH_CONVERSION_FACTOR).toFloat()
+    } else {
+        0.0f
     }
 }

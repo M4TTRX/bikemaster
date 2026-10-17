@@ -562,4 +562,63 @@ class RideAccumulatorTest {
         assertEquals(25.0f, accumulator.currentSpeedKmh, 0.0001f)
         assertEquals(25.0f, accumulator.maxSpeedKmh, 0.0001f)
     }
+
+    @Test
+    fun testHeartRateZoneTimeAccumulatesDuringRecordingAndPausesDuringPause() {
+        val acc = RideAccumulator()
+
+        // IDLE: 120 bpm (Aerobic) for 5 ticks -> should NOT accumulate
+        acc.onHeartRateSample(120)
+        repeat(5) { acc.onTimerTick(isRecording = false) }
+        assertEquals(0L, acc.activeHrZoneSeconds)
+        assertTrue(acc.hrZoneSeconds.isEmpty())
+
+        // RECORDING: 120 bpm (Aerobic) for 10 ticks -> 10s Aerobic
+        acc.setRideStatus(RideStatus.RECORDING)
+        repeat(10) { acc.onTimerTick(isRecording = true) }
+        assertEquals(10L, acc.activeHrZoneSeconds)
+        assertEquals(10L, acc.hrZoneSeconds[com.velo.app.model.HeartRateZone.AEROBIC])
+
+        // Switch to 150 bpm (Cardio) for 5 ticks -> 5s Cardio, Aerobic stays at 10s
+        acc.onHeartRateSample(150)
+        repeat(5) { acc.onTimerTick(isRecording = true) }
+        assertEquals(5L, acc.activeHrZoneSeconds)
+        assertEquals(10L, acc.hrZoneSeconds[com.velo.app.model.HeartRateZone.AEROBIC])
+        assertEquals(5L, acc.hrZoneSeconds[com.velo.app.model.HeartRateZone.CARDIO])
+
+        // PAUSED: 5 ticks -> should not increment
+        acc.setRideStatus(RideStatus.PAUSED)
+        repeat(5) { acc.onTimerTick(isRecording = false) }
+        assertEquals(5L, acc.activeHrZoneSeconds)
+        assertEquals(5L, acc.hrZoneSeconds[com.velo.app.model.HeartRateZone.CARDIO])
+
+        // Reset clears zone time
+        acc.reset()
+        assertEquals(0L, acc.activeHrZoneSeconds)
+        assertTrue(acc.hrZoneSeconds.isEmpty())
+    }
+
+    @Test
+    fun testGpsLocationAndBearingUpdates() {
+        val acc = RideAccumulator()
+        assertNull(acc.latitude)
+        assertNull(acc.longitude)
+        assertEquals(0.0f, acc.bearingDegrees, 0.001f)
+
+        acc.onGpsUpdate(
+            location = RideAccumulator.GpsLocation(
+                latitude = 45.123,
+                longitude = 5.456,
+                bearingDegrees = 180.5f
+            )
+        )
+        assertEquals(45.123, acc.latitude!!, 0.0001)
+        assertEquals(5.456, acc.longitude!!, 0.0001)
+        assertEquals(180.5f, acc.bearingDegrees, 0.01f)
+
+        val snap = acc.snapshot()
+        assertEquals(45.123, snap.latitude!!, 0.0001)
+        assertEquals(5.456, snap.longitude!!, 0.0001)
+        assertEquals(180.5f, snap.bearingDegrees, 0.01f)
+    }
 }

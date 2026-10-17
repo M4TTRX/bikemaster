@@ -275,8 +275,14 @@ class DefaultRideRepository(
                 if (bleHr > 0) bleHr else wearHr
             }.collect { hr ->
                 if (!_useSimulator.value) {
+                    accumulator.onHeartRateSample(hr)
+                    val snap = accumulator.snapshot()
                     _realTelemetry.update {
-                        it.copy(heartRateBpm = hr)
+                        it.copy(
+                            heartRateBpm = hr,
+                            hrZoneSeconds = snap.hrZoneSeconds,
+                            timeInCurrentHrZoneSeconds = snap.activeHrZoneSeconds
+                        )
                     }
                 }
             }
@@ -474,10 +480,15 @@ class DefaultRideRepository(
 
                     val useSensor = shouldUseSpeedSensor()
 
-                    if (!useSensor) {
-                        accumulator.onGpsUpdate(addedDistance, gpsSpeedKmh)
-                    }
-
+                    accumulator.onGpsUpdate(
+                        distanceDeltaM = if (!useSensor) addedDistance else 0.0,
+                        speedKmh = if (!useSensor) gpsSpeedKmh else 0.0f,
+                        location = RideAccumulator.GpsLocation(
+                            latitude = location.latitude,
+                            longitude = location.longitude,
+                            bearingDegrees = location.bearing
+                        )
+                    )
                     val snap = accumulator.snapshot()
                     _realTelemetry.update { cur ->
                         val activeSpeed = if (useSensor) cur.speedKmh else snap.currentSpeedKmh
@@ -487,7 +498,10 @@ class DefaultRideRepository(
                             distanceMeters = snap.distanceMeters,
                             avgSpeedKmh = snap.avgSpeedKmh,
                             elevationGainMeters = snap.elevationGainMeters,
-                            isGpsActive = true
+                            isGpsActive = true,
+                            latitude = location.latitude,
+                            longitude = location.longitude,
+                            bearingDegrees = location.bearing
                         )
                     }
                 }
@@ -510,7 +524,9 @@ class DefaultRideRepository(
                         elapsedTimeSeconds = snap.elapsedTimeSeconds,
                         avgSpeedKmh = snap.avgSpeedKmh,
                         avgPowerWatts = snap.avgPowerWatts,
-                        maxPowerWatts = snap.maxPowerWatts
+                        maxPowerWatts = snap.maxPowerWatts,
+                        hrZoneSeconds = snap.hrZoneSeconds,
+                        timeInCurrentHrZoneSeconds = snap.activeHrZoneSeconds
                     )
                 }
                 val curSpeed = if (shouldUseSpeedSensor()) _realTelemetry.value.speedKmh else snap.currentSpeedKmh
