@@ -79,6 +79,9 @@ class MainActivity : ComponentActivity() {
                 val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
                 val completedRide by viewModel.completedRide.collectAsStateWithLifecycle()
                 val saveRideState by viewModel.saveRideState.collectAsStateWithLifecycle()
+                val healthConnectConfig by viewModel.healthConnectConfig.collectAsStateWithLifecycle()
+                val healthConnectAvailability by viewModel.healthConnectAvailability.collectAsStateWithLifecycle()
+                val isHealthConnectAuthorized by viewModel.isHealthConnectAuthorized.collectAsStateWithLifecycle()
 
                 LaunchedEffect(errorMessage) {
                     errorMessage?.let { msg ->
@@ -138,10 +141,16 @@ class MainActivity : ComponentActivity() {
                     completedRide = completedRide,
                     saveRideState = saveRideState,
                     healthConnectPermissions = viewModel.healthConnectPermissions,
+                    healthConnectConfig = healthConnectConfig,
+                    healthConnectAvailability = healthConnectAvailability,
+                    isHealthConnectAuthorized = isHealthConnectAuthorized,
                     onSaveTripClick = { viewModel.onSaveRideClick() },
                     onHealthConnectPermissionsResult = { viewModel.onHealthConnectPermissionsResult(it) },
                     onSaveLocallyOnly = { viewModel.onSaveLocallyOnly() },
-                    onDismissSaveDialog = { viewModel.onDismissSaveDialog() }
+                    onDismissSaveDialog = { viewModel.onDismissSaveDialog() },
+                    onUpdateHealthConnectConfig = { viewModel.onUpdateHealthConnectConfig(it) },
+                    onRefreshHealthConnectStatus = { viewModel.refreshHealthConnectStatus() },
+                    onToggleHealthConnectSyncEnabled = { viewModel.setHealthConnectSyncEnabled(it) }
                 )
             }
         }

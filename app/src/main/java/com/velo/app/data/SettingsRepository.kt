@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.velo.app.model.HealthConnectConfig
 import com.velo.app.model.MetricType
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.SpeedSource
@@ -31,6 +32,7 @@ val Context.pairedDevicesDataStore: DataStore<Preferences> by preferencesDataSto
 val Context.dataStore: DataStore<Preferences>
     get() = settingsDataStore
 
+@Suppress("TooManyFunctions")
 class SettingsRepository(
     private val dataStore: DataStore<Preferences>,
     private val pairedDevicesDataStore: DataStore<Preferences> = dataStore
@@ -52,6 +54,13 @@ class SettingsRepository(
         val KEY_WHEEL_CIRCUMFERENCE_MM = intPreferencesKey("wheel_circumference_mm")
         val KEY_COCKPIT_TILES = stringPreferencesKey("cockpit_tiles")
         val KEY_COCKPIT_TILE_SOURCES = stringPreferencesKey("cockpit_tile_sources")
+        val KEY_HC_SYNC_ENABLED = booleanPreferencesKey("hc_sync_enabled")
+        val KEY_HC_DISMISSED_INVITE = booleanPreferencesKey("hc_dismissed_invite")
+        val KEY_HC_SYNC_ROUTE = booleanPreferencesKey("hc_sync_route")
+        val KEY_HC_SYNC_SPEED_DISTANCE = booleanPreferencesKey("hc_sync_speed_distance")
+        val KEY_HC_SYNC_HEART_RATE = booleanPreferencesKey("hc_sync_heart_rate")
+        val KEY_HC_SYNC_POWER = booleanPreferencesKey("hc_sync_power")
+        val KEY_HC_SYNC_CADENCE = booleanPreferencesKey("hc_sync_cadence")
 
         val DEFAULT_TILES = listOf(
             MetricType.DISTANCE,
@@ -203,6 +212,22 @@ class SettingsRepository(
     val cockpitTileSourcesFlow: Flow<Map<Int, String>> = dataStore.data.map { preferences ->
         parseTileSources(preferences[KEY_COCKPIT_TILE_SOURCES])
     }.distinctUntilChanged()
+
+    val healthConnectConfigFlow: Flow<HealthConnectConfig> = dataStore.data.map { preferences ->
+        readHealthConnectConfig(preferences)
+    }.distinctUntilChanged()
+
+    private fun readHealthConnectConfig(preferences: Preferences): HealthConnectConfig {
+        return HealthConnectConfig(
+            isSyncEnabled = preferences[KEY_HC_SYNC_ENABLED] ?: true,
+            hasDismissedInvite = preferences[KEY_HC_DISMISSED_INVITE] ?: false,
+            syncExerciseRoute = preferences[KEY_HC_SYNC_ROUTE] ?: true,
+            syncSpeedAndDistance = preferences[KEY_HC_SYNC_SPEED_DISTANCE] ?: true,
+            syncHeartRate = preferences[KEY_HC_SYNC_HEART_RATE] ?: true,
+            syncPower = preferences[KEY_HC_SYNC_POWER] ?: true,
+            syncCadence = preferences[KEY_HC_SYNC_CADENCE] ?: true
+        )
+    }
 
     suspend fun setThemeMode(themeMode: ThemeMode) {
         dataStore.edit { preferences ->
@@ -389,6 +414,25 @@ class SettingsRepository(
             val currentSources = parseTileSources(preferences[KEY_COCKPIT_TILE_SOURCES]).toMutableMap()
             currentSources[slotIndex] = sourceId
             preferences[KEY_COCKPIT_TILE_SOURCES] = formatTileSources(currentSources)
+        }
+    }
+
+    suspend fun updateHealthConnectConfig(transform: (HealthConnectConfig) -> HealthConnectConfig) {
+        dataStore.edit { preferences ->
+            val current = readHealthConnectConfig(preferences)
+            val transformed = transform(current)
+            val updated = if (transformed.isSyncEnabled && !current.isSyncEnabled) {
+                transformed.copy(hasDismissedInvite = false)
+            } else {
+                transformed
+            }
+            preferences[KEY_HC_SYNC_ENABLED] = updated.isSyncEnabled
+            preferences[KEY_HC_DISMISSED_INVITE] = updated.hasDismissedInvite
+            preferences[KEY_HC_SYNC_ROUTE] = updated.syncExerciseRoute
+            preferences[KEY_HC_SYNC_SPEED_DISTANCE] = updated.syncSpeedAndDistance
+            preferences[KEY_HC_SYNC_HEART_RATE] = updated.syncHeartRate
+            preferences[KEY_HC_SYNC_POWER] = updated.syncPower
+            preferences[KEY_HC_SYNC_CADENCE] = updated.syncCadence
         }
     }
 }

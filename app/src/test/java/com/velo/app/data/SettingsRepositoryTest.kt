@@ -312,4 +312,56 @@ class SettingsRepositoryTest {
         repository.setAutoPauseEnabled(true)
         assertTrue(repository.isAutoPauseEnabled.first())
     }
+
+    // --- Health Connect Config Persistence ---
+
+    @Test
+    fun testDefaultHealthConnectConfigWhenUnset() = runBlocking {
+        val config = repository.healthConnectConfigFlow.first()
+        assertTrue(config.isSyncEnabled)
+        assertFalse(config.hasDismissedInvite)
+        assertTrue(config.syncExerciseRoute)
+        assertTrue(config.syncSpeedAndDistance)
+        assertTrue(config.syncHeartRate)
+        assertTrue(config.syncPower)
+        assertTrue(config.syncCadence)
+    }
+
+    @Test
+    fun testUpdateAndReadHealthConnectConfig() = runBlocking {
+        repository.updateHealthConnectConfig {
+            it.copy(
+                isSyncEnabled = false,
+                hasDismissedInvite = true,
+                syncExerciseRoute = false,
+                syncPower = false
+            )
+        }
+
+        val updated = repository.healthConnectConfigFlow.first()
+        assertFalse(updated.isSyncEnabled)
+        assertTrue(updated.hasDismissedInvite)
+        assertFalse(updated.syncExerciseRoute)
+        assertTrue(updated.syncSpeedAndDistance)
+        assertTrue(updated.syncHeartRate)
+        assertFalse(updated.syncPower)
+        assertTrue(updated.syncCadence)
+    }
+
+    @Test
+    fun testReenablingSyncResetsDismissedInvite() = runBlocking {
+        repository.updateHealthConnectConfig {
+            it.copy(isSyncEnabled = false, hasDismissedInvite = true)
+        }
+        val disabled = repository.healthConnectConfigFlow.first()
+        assertFalse(disabled.isSyncEnabled)
+        assertTrue(disabled.hasDismissedInvite)
+
+        repository.updateHealthConnectConfig {
+            it.copy(isSyncEnabled = true)
+        }
+        val reenabled = repository.healthConnectConfigFlow.first()
+        assertTrue(reenabled.isSyncEnabled)
+        assertFalse(reenabled.hasDismissedInvite)
+    }
 }

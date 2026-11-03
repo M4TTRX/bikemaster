@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "LongParameterList", "FunctionNaming", "MagicNumber", "CyclomaticComplexMethod")
+
 package com.velo.app.ui.settings
 
 import androidx.compose.animation.core.Spring
@@ -56,7 +58,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.data.PairedBleDevice
+import com.velo.app.health.HealthConnectAvailability
 import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
+import com.velo.app.model.HealthConnectConfig
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.SpeedSource
 import com.velo.app.model.ThemeMode
@@ -112,6 +116,19 @@ fun SettingsScreen(
     isPowerConnected: Boolean,
     isEmulator: Boolean,
     onBackClick: () -> Unit,
+    healthConnectConfig: HealthConnectConfig = HealthConnectConfig(),
+    healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.NOT_SUPPORTED,
+    isHealthConnectAuthorized: Boolean = false,
+    onUpdateHealthConnectConfig: ((HealthConnectConfig) -> HealthConnectConfig) -> Unit = {},
+    onRefreshHealthConnectStatus: () -> Unit = {},
+    onToggleHealthConnectSyncEnabled: (Boolean) -> Unit = { enabled ->
+        onUpdateHealthConnectConfig { current ->
+            current.copy(
+                isSyncEnabled = enabled,
+                hasDismissedInvite = if (enabled) false else current.hasDismissedInvite
+            )
+        }
+    },
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -585,6 +602,18 @@ fun SettingsScreen(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // SECTION 2.5: HEALTH CONNECT
+        HealthConnectSection(
+            config = healthConnectConfig,
+            availability = healthConnectAvailability,
+            isAuthorized = isHealthConnectAuthorized,
+            onUpdateConfig = onUpdateHealthConnectConfig,
+            onRefreshStatus = onRefreshHealthConnectStatus,
+            onToggleSyncEnabled = onToggleHealthConnectSyncEnabled
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
 

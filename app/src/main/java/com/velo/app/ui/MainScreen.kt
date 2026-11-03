@@ -31,7 +31,9 @@ import com.velo.app.ui.settings.SensorPairingDialog
 import com.velo.app.ui.settings.SettingsScreen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.health.connect.client.PermissionController
+import com.velo.app.health.HealthConnectAvailability
 import com.velo.app.model.CompletedRide
+import com.velo.app.model.HealthConnectConfig
 import com.velo.app.ui.summary.HealthConnectInviteDialog
 import com.velo.app.ui.summary.RideSummaryScreen
 import com.velo.app.viewmodel.SaveRideState
@@ -79,10 +81,23 @@ fun MainScreen(
     completedRide: CompletedRide? = null,
     saveRideState: SaveRideState = SaveRideState.Idle,
     healthConnectPermissions: Set<String> = emptySet(),
+    healthConnectConfig: HealthConnectConfig = HealthConnectConfig(),
+    healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.NOT_SUPPORTED,
+    isHealthConnectAuthorized: Boolean = false,
     onSaveTripClick: () -> Unit = {},
     onHealthConnectPermissionsResult: (Boolean) -> Unit = {},
     onSaveLocallyOnly: () -> Unit = {},
     onDismissSaveDialog: () -> Unit = {},
+    onUpdateHealthConnectConfig: ((HealthConnectConfig) -> HealthConnectConfig) -> Unit = {},
+    onRefreshHealthConnectStatus: () -> Unit = {},
+    onToggleHealthConnectSyncEnabled: (Boolean) -> Unit = { enabled ->
+        onUpdateHealthConnectConfig { current ->
+            current.copy(
+                isSyncEnabled = enabled,
+                hasDismissedInvite = if (enabled) false else current.hasDismissedInvite
+            )
+        }
+    },
     modifier: Modifier = Modifier
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
@@ -200,6 +215,12 @@ fun MainScreen(
                 isHeartRateConnected = telemetry.isHeartRateConnected,
                 isPowerConnected = telemetry.isBlePowerConnected,
                 isEmulator = isEmulator,
+                healthConnectConfig = healthConnectConfig,
+                healthConnectAvailability = healthConnectAvailability,
+                isHealthConnectAuthorized = isHealthConnectAuthorized,
+                onUpdateHealthConnectConfig = onUpdateHealthConnectConfig,
+                onRefreshHealthConnectStatus = onRefreshHealthConnectStatus,
+                onToggleHealthConnectSyncEnabled = onToggleHealthConnectSyncEnabled,
                 onBackClick = {
                     coroutineScope.launch {
                         pagerState.animateScrollToPage(0)
