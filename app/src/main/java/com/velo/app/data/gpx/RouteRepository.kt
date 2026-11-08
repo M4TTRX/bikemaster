@@ -1,7 +1,12 @@
+@file:Suppress("TooManyFunctions")
+
 package com.velo.app.data.gpx
 
 import android.net.Uri
 import android.util.Log
+import com.velo.app.data.komoot.DefaultKomootRouteFetcher
+import com.velo.app.data.komoot.KomootRouteFetcher
+import com.velo.app.data.komoot.KomootUrlParser
 import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.model.gpx.GpxRouteSummary
 import com.velo.app.model.gpx.toSummary
@@ -27,6 +32,7 @@ interface RouteRepository {
     val activeRoute: StateFlow<GpxRoute?>
 
     suspend fun importAndPreviewRoute(uri: Uri): Result<GpxRoute>
+    suspend fun importAndPreviewKomootUrl(urlOrText: String): Result<GpxRoute>
     suspend fun saveRoute(route: GpxRoute): Result<Unit>
     suspend fun selectSavedRouteForPreview(routeId: String): Result<GpxRoute>
     fun setPreviewRoute(route: GpxRoute?)
@@ -41,7 +47,8 @@ interface RouteRepository {
 class DefaultRouteRepository(
     routesDir: File,
     private val routeSource: GpxRouteSource,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val komootFetcher: KomootRouteFetcher = DefaultKomootRouteFetcher(ioDispatcher = ioDispatcher)
 ) : RouteRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -68,6 +75,18 @@ class DefaultRouteRepository(
 
     override suspend fun importAndPreviewRoute(uri: Uri): Result<GpxRoute> = withContext(ioDispatcher) {
         val result = routeSource.importRoute(uri)
+        result.onSuccess { route ->
+            saveRoute(route)
+            _previewRoute.value = route
+        }
+    }
+
+    override suspend fun importAndPreviewKomootUrl(urlOrText: String): Result<GpxRoute> = withContext(ioDispatcher) {
+        val tourRef = KomootUrlParser.parse(urlOrText)
+            ?: return@withContext Result.failure(
+                IllegalArgumentException("Invalid Komoot tour link or text: $urlOrText")
+            )
+        val result = komootFetcher.fetchRoute(tourRef.tourId, tourRef.shareToken)
         result.onSuccess { route ->
             saveRoute(route)
             _previewRoute.value = route

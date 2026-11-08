@@ -1,6 +1,7 @@
 package com.velo.app
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -15,7 +16,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.velo.app.data.komoot.KomootUrlParser
 import com.velo.app.model.ThemeMode
 import com.velo.app.ui.MainScreen
 import com.velo.app.ui.theme.VeloTheme
@@ -38,7 +43,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleGpxIntent(intent)
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
 
         val permissionsToRequest = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -68,6 +75,19 @@ class MainActivity : ComponentActivity() {
                     insetsController.isAppearanceLightStatusBars = !isDarkTheme
                     insetsController.isAppearanceLightNavigationBars = !isDarkTheme
                     onDispose { }
+                }
+
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            viewModel.refreshHealthConnectStatus()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
                 }
 
                 val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
@@ -174,20 +194,54 @@ class MainActivity : ComponentActivity() {
                     onConfirmPreviewRoute = { viewModel.onConfirmPreviewRoute() },
                     onCancelPreviewRoute = { viewModel.onCancelPreviewRoute() },
                     onClearActiveRoute = { viewModel.onClearActiveRoute() },
-                    onDeleteSavedRoute = { viewModel.onDeleteSavedRoute(it) }
+                    onDeleteSavedRoute = { viewModel.onDeleteSavedRoute(it) },
+                    onImportKomootUrl = { url -> viewModel.importKomootRoute(url) }
                 )
             }
         }
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleGpxIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
     }
 
-    private fun handleGpxIntent(incomingIntent: android.content.Intent?) {
-        val uri = incomingIntent?.data ?: return
-        viewModel.onImportGpxUri(uri)
+    private fun handleIncomingIntent(incomingIntent: Intent?) {
+        if (incomingIntent == null) return
+
+        when (incomingIntent.action) {
+            Intent.ACTION_SEND -> handleSendIntent(incomingIntent)
+            Intent.ACTION_VIEW -> handleViewIntent(incomingIntent)
+        }
+        incomingIntent.action = null
+    }
+
+    private fun handleSendIntent(intent: Intent) {
+        val type = intent.type
+        val isTextType = type == null || type == "text/plain" || type.startsWith("text/")
+        if (!isTextType) return
+
+        val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            ?: intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()
+            ?: intent.data?.toString()
+            ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.let {
+                it.text?.toString() ?: it.uri?.toString()
+            }
+
+        if (!sharedText.isNullOrBlank()) {
+            viewModel.onImportKomootUrl(sharedText)
+        }
+    }
+
+    private fun handleViewIntent(intent: Intent) {
+        val uri = intent.data ?: return
+        val uriString = uri.toString()
+        if (KomootUrlParser.parse(uriString) != null) {
+            viewModel.onImportKomootUrl(uriString)
+        } else {
+            viewModel.onImportGpxUri(uri)
+        }
     }
 }
 

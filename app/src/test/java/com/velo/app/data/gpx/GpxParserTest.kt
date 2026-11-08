@@ -132,4 +132,30 @@ class GpxParserTest {
         assertEquals("Sunday Morning Ride", route.name)
         assertNotNull(route.id)
     }
+
+    @Test
+    fun buildRouteFromPointsDenseTrackSmoothsElevationsInLinearTime() {
+        // Create 5,000 points spaced ~10m apart
+        val points = (0 until 5000).map { i ->
+            GpxParser.RawGpxPoint(
+                latitude = 45.0 + (i * 0.0001),
+                longitude = 6.0,
+                elevationMeters = 1000.0 + (i % 50)
+            )
+        }
+
+        val startTime = System.currentTimeMillis()
+        val route = GpxParser.buildRouteFromPoints(
+            rawPoints = points,
+            name = "Dense Route"
+        )
+        val elapsed = System.currentTimeMillis() - startTime
+
+        assertEquals(5000, route.points.size)
+        assertTrue(
+            "Sliding window elevation smoothing should complete quickly (took ${elapsed}ms)",
+            elapsed < 2000
+        )
+        assertTrue(route.totalDistanceMeters > 0)
+    }
 }

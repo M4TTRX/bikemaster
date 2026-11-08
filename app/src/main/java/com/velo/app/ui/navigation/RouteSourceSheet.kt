@@ -22,12 +22,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,19 +42,31 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velo.app.data.komoot.KomootUrlParser
+import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.model.gpx.GpxRouteSummary
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,10 +78,34 @@ fun RouteSourceSheet(
     onSelectSavedRoute: (String) -> Unit,
     onDeleteSavedRoute: (String) -> Unit,
     onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onImportKomootUrl: (suspend (String) -> Result<GpxRoute>)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val view = LocalView.current
+    var komootInput by remember { mutableStateOf("") }
+    var isKomootLoading by remember { mutableStateOf(false) }
+    var komootError by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+    val clipboardManager = LocalClipboardManager.current
+
+    val submitKomoot: () -> Unit = {
+        val input = komootInput.trim()
+        if (input.isNotEmpty() && onImportKomootUrl != null && !isKomootLoading) {
+            view.performAppClickHaptic()
+            coroutineScope.launch {
+                isKomootLoading = true
+                komootError = null
+                val result = onImportKomootUrl(input)
+                isKomootLoading = false
+                result.onSuccess {
+                    onDismissRequest()
+                }.onFailure { error ->
+                    komootError = error.message ?: "Failed to import Komoot tour"
+                }
+            }
+        }
+    }
 
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -170,6 +211,161 @@ fun RouteSourceSheet(
                             fontSize = 11.sp
                         )
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 2. Action: Import from Komoot (Link or Shared Text)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF1E2125))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF272A30)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Link,
+                            contentDescription = "Komoot Tour",
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        BasicTextField(
+                            value = komootInput,
+                            onValueChange = {
+                                komootInput = it
+                                if (komootError != null) komootError = null
+                            },
+                            enabled = !isKomootLoading,
+                            textStyle = TextStyle(
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 500)
+                            ),
+                            singleLine = true,
+                            cursorBrush = SolidColor(Color.White),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Go
+                            ),
+                            keyboardActions = KeyboardActions(onGo = { submitKomoot() }),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { innerTextField ->
+                                if (komootInput.isEmpty()) {
+                                    Text(
+                                        text = "Paste Komoot tour link...",
+                                        color = Color(0xFFA3A3A3),
+                                        fontSize = 12.sp,
+                                        fontFamily = getRobotoFlexFont(width = 100f, weight = 400)
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        )
+                    }
+
+                    if (isKomootLoading) {
+                        CircularProgressIndicator(
+                            color = Color(0xFF38BDF8),
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else if (komootInput.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    view.performAppClickHaptic()
+                                    komootInput = ""
+                                    komootError = null
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear",
+                                    tint = Color(0xFFA3A3A3),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF38BDF8))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(color = Color.White),
+                                        onClick = submitKomoot
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "LOAD",
+                                    color = Color.Black,
+                                    fontSize = 11.sp,
+                                    fontFamily = getRobotoFlexFont(width = 110f, weight = 800)
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF272A30))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = Color.White),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        val clipText = clipboardManager.getText()?.text?.trim()
+                                        if (!clipText.isNullOrEmpty()) {
+                                            komootInput = KomootUrlParser.extractUrlOrId(clipText) ?: clipText
+                                            komootError = null
+                                        } else {
+                                            komootError = "Clipboard is empty"
+                                        }
+                                    }
+                                )
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "PASTE",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                            )
+                        }
+                    }
+                }
+
+                if (komootError != null) {
+                    Text(
+                        text = komootError.orEmpty(),
+                        color = Color(0xFFFF8585),
+                        fontSize = 11.sp,
+                        fontFamily = getRobotoFlexFont(width = 100f, weight = 500),
+                        modifier = Modifier.padding(start = 46.dp, top = 4.dp)
+                    )
                 }
             }
 

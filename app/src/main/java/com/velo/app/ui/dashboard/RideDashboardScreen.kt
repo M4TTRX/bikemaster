@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,7 +102,8 @@ fun RideDashboardScreen(
     onConfirmPreviewRoute: () -> Unit = {},
     onCancelPreviewRoute: () -> Unit = {},
     onClearActiveRoute: () -> Unit = {},
-    onInspectActiveRoute: () -> Unit = {}
+    onInspectActiveRoute: () -> Unit = {},
+    onImportKomootUrl: (suspend (String) -> Result<GpxRoute>)? = null
 ) {
     val effectiveCockpitTiles = remember(cockpitTiles) {
         if (cockpitTiles.size >= 6) cockpitTiles else SettingsRepository.DEFAULT_TILES
@@ -121,6 +123,14 @@ fun RideDashboardScreen(
         label = "mapHeight"
     )
 
+    LaunchedEffect(previewRoute) {
+        if (previewRoute != null) {
+            showRoutePickerSheet = false
+            customizingTileIndex = null
+            showSensorStatusDialog = false
+        }
+    }
+
     if (showRoutePickerSheet) {
         RouteSourceSheet(
             savedRoutes = savedRoutes,
@@ -137,7 +147,8 @@ fun RideDashboardScreen(
                 onSelectSavedRoute(routeId)
             },
             onDeleteSavedRoute = onDeleteSavedRoute,
-            onDismissRequest = { showRoutePickerSheet = false }
+            onDismissRequest = { showRoutePickerSheet = false },
+            onImportKomootUrl = onImportKomootUrl
         )
     }
 

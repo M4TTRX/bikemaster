@@ -31,7 +31,7 @@ object GpxParser {
     private const val MIN_DELTA_METERS = 0.5
     private const val MIN_POINTS_REQUIRED = 2
 
-    private data class RawGpxPoint(
+    data class RawGpxPoint(
         val latitude: Double,
         val longitude: Double,
         val elevationMeters: Double?
@@ -127,8 +127,21 @@ object GpxParser {
         }
 
         val rawPoints = if (handler.trkPoints.isNotEmpty()) handler.trkPoints else handler.rtePoints
+        return buildRouteFromPoints(
+            rawPoints = rawPoints,
+            name = handler.parsedName ?: fallbackName,
+            sourceType = sourceType
+        )
+    }
+
+    fun buildRouteFromPoints(
+        rawPoints: List<RawGpxPoint>,
+        name: String,
+        sourceType: String = "LOCAL_FILE",
+        routeId: String = UUID.randomUUID().toString()
+    ): GpxRoute {
         if (rawPoints.size < MIN_POINTS_REQUIRED) {
-            throw GpxParseException("GPX must contain at least 2 points, found ${rawPoints.size}")
+            throw GpxParseException("Route must contain at least 2 points, found ${rawPoints.size}")
         }
 
         val computedPoints = computeTrackPoints(rawPoints)
@@ -142,8 +155,8 @@ object GpxParser {
         val detectedClimbs = ClimbDetector.detectClimbs(computedPoints)
 
         return GpxRoute(
-            id = UUID.randomUUID().toString(),
-            name = handler.parsedName ?: fallbackName,
+            id = routeId,
+            name = name,
             sourceType = sourceType,
             points = computedPoints,
             totalDistanceMeters = totalDistance,
@@ -207,25 +220,37 @@ object GpxParser {
 
     private fun smoothElevations(rawPoints: List<RawGpxPoint>, distances: DoubleArray): List<Double?> {
         val size = rawPoints.size
-        return (0 until size).map { i ->
+        var left = 0
+        var right = 0
+        val result = ArrayList<Double?>(size)
+
+        for (i in 0 until size) {
             val currentDist = distances[i]
             val minRange = currentDist - SMOOTHING_RADIUS_METERS
             val maxRange = currentDist + SMOOTHING_RADIUS_METERS
 
+            while (left < i && distances[left] < minRange) {
+                left++
+            }
+            if (right < i) {
+                right = i
+            }
+            while (right + 1 < size && distances[right + 1] <= maxRange) {
+                right++
+            }
+
             var sum = 0.0
             var count = 0
-            for (j in 0 until size) {
-                val d = distances[j]
-                if (d in minRange..maxRange) {
-                    val ele = rawPoints[j].elevationMeters
-                    if (ele != null) {
-                        sum += ele
-                        count++
-                    }
+            for (j in left..right) {
+                val ele = rawPoints[j].elevationMeters
+                if (ele != null) {
+                    sum += ele
+                    count++
                 }
             }
-            if (count > 0) sum / count else rawPoints[i].elevationMeters
+            result.add(if (count > 0) sum / count else rawPoints[i].elevationMeters)
         }
+        return result
     }
 
     private fun computeTotalElevationGain(points: List<GpxTrackPoint>): Double {

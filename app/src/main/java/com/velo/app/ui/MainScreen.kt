@@ -114,7 +114,8 @@ fun MainScreen(
     onConfirmPreviewRoute: () -> Unit = {},
     onCancelPreviewRoute: () -> Unit = {},
     onClearActiveRoute: () -> Unit = {},
-    onDeleteSavedRoute: (String) -> Unit = {}
+    onDeleteSavedRoute: (String) -> Unit = {},
+    onImportKomootUrl: (suspend (String) -> Result<GpxRoute>)? = null
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val coroutineScope = rememberCoroutineScope()
@@ -221,7 +222,8 @@ fun MainScreen(
                         onClearActiveRoute = onClearActiveRoute,
                         onInspectActiveRoute = {
                             activeRoute?.let { onSelectSavedRouteForPreview(it.id) }
-                        }
+                        },
+                        onImportKomootUrl = onImportKomootUrl
                     )
                 }
             }

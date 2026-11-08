@@ -48,6 +48,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -60,6 +61,41 @@
                 <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter tools:ignore="AppLinkUrlError">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="komoot.com" />
+                <data android:host="www.komoot.com" />
+                <data android:host="komoot.de" />
+                <data android:host="www.komoot.de" />
+                <data android:host="komoot.fr" />
+                <data android:host="www.komoot.fr" />
+                <data android:host="komoot.nl" />
+                <data android:host="www.komoot.nl" />
+                <data android:host="komoot.it" />
+                <data android:host="www.komoot.it" />
+                <data android:host="komoot.es" />
+                <data android:host="www.komoot.es" />
+                <data android:host="komoot.co.uk" />
+                <data android:host="www.komoot.co.uk" />
+                <data android:host="komoot.at" />
+                <data android:host="www.komoot.at" />
+                <data android:host="komoot.ch" />
+                <data android:host="www.komoot.ch" />
+                <data android:host="komoot.pl" />
+                <data android:host="www.komoot.pl" />
+                <data android:host="link.komoot.de" />
+                <data android:pathPrefix="/tour/" />
+                <data android:pathPattern="/.*/tour/.*" />
+            </intent-filter>
             <intent-filter tools:ignore="AppLinkUrlError">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -70,8 +106,20 @@
                 <data android:mimeType="text/xml" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:pathPattern=".*\\.gpx" />
+                <data android:pathSuffix=".gpx" />
             </intent-filter>
         </activity>
+
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".service.RideTrackingService"

@@ -61,33 +61,24 @@ sealed interface SaveRideState {
     object NeedsHealthConnectPermission : SaveRideState
 }
 
-class RideViewModel(
+class RideViewModel @JvmOverloads constructor(
     application: Application,
     private val settingsRepository: SettingsRepository,
     private val rideRepository: RideRepository,
-    private val routeRepository: RouteRepository
+    private val routeRepository: RouteRepository = (application as? VeloApplication)?.routeRepository
+        ?: DefaultRouteRepository(
+            File(application.filesDir, "routes"),
+            LocalUriGpxRouteSource(application.contentResolver)
+        ),
+    private val healthConnectManager: HealthConnectManager = HealthConnectManager(application),
+    private val rideStorageManager: RideStorageManager = RideStorageManager(application)
 ) : AndroidViewModel(application) {
 
-    constructor(
-        application: Application,
-        settingsRepository: SettingsRepository,
-        rideRepository: RideRepository
-    ) : this(
-        application,
-        settingsRepository,
-        rideRepository,
-        (application as? VeloApplication)?.routeRepository
-            ?: DefaultRouteRepository(
-                File(application.filesDir, "routes"),
-                LocalUriGpxRouteSource(application.contentResolver)
-            )
-    )
-
     constructor(application: Application) : this(
-        application,
-        (application as VeloApplication).settingsRepository,
-        (application as VeloApplication).rideRepository,
-        (application as VeloApplication).routeRepository
+        application = application,
+        settingsRepository = (application as VeloApplication).settingsRepository,
+        rideRepository = (application as VeloApplication).rideRepository,
+        routeRepository = (application as VeloApplication).routeRepository
     )
 
     val savedRoutes: StateFlow<List<GpxRouteSummary>> = routeRepository.savedRoutes
@@ -108,6 +99,21 @@ class RideViewModel(
                 Log.e(TAG, "Failed to import GPX from $uri", error)
                 reportError("Failed to import GPX: ${error.message}")
             }
+        }
+    }
+
+    suspend fun importKomootRoute(urlOrText: String): Result<GpxRoute> {
+        val result = routeRepository.importAndPreviewKomootUrl(urlOrText)
+        result.onFailure { error ->
+            Log.e(TAG, "Failed to import Komoot route from $urlOrText", error)
+            reportError("Failed to import Komoot tour: ${error.message}")
+        }
+        return result
+    }
+
+    fun onImportKomootUrl(urlOrText: String) {
+        viewModelScope.launch {
+            importKomootRoute(urlOrText)
         }
     }
 
@@ -149,9 +155,6 @@ class RideViewModel(
     val isEmulator: Boolean = isRunningOnEmulator()
 
     val completedRide: StateFlow<CompletedRide?> = rideRepository.lastCompletedRide
-
-    private val healthConnectManager = HealthConnectManager(application)
-    private val rideStorageManager = RideStorageManager(application)
 
     val healthConnectConfig: StateFlow<HealthConnectConfig> = settingsRepository.healthConnectConfigFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HealthConnectConfig())
@@ -207,7 +210,7 @@ class RideViewModel(
     val errorMessage: StateFlow<String?> = rideRepository.errorMessage
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             settingsRepository.healthConnectConfigFlow.collect { config ->
                 refreshHealthConnectStatus(config)
             }
@@ -215,7 +218,7 @@ class RideViewModel(
     }
 
     fun refreshHealthConnectStatus(config: HealthConnectConfig = healthConnectConfig.value) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             val availability = healthConnectManager.getAvailability()
             _healthConnectAvailability.value = availability
             _isHealthConnectAuthorized.value = if (availability == HealthConnectAvailability.AVAILABLE) {
