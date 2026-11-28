@@ -273,8 +273,7 @@ class RideTrackingService : Service() {
                 val app = application as? VeloApplication
                 val repo = app?.rideRepository
                 if (repo?.rideStatus?.value == RideStatus.PAUSED) {
-                    val useSim = isRunningOnEmulator() && isMockSimulatorEnabled
-                    repo.resumeRide(useSim)
+                    repo.resumeRide(isMockSimulatorEnabled)
                 }
                 cancelPauseReminderNotification(this)
                 lastNotificationUpdateTime = System.currentTimeMillis()

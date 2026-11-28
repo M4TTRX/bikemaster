@@ -66,6 +66,19 @@ class DefaultRouteRepository(
     init {
         scope.launch {
             loadSavedRoutes()
+            restoreActiveRoute()
+        }
+    }
+
+    private suspend fun restoreActiveRoute() = withContext(ioDispatcher) {
+        val activeId = storage.readActiveRouteId() ?: return@withContext
+        val restored = storage.readRoute(activeId)
+        if (restored != null) {
+            if (_activeRoute.value == null) {
+                _activeRoute.value = restored
+            }
+        } else {
+            storage.saveActiveRouteId(null)
         }
     }
 
@@ -116,8 +129,12 @@ class DefaultRouteRepository(
     }
 
     override fun confirmPreviewRoute() {
-        _activeRoute.value = _previewRoute.value
+        val confirmed = _previewRoute.value
+        _activeRoute.value = confirmed
         _previewRoute.value = null
+        scope.launch(ioDispatcher) {
+            storage.saveActiveRouteId(confirmed?.id)
+        }
     }
 
     override fun cancelPreview() {
@@ -126,12 +143,16 @@ class DefaultRouteRepository(
 
     override fun clearActiveRoute() {
         _activeRoute.value = null
+        scope.launch(ioDispatcher) {
+            storage.saveActiveRouteId(null)
+        }
     }
 
     override suspend fun deleteSavedRoute(routeId: String): Unit = withContext(ioDispatcher) {
         storage.deleteRoute(routeId)
         if (_activeRoute.value?.id == routeId) {
             _activeRoute.value = null
+            storage.saveActiveRouteId(null)
         }
         if (_previewRoute.value?.id == routeId) {
             _previewRoute.value = null
@@ -148,6 +169,38 @@ class DefaultRouteRepository(
             ignoreUnknownKeys = true
             encodeDefaults = true
             prettyPrint = false
+        }
+
+        private val activeRouteFile = File(routesDir, "active_route_id.txt")
+
+        fun readActiveRouteId(): String? {
+            return try {
+                if (activeRouteFile.exists()) {
+                    activeRouteFile.readText().trim().takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+            } catch (e: IOException) {
+                Log.w(TAG, "Failed to read active route id", e)
+                null
+            }
+        }
+
+        fun saveActiveRouteId(routeId: String?) {
+            try {
+                if (routeId == null) {
+                    if (activeRouteFile.exists()) {
+                        activeRouteFile.delete()
+                    }
+                } else {
+                    if (!routesDir.exists()) {
+                        routesDir.mkdirs()
+                    }
+                    activeRouteFile.writeText(routeId)
+                }
+            } catch (e: IOException) {
+                Log.w(TAG, "Failed to persist active route id", e)
+            }
         }
 
         fun loadAllSummaries(): List<GpxRouteSummary> {

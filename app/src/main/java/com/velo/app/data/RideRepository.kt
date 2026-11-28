@@ -151,6 +151,9 @@ class DefaultRideRepository(
         simulator.setActiveRoute(route)
         if (route == null) {
             navigationEngine.reset()
+            stopPreRideLocation()
+        } else if (_rideStatus.value == RideStatus.IDLE && !_useSimulator.value) {
+            startPreRideLocation()
         }
     }
 
@@ -219,6 +222,9 @@ class DefaultRideRepository(
 
     /** Active 1Hz timer job. Guarded by [trackingLock]. */
     private var timerJob: Job? = null
+
+    /** Passive pre-ride GPS job when IDLE with an active route. Guarded by [trackingLock]. */
+    private var preRideLocationJob: Job? = null
 
     /** Most recent GPS fix for distance delta calculation. Guarded by [trackingLock]. Owned by [pipelineDispatcher]. */
     private var lastLocation: Location? = null
@@ -700,7 +706,38 @@ class DefaultRideRepository(
         }
     }
 
+    private fun startPreRideLocation() = synchronized(trackingLock) {
+        if (preRideLocationJob?.isActive == true) return@synchronized
+        if (_rideStatus.value != RideStatus.IDLE || _activeRoute.value == null || _useSimulator.value) {
+            return@synchronized
+        }
+        preRideLocationJob = scope.launch(pipelineDispatcher) {
+            try {
+                locationTracker.getLocationFlow().collect { location ->
+                    if (_rideStatus.value == RideStatus.IDLE && !_useSimulator.value) {
+                        _realTelemetry.update { cur ->
+                            cur.copy(
+                                isGpsActive = true,
+                                latitude = location.latitude,
+                                longitude = location.longitude,
+                                bearingDegrees = location.bearing
+                            )
+                        }
+                    }
+                }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Location permission not granted for pre-ride GPS fix", e)
+            }
+        }
+    }
+
+    private fun stopPreRideLocation() = synchronized(trackingLock) {
+        preRideLocationJob?.cancel()
+        preRideLocationJob = null
+    }
+
     private fun stopTrackingRealData() = synchronized(trackingLock) {
+        stopPreRideLocation()
         locationJob?.cancel()
         locationJob = null
         speedSensorJob?.cancel()
@@ -711,6 +748,7 @@ class DefaultRideRepository(
     }
 
     private fun startOrResumeRecording(useSimulator: Boolean) {
+        stopPreRideLocation()
         _errorMessage.value = null
         _useSimulator.value = useSimulator
         _rideStatus.value = RideStatus.RECORDING
@@ -972,6 +1010,9 @@ class DefaultRideRepository(
         consecutiveMovingSeconds = 0
         lastRemindedHour = 0
         _realTelemetry.value = RideTelemetry.initial(speedSource = _speedSource.value)
+        if (_activeRoute.value != null && !_useSimulator.value) {
+            startPreRideLocation()
+        }
         Log.i(TAG, "Ride reset to IDLE")
     }
 

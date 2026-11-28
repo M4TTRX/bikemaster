@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -316,7 +319,38 @@ fun RideDashboardScreen(
                         }
                     }
 
-                    if (!hasActiveRoute) {
+                    if (!hasActiveRoute && rideStatus != RideStatus.IDLE) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF1E2125),
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = MaterialTheme.colorScheme.primary),
+                                    onClick = { showRoutePickerSheet = true }
+                                )
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Map,
+                                    contentDescription = "Load Route",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Route",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFE2E2E6)
+                                )
+                            }
+                        }
+                    } else if (!hasActiveRoute) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
 
@@ -449,6 +483,7 @@ fun RideDashboardScreen(
                     onTileLongClick = { slotIndex ->
                         customizingTileIndex = slotIndex
                     },
+                    activeRoute = activeRoute,
                     navigationState = navigationState,
                     expandVertically = hasActiveRoute,
                     modifier = Modifier.padding(bottom = 12.dp)
@@ -477,10 +512,20 @@ fun RideDashboardScreen(
             exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
         ) {
             previewRoute?.let { route ->
+                val isInspectingActive = activeRoute?.id == route.id
                 GpxRoutePreviewScreen(
                     route = route,
                     onCancel = onCancelPreviewRoute,
                     onConfirm = onConfirmPreviewRoute,
+                    isInspectingActiveRoute = isInspectingActive,
+                    onRemoveRoute = {
+                        onCancelPreviewRoute()
+                        onClearActiveRoute()
+                    },
+                    onSwitchRoute = {
+                        onCancelPreviewRoute()
+                        showRoutePickerSheet = true
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
             }

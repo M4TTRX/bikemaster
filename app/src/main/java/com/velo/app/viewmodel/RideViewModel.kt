@@ -318,8 +318,7 @@ class RideViewModel @JvmOverloads constructor(
     }
 
     fun onStartClick() {
-        // Only run simulator if on emulator AND mock switch is enabled
-        val useSim = isEmulator && isMockSimulatorEnabled.value
+        val useSim = isMockSimulatorEnabled.value
         if (!useSim && !hasLocationPermission()) {
             rideRepository.reportError("Location permission is required to track a ride.")
             return
@@ -335,7 +334,7 @@ class RideViewModel @JvmOverloads constructor(
     }
 
     fun onResumeClick() {
-        val useSim = isEmulator && isMockSimulatorEnabled.value
+        val useSim = isMockSimulatorEnabled.value
         if (!useSim && !hasLocationPermission()) {
             rideRepository.reportError("Location permission is required to track a ride.")
             return
@@ -461,7 +460,7 @@ class RideViewModel @JvmOverloads constructor(
     fun onMockSimulatorChange(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setMockSimulatorEnabled(enabled)
-            if (rideStatus.value == RideStatus.RECORDING && isEmulator) {
+            if (rideStatus.value == RideStatus.RECORDING) {
                 rideRepository.startRide(enabled)
             }
         }

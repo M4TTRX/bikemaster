@@ -1,4 +1,4 @@
-@file:Suppress("MagicNumber", "LongMethod", "FunctionNaming")
+@file:Suppress("MagicNumber", "LongMethod", "FunctionNaming", "LongParameterList")
 
 package com.velo.app.ui.navigation
 
@@ -48,7 +48,10 @@ fun GpxRoutePreviewScreen(
     route: GpxRoute,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isInspectingActiveRoute: Boolean = false,
+    onRemoveRoute: (() -> Unit)? = null,
+    onSwitchRoute: (() -> Unit)? = null
 ) {
     BackHandler(onBack = onCancel)
     val view = LocalView.current
@@ -286,59 +289,110 @@ fun GpxRoutePreviewScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Bottom Action Buttons: [Cancel] + [Confirm Route]
+                // Bottom Action Buttons: [Cancel/Remove] + [Confirm/Change Route]
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .height(46.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF1E2125))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = Color(0xFFE2E2E6)),
-                                onClick = {
-                                    view.performAppClickHaptic()
-                                    onCancel()
-                                }
+                    if (isInspectingActiveRoute && onRemoveRoute != null) {
+                        Box(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF3A1D1D))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = Color(0xFFFFDAD6)),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        onRemoveRoute()
+                                    }
+                                )
+                                .padding(horizontal = 22.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Remove",
+                                color = Color(0xFFFFDAD6),
+                                fontSize = 13.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
                             )
-                            .padding(horizontal = 22.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Cancel",
-                            color = Color(0xFFE2E2E6),
-                            fontSize = 13.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
-                        )
-                    }
+                        }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = MaterialTheme.colorScheme.onPrimary),
-                                onClick = {
-                                    view.performAppClickHaptic()
-                                    onConfirm()
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "CONFIRM ROUTE",
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 13.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
-                            letterSpacing = 1.sp
-                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = MaterialTheme.colorScheme.onPrimary),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        (onSwitchRoute ?: onConfirm)()
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "CHANGE ROUTE",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontSize = 13.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
+                                letterSpacing = 1.sp
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1E2125))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = Color(0xFFE2E2E6)),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        onCancel()
+                                    }
+                                )
+                                .padding(horizontal = 22.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Cancel",
+                                color = Color(0xFFE2E2E6),
+                                fontSize = 13.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = MaterialTheme.colorScheme.onPrimary),
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        onConfirm()
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "CONFIRM ROUTE",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontSize = 13.sp,
+                                fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
+                                letterSpacing = 1.sp
+                            )
+                        }
                     }
                 }
             }

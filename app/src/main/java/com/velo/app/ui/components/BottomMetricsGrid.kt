@@ -34,9 +34,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velo.app.data.gpx.RouteNavigationEngine
 import com.velo.app.model.MetricType
 import com.velo.app.model.RideTelemetry
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.model.gpx.RouteNavigationState
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
@@ -49,6 +51,7 @@ fun BottomMetricsGrid(
     tiles: List<MetricType>,
     onTileLongClick: (slotIndex: Int) -> Unit = {},
     modifier: Modifier = Modifier,
+    activeRoute: GpxRoute? = null,
     navigationState: RouteNavigationState? = null,
     expandVertically: Boolean = false
 ) {
@@ -63,16 +66,33 @@ fun BottomMetricsGrid(
         )
     }
 
+    val effectiveTopRowState = remember(
+        navigationState,
+        activeRoute,
+        telemetry.distanceMeters,
+        telemetry.timeInCurrentHrZoneSeconds
+    ) {
+        navigationState?.topRowState ?: activeRoute?.let { route ->
+            RouteNavigationEngine().computeTopRowState(
+                route = route,
+                matchedDistanceMeters = 0.0,
+                matchedPointIndex = 0,
+                cumulativeRideDistanceMeters = telemetry.distanceMeters,
+                timeInHrZoneSeconds = telemetry.timeInCurrentHrZoneSeconds
+            )
+        }
+    }
+
     val arrangement = if (expandVertically) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = arrangement
     ) {
-        if (navigationState != null) {
+        if (effectiveTopRowState != null) {
             // ROW 1: Context-aware dynamic navigation route row (Approach / Climb / Time-in-zone)
             DynamicRouteTopRow(
-                topRowState = navigationState.topRowState,
+                topRowState = effectiveTopRowState,
                 distanceDoneMeters = telemetry.distanceMeters,
                 unitSystem = unitSystem,
                 modifier = Modifier.fillMaxWidth()

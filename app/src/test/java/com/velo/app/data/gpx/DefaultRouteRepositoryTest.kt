@@ -119,4 +119,30 @@ class DefaultRouteRepositoryTest {
         assertTrue("Saved routes should be empty", repository.savedRoutes.value.isEmpty())
         assertNull("Active route should be cleared when deleted", repository.activeRoute.value)
     }
+
+    @Test
+    fun activeRouteIsPersistedAndRestoredAcrossRepositoryInstances() = runBlocking {
+        val routesDir = tempFolder.newFolder("routes")
+        val sampleRoute = createSampleRoute("route-persist", "Alpe d'Huez")
+        val repo1 = DefaultRouteRepository(routesDir, FakeRouteSource(sampleRoute), testDispatcher)
+
+        repo1.saveRoute(sampleRoute)
+        repo1.selectSavedRouteForPreview("route-persist")
+        repo1.confirmPreviewRoute()
+        // Wait briefly for IO persistence
+        kotlinx.coroutines.delay(100)
+
+        // Simulate process death by creating a fresh repository on the same routesDir
+        val repo2 = DefaultRouteRepository(routesDir, FakeRouteSource(sampleRoute), testDispatcher)
+        kotlinx.coroutines.delay(100)
+        assertEquals("route-persist", repo2.activeRoute.value?.id)
+        assertEquals("Alpe d'Huez", repo2.activeRoute.value?.name)
+
+        // Clearing active route also clears persisted state
+        repo2.clearActiveRoute()
+        kotlinx.coroutines.delay(100)
+        val repo3 = DefaultRouteRepository(routesDir, FakeRouteSource(sampleRoute), testDispatcher)
+        kotlinx.coroutines.delay(100)
+        assertNull(repo3.activeRoute.value)
+    }
 }
