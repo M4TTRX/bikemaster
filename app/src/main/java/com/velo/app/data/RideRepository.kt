@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -934,8 +935,10 @@ class DefaultRideRepository(
         }
 
         val startTime = rideStartTimeEpochMs ?: (effectiveEndTime - activeDuration * 1000L)
+        val rideTitle = _activeRoute.value?.name ?: deriveTimeOfDayRideTitle(startTime)
 
         val completed = CompletedRide(
+            title = rideTitle,
             startTimeEpochMs = startTime,
             endTimeEpochMs = effectiveEndTime,
             durationSeconds = activeDuration,
@@ -1099,5 +1102,27 @@ class DefaultRideRepository(
 
     override fun installWearOsCompanion() {
         wearOsManager.installCompanionApp()
+    }
+}
+
+private const val MORNING_START_HOUR = 5
+private const val MORNING_END_HOUR = 10
+private const val LUNCH_START_HOUR = 11
+private const val LUNCH_END_HOUR = 13
+private const val AFTERNOON_START_HOUR = 14
+private const val AFTERNOON_END_HOUR = 17
+private const val EVENING_START_HOUR = 18
+private const val EVENING_END_HOUR = 21
+
+internal fun deriveTimeOfDayRideTitle(startTimeEpochMs: Long): String {
+    val hour = Calendar.getInstance().apply {
+        timeInMillis = startTimeEpochMs
+    }.get(Calendar.HOUR_OF_DAY)
+    return when (hour) {
+        in MORNING_START_HOUR..MORNING_END_HOUR -> "Morning Ride"
+        in LUNCH_START_HOUR..LUNCH_END_HOUR -> "Lunch Ride"
+        in AFTERNOON_START_HOUR..AFTERNOON_END_HOUR -> "Afternoon Ride"
+        in EVENING_START_HOUR..EVENING_END_HOUR -> "Evening Ride"
+        else -> "Night Ride"
     }
 }
