@@ -121,7 +121,7 @@ fun RideShareBottomSheet(
                     Text(
                         text = "${ride.title} • $formatLabel",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -271,15 +271,15 @@ private fun ShareActionRow(
             Text(
                 text = presentation.title,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 15.sp,
+                fontSize = 17.sp,
                 fontFamily = getRobotoFlexFont(width = 92f, weight = 700)
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = presentation.subtitle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                lineHeight = 16.sp
+                fontSize = 14.sp,
+                lineHeight = 20.sp
             )
         }
     }

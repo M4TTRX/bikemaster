@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "LongParameterList", "FunctionNaming", "MagicNumber")
+
 package com.velo.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
@@ -59,7 +61,7 @@ fun <T> SingleSelectButtonGroup(
     selectedOption: T?,
     onOptionSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 13.sp,
+    fontSize: TextUnit = 15.sp,
     labelProvider: (T) -> String = { it.toString() },
     iconProvider: ((T) -> ImageVector?)? = null
 ) {
@@ -122,6 +124,7 @@ fun <T> SingleSelectButtonGroup(
                 shape = animatedShape,
                 weight = animatedWeight,
                 fontSize = fontSize,
+                fontWidth = if (options.size >= 4) 80f else 88f,
                 onClick = { onOptionSelected(option) }
             )
         }
@@ -135,7 +138,8 @@ private fun RowScope.ButtonGroupItem(
     isSelected: Boolean,
     shape: RoundedCornerShape,
     weight: Float,
-    fontSize: TextUnit = 13.sp,
+    fontSize: TextUnit = 15.sp,
+    fontWidth: Float = 88f,
     onClick: () -> Unit
 ) {
     val view = LocalView.current
@@ -171,7 +175,7 @@ private fun RowScope.ButtonGroupItem(
     Box(
         modifier = Modifier
             .weight(weight)
-            .height(48.dp)
+            .height(50.dp)
             .scale(scale)
             .clip(shape)
             .background(bgColor)
@@ -195,7 +199,7 @@ private fun RowScope.ButtonGroupItem(
                     imageVector = icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
@@ -203,7 +207,7 @@ private fun RowScope.ButtonGroupItem(
                 text = label,
                 color = contentColor,
                 fontSize = fontSize,
-                fontFamily = getRobotoFlexFont(width = 85f, weight = if (isSelected) 700 else 500),
+                fontFamily = getRobotoFlexFont(width = fontWidth, weight = if (isSelected) 700 else 500),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center

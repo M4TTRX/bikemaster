@@ -142,8 +142,8 @@ fun SensorStatusDialog(
                     Text(
                         text = "Connected sensor status",
                         color = Color(0xFFA3A3A3),
-                        fontSize = 13.sp,
-                        fontFamily = getRobotoFlexFont(width = 85f, weight = 400)
+                        fontSize = 14.sp,
+                        fontFamily = getRobotoFlexFont(width = 88f, weight = 400)
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -412,7 +412,7 @@ private fun SensorListItemCard(
                 Text(
                     text = title,
                     color = Color.White,
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     fontFamily = getRobotoFlexFont(width = 90f, weight = 600),
                     maxLines = 1
                 )
@@ -420,8 +420,8 @@ private fun SensorListItemCard(
                 Text(
                     text = subtitle,
                     color = if (isActive) Color(0xFFC4C7C5) else Color(0xFF75787E),
-                    fontSize = 12.sp,
-                    fontFamily = getRobotoFlexFont(width = 85f, weight = 400),
+                    fontSize = 14.sp,
+                    fontFamily = getRobotoFlexFont(width = 88f, weight = 400),
                     maxLines = 1
                 )
             }
@@ -441,8 +441,8 @@ private fun SensorListItemCard(
                 Text(
                     text = if (isActive) activeStatusText else inactiveStatusText,
                     color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFF8E9196),
-                    fontSize = 11.sp,
-                    fontFamily = getRobotoFlexFont(width = 90f, weight = 600)
+                    fontSize = 14.sp,
+                    fontFamily = getRobotoFlexFont(width = 88f, weight = 600)
                 )
             }
         }

@@ -288,7 +288,7 @@ fun RideDashboardScreen(
                                 shape = CircleShape,
                                 color = Color(0xFF1E2125),
                                 modifier = Modifier
-                                    .height(34.dp)
+                                    .height(38.dp)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = ripple(color = Color.White),
@@ -324,7 +324,7 @@ fun RideDashboardScreen(
                             shape = CircleShape,
                             color = Color(0xFF1E2125),
                             modifier = Modifier
-                                .height(34.dp)
+                                .height(38.dp)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(color = MaterialTheme.colorScheme.primary),

@@ -19,6 +19,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -197,7 +199,7 @@ fun PastRidesListScreen(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ),
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -211,7 +213,7 @@ fun PastRidesListScreen(
                 Text(
                     text = "Past Rides",
                     color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 30.sp,
+                    fontSize = 32.sp,
                     fontFamily = getRobotoFlexFont(width = 88f, weight = 800)
                 )
             }
@@ -220,13 +222,13 @@ fun PastRidesListScreen(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 val rideLabel = if (rides.size == 1) "1 ride" else "${rides.size} rides"
                 Text(
                     text = rideLabel,
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     style = TextStyle(
                         fontFamily = getRobotoFlexFont(width = 92f, weight = 700),
                         fontFeatureSettings = "tnum"
@@ -268,8 +270,8 @@ fun PastRidesListScreen(
                             Text(
                                 text = entry.label.uppercase(Locale.getDefault()),
                                 color = MaterialTheme.colorScheme.primary,
-                                fontSize = 12.sp,
-                                letterSpacing = 1.sp,
+                                fontSize = 14.sp,
+                                letterSpacing = 0.8.sp,
                                 fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
                                 modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 6.dp)
                             )
@@ -322,8 +324,8 @@ private fun LogbookHeroCluster(
                 Text(
                     text = "LOGBOOK TOTAL",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.sp,
+                    fontSize = 14.sp,
+                    letterSpacing = 0.6.sp,
                     fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -331,7 +333,7 @@ private fun LogbookHeroCluster(
                     Text(
                         text = distText,
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 38.sp,
+                        fontSize = 40.sp,
                         style = TextStyle(
                             fontFamily = getRobotoFlexFont(width = 62f, weight = 750),
                             fontFeatureSettings = "tnum"
@@ -341,7 +343,7 @@ private fun LogbookHeroCluster(
                     Text(
                         text = distUnit,
                         color = MaterialTheme.colorScheme.primary,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontFamily = getRobotoFlexFont(width = 92f, weight = 700),
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
@@ -379,15 +381,15 @@ private fun LogbookHeroCluster(
                     Text(
                         text = "TIME RIDDEN",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.8.sp,
-                        fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
+                        fontSize = 14.sp,
+                        letterSpacing = 0.5.sp,
+                        fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = formatCompactDuration(totalDurationSeconds),
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         style = TextStyle(
                             fontFamily = getRobotoFlexFont(width = 80f, weight = 700),
                             fontFeatureSettings = "tnum"
@@ -407,15 +409,15 @@ private fun LogbookHeroCluster(
                     Text(
                         text = "ELEVATION GAIN",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.8.sp,
-                        fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
+                        fontSize = 14.sp,
+                        letterSpacing = 0.5.sp,
+                        fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "+$elevVal $elevUnit",
                         color = Color(0xFF4ADE80),
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         style = TextStyle(
                             fontFamily = getRobotoFlexFont(width = 80f, weight = 700),
                             fontFeatureSettings = "tnum"
@@ -427,7 +429,7 @@ private fun LogbookHeroCluster(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ExpressiveRideListCard(
     ride: PastRideSummary,
@@ -508,7 +510,7 @@ private fun ExpressiveRideListCard(
                 Text(
                     text = ride.title,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     fontFamily = getRobotoFlexFont(width = 90f, weight = 750),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -517,7 +519,7 @@ private fun ExpressiveRideListCard(
                 Text(
                     text = formattedDate,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     fontFamily = getRobotoFlexFont(width = 95f, weight = 450)
                 )
 
@@ -527,7 +529,7 @@ private fun ExpressiveRideListCard(
                     Text(
                         text = distText,
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 30.sp,
+                        fontSize = 34.sp,
                         style = TextStyle(
                             fontFamily = getRobotoFlexFont(width = 64f, weight = 750),
                             fontFeatureSettings = "tnum"
@@ -537,7 +539,7 @@ private fun ExpressiveRideListCard(
                     Text(
                         text = distUnit,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                        fontSize = 15.sp,
                         fontFamily = getRobotoFlexFont(width = 95f, weight = 700),
                         modifier = Modifier.padding(bottom = 5.dp)
                     )
@@ -565,7 +567,7 @@ private fun ExpressiveRideListCard(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.primary
                     ),
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Share,
@@ -578,10 +580,10 @@ private fun ExpressiveRideListCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CompactRideChip(
                 icon = Icons.Default.Timer,
@@ -674,7 +676,7 @@ private fun CompactRideChip(
         modifier = Modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -682,12 +684,12 @@ private fun CompactRideChip(
             imageVector = icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(12.dp)
+            modifier = Modifier.size(15.dp)
         )
         Text(
             text = text,
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 11.sp,
+            fontSize = 14.sp,
             style = TextStyle(
                 fontFamily = getRobotoFlexFont(width = 88f, weight = 600),
                 fontFeatureSettings = "tnum"
@@ -747,9 +749,9 @@ private fun PastRidesEmptyState(
                 text = "Finish a ride on the cockpit and save it to view route maps, " +
                     "telemetry charts, and Strava exports here.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 textAlign = TextAlign.Center,
-                lineHeight = 20.sp
+                lineHeight = 22.sp
             )
 
             Spacer(modifier = Modifier.height(22.dp))
@@ -760,12 +762,12 @@ private fun PastRidesEmptyState(
                     onReturnClick()
                 },
                 shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.height(52.dp)
             ) {
                 Text(
                     text = "Back to Cockpit",
                     fontFamily = getRobotoFlexFont(width = 95f, weight = 700),
-                    fontSize = 14.sp
+                    fontSize = 16.sp
                 )
             }
         }

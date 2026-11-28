@@ -137,7 +137,7 @@ fun HeartRateZoneCapsules(
             Text(
                 text = "bpm",
                 color = animatedColor,
-                fontSize = if (compactHud) 13.sp else 16.sp,
+                fontSize = if (compactHud) 14.sp else 16.sp,
                 fontFamily = getRobotoFlexFont(width = 95f, weight = 500),
                 modifier = Modifier.padding(bottom = if (compactHud) 2.dp else 6.dp)
             )

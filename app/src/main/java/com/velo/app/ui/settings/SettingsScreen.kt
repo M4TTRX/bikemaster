@@ -12,6 +12,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,6 +88,7 @@ val WHEEL_SIZE_PRESETS = listOf(
     WheelSizePreset("MTB", "29\" x 2.2\"", 2298)
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode = ThemeMode.DARK,
@@ -183,7 +186,7 @@ fun SettingsScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
@@ -332,8 +335,8 @@ fun SettingsScreen(
                         Text(
                             text = "Installed",
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontSize = 12.sp,
-                            fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
+                            fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 92f, weight = 700)
                         )
                     }
                 }
@@ -482,8 +485,8 @@ fun SettingsScreen(
                                 Text(
                                     text = "Forget",
                                     color = MaterialTheme.colorScheme.onErrorContainer,
-                                    fontSize = 12.sp,
-                                    fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
+                                    fontSize = 14.sp,
+                                    fontFamily = getRobotoFlexFont(width = 92f, weight = 700)
                                 )
                             }
                         }
@@ -493,7 +496,7 @@ fun SettingsScreen(
                         Text(
                             text = "Provided Data Types:",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontFamily = getRobotoFlexFont(width = 90f, weight = 500)
                         )
 
@@ -507,9 +510,10 @@ fun SettingsScreen(
                             }
                         }
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             availableTypes.forEach { dataType ->
                                 val isEnabled = device.enabledDataTypes.contains(dataType)
@@ -559,8 +563,11 @@ fun SettingsScreen(
                                         Text(
                                             text = dataType.title,
                                             color = chipText,
-                                            fontSize = 13.sp,
-                                            fontFamily = getRobotoFlexFont(width = 90f, weight = if (isEnabled) 700 else 400)
+                                            fontSize = 14.sp,
+                                            fontFamily = getRobotoFlexFont(
+                                                width = 90f,
+                                                weight = if (isEnabled) 700 else 400
+                                            )
                                         )
                                     }
                                 }
@@ -688,7 +695,7 @@ private fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
         color = MaterialTheme.colorScheme.primary,
-        fontSize = 14.sp,
+        fontSize = 15.sp,
         fontFamily = getRobotoFlexFont(width = 100f, weight = 700),
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
     )

@@ -100,7 +100,7 @@ fun BottomActionControls(
                             if (!isRouteActive) {
                                 Box(
                                     modifier = Modifier
-                                        .height(46.dp)
+                                        .height(48.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFF1E2125))
                                         .clickable(
@@ -127,15 +127,15 @@ fun BottomActionControls(
                                         Text(
                                             text = "Load GPX",
                                             color = Color(0xFFE2E2E6),
-                                            fontSize = 13.sp,
-                                            fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                            fontSize = 15.sp,
+                                            fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
                                         )
                                     }
                                 }
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .height(46.dp)
+                                        .height(48.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFF3A1D1D))
                                         .clickable(
@@ -162,8 +162,8 @@ fun BottomActionControls(
                                         Text(
                                             text = "Remove",
                                             color = Color(0xFFFFDAD6),
-                                            fontSize = 13.sp,
-                                            fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                            fontSize = 15.sp,
+                                            fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
                                         )
                                     }
                                 }
@@ -174,7 +174,7 @@ fun BottomActionControls(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF272A30))
                                 .clickable(
@@ -201,9 +201,9 @@ fun BottomActionControls(
                                 Text(
                                     text = "START RIDE",
                                     color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
-                                    letterSpacing = 1.sp
+                                    fontSize = 16.sp,
+                                    fontFamily = getRobotoFlexFont(width = 95f, weight = 800),
+                                    letterSpacing = 0.8.sp
                                 )
                             }
                         }
@@ -211,7 +211,7 @@ fun BottomActionControls(
                 }
 
                 RideStatus.RECORDING -> {
-                    // Compact Centered Pause Pill (height = 38.dp)
+                    // Compact Centered Pause Pill (height = 42.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -220,7 +220,7 @@ fun BottomActionControls(
                     ) {
                         Box(
                             modifier = Modifier
-                                .height(38.dp)
+                                .height(42.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1E2125))
                                 .clickable(
@@ -248,9 +248,9 @@ fun BottomActionControls(
                                 Text(
                                     text = "PAUSE",
                                     color = Color(0xFFE2E2E6),
-                                    fontSize = 12.sp,
+                                    fontSize = 14.sp,
                                     fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
-                                    letterSpacing = 2.sp
+                                    letterSpacing = 1.6.sp
                                 )
                             }
                         }

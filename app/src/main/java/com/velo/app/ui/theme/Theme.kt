@@ -132,44 +132,54 @@ fun veloExpressiveTypography(): Typography = Typography(
     ),
     headlineLarge = TextStyle(
         fontFamily = getRobotoFlexFont(width = 90f, weight = 800),
-        fontSize = 30.sp,
-        lineHeight = 36.sp
+        fontSize = 32.sp,
+        lineHeight = 38.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = getRobotoFlexFont(width = 92f, weight = 750),
-        fontSize = 24.sp,
-        lineHeight = 30.sp
+        fontSize = 26.sp,
+        lineHeight = 32.sp
     ),
     titleLarge = TextStyle(
         fontFamily = getRobotoFlexFont(width = 92f, weight = 700),
-        fontSize = 20.sp,
-        lineHeight = 26.sp
+        fontSize = 22.sp,
+        lineHeight = 28.sp
     ),
     titleMedium = TextStyle(
         fontFamily = getRobotoFlexFont(width = 94f, weight = 650),
-        fontSize = 17.sp,
-        lineHeight = 23.sp
+        fontSize = 18.sp,
+        lineHeight = 24.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = getRobotoFlexFont(width = 96f, weight = 450),
-        fontSize = 15.sp,
-        lineHeight = 21.sp
+        fontSize = 16.sp,
+        lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = getRobotoFlexFont(width = 96f, weight = 400),
-        fontSize = 13.sp,
-        lineHeight = 18.sp
+        fontSize = 15.sp,
+        lineHeight = 21.sp
     ),
-    labelLarge = TextStyle(
-        fontFamily = getRobotoFlexFont(width = 95f, weight = 700),
+    bodySmall = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 96f, weight = 450),
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
+    labelLarge = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 95f, weight = 700),
+        fontSize = 15.sp,
+        lineHeight = 20.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 95f, weight = 650),
+        fontSize = 14.sp,
+        lineHeight = 18.sp
+    ),
     labelSmall = TextStyle(
-        fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.8.sp
+        fontFamily = getRobotoFlexFont(width = 92f, weight = 700),
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.5.sp
     )
 )
 

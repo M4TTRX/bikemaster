@@ -151,7 +151,7 @@ fun RouteSourceSheet(
                         view.performAppClickHaptic()
                         onDismissRequest()
                     },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -166,7 +166,7 @@ fun RouteSourceSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(64.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFF1E2125))
                     .clickable(
@@ -202,13 +202,15 @@ fun RouteSourceSheet(
                         Text(
                             text = "Import GPX File",
                             color = Color.White,
-                            fontSize = 15.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                            fontSize = 16.sp,
+                            fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                         )
                         Text(
                             text = "Open .gpx route from storage or downloads",
                             color = Color(0xFFA3A3A3),
-                            fontSize = 11.sp
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -254,8 +256,8 @@ fun RouteSourceSheet(
                             enabled = !isKomootLoading,
                             textStyle = TextStyle(
                                 color = Color.White,
-                                fontSize = 13.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 500)
+                                fontSize = 15.sp,
+                                fontFamily = getRobotoFlexFont(width = 96f, weight = 500)
                             ),
                             singleLine = true,
                             cursorBrush = SolidColor(Color.White),
@@ -270,8 +272,8 @@ fun RouteSourceSheet(
                                     Text(
                                         text = "Paste Komoot tour link...",
                                         color = Color(0xFFA3A3A3),
-                                        fontSize = 12.sp,
-                                        fontFamily = getRobotoFlexFont(width = 100f, weight = 400)
+                                        fontSize = 14.sp,
+                                        fontFamily = getRobotoFlexFont(width = 96f, weight = 400)
                                     )
                                 }
                                 innerTextField()
@@ -321,8 +323,8 @@ fun RouteSourceSheet(
                                 Text(
                                     text = "LOAD",
                                     color = Color.Black,
-                                    fontSize = 11.sp,
-                                    fontFamily = getRobotoFlexFont(width = 110f, weight = 800)
+                                    fontSize = 14.sp,
+                                    fontFamily = getRobotoFlexFont(width = 96f, weight = 800)
                                 )
                             }
                         }
@@ -351,8 +353,8 @@ fun RouteSourceSheet(
                             Text(
                                 text = "PASTE",
                                 color = Color.White,
-                                fontSize = 11.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                fontSize = 14.sp,
+                                fontFamily = getRobotoFlexFont(width = 94f, weight = 700)
                             )
                         }
                     }
@@ -362,8 +364,8 @@ fun RouteSourceSheet(
                     Text(
                         text = komootError.orEmpty(),
                         color = Color(0xFFFF8585),
-                        fontSize = 11.sp,
-                        fontFamily = getRobotoFlexFont(width = 100f, weight = 500),
+                        fontSize = 14.sp,
+                        fontFamily = getRobotoFlexFont(width = 96f, weight = 500),
                         modifier = Modifier.padding(start = 46.dp, top = 4.dp)
                     )
                 }
@@ -375,7 +377,7 @@ fun RouteSourceSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(74.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFF1E2125))
                     .clickable(
@@ -416,27 +418,32 @@ fun RouteSourceSheet(
                             Text(
                                 text = "Col du Galibier Alpine Loop",
                                 color = Color.White,
-                                fontSize = 14.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                fontSize = 16.sp,
+                                fontFamily = getRobotoFlexFont(width = 90f, weight = 700),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(Color(0xFF272A30))
-                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = "SAMPLE",
                                     color = Color(0xFFF97316),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 14.sp,
+                                    fontFamily = getRobotoFlexFont(width = 86f, weight = 700)
                                 )
                             }
                         }
                         Text(
                             text = "3 Climbs • 42.0 km • 1,240 m elevation gain",
                             color = Color(0xFFA3A3A3),
-                            fontSize = 11.sp
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -448,16 +455,16 @@ fun RouteSourceSheet(
                 Text(
                     text = "SAVED ROUTES (${savedRoutes.size})",
                     color = Color(0xFFA3A3A3),
-                    fontSize = 11.sp,
-                    fontFamily = getRobotoFlexFont(width = 110f, weight = 700),
-                    letterSpacing = 1.5.sp,
+                    fontSize = 14.sp,
+                    fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
+                    letterSpacing = 0.8.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height((savedRoutes.size * 64).coerceAtMost(220).dp),
+                        .height((savedRoutes.size * 72).coerceAtMost(240).dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(savedRoutes, key = { it.id }) { route ->
@@ -493,7 +500,7 @@ private fun SavedRouteItem(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(64.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF1E2125))
             .clickable(
@@ -513,20 +520,22 @@ private fun SavedRouteItem(
                 Text(
                     text = route.name,
                     color = Color.White,
-                    fontSize = 14.sp,
-                    fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
+                    fontSize = 16.sp,
+                    fontFamily = getRobotoFlexFont(width = 96f, weight = 600),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "$distKm km • +$gainM m • ${route.climbCount} climbs",
                     color = Color(0xFFA3A3A3),
-                    fontSize = 11.sp
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,

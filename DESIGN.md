@@ -78,9 +78,10 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 | **Two-Digit** (e.g. `32.4`) | `38` (Condensed) | `300` | `170.sp` | Balances digit height with lateral screen margins. |
 | **Three-Digit** (e.g. `104.2`) | `26` (Ultra-Condensed) | `300` | `145.sp` | Prevents line-wrapping without sacrificing height. |
 
-### Tabular Formatting & Tracking
+### Tabular Formatting, Tracking & Accessibility Floor
+- **Minimum Accessible Font Floor (`14.sp`)**: Every text element across the handheld UI (`app/src/main/java/com/velo/app/ui/`) MUST be at least `14.sp` to maintain effortless outdoor readability at handlebar distance.
 - **Tabular Figures (`tabular-nums`)**: All numeric telemetry values MUST use tabular numbers to eliminate lateral jitter during 1 Hz sensor redraws.
-- **Metric Category Labels**: Small uppercase text (`11.sp`), bold weight (`600`), and generous letter tracking (`1.sp` / `0.08em`) for effortless off-road scanning.
+- **Metric Category Labels**: Uppercase text (`14.sp`), bold weight (`600`), condensed width (`90f`) when paired in columns, and clear letter tracking (`0.6.sp`) for effortless off-road scanning.
 
 ---
 
@@ -111,7 +112,7 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 
 ### 4.1 Top-Right Unified Sensor Status Pill
 - **Placement**: Aligned to `Alignment.CenterEnd` in the top header row, safely clearing center hole-punch selfie cameras.
-- **Appearance**: Single compact pill (`shape = CircleShape`, background `#1E2125`, height `38.dp`, zero borders).
+- **Appearance**: Single compact pill (`shape = CircleShape`, background `#1E2125`, height `40.dp`, zero borders).
 - **Icons**: Discrete circular badges (`#2C3037`, `28.dp`) with neutral off-white icons (`#E2E2E6`) for each active connection:
   - GPS: `Icons.Default.LocationOn`
   - Heart Rate / Watch: `Icons.Default.Favorite` or `Icons.Default.Watch`
@@ -124,7 +125,7 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 - **Pattern**: Inspired by stock Android 14/15 privacy indicator dialogs.
 - **Surface**: Modal dialog with `Color(0xFF141416)`, `28.dp` rounded corners, zero borders.
 - **Content**:
-  - Title: "Sensors & Telemetry" (`20.sp`, bold white) + "Connected sensor status" (`13.sp`, `#A3A3A3`).
+  - Title: "Sensors & Telemetry" (`20.sp`, bold white) + "Connected sensor status" (`14.sp`, `#A3A3A3`).
   - List of rounded sensor cards (`#202328`, `18.dp` radius):
     - Neutral circular icon badge (`#2C3037`).
     - Sensor / Device name (e.g. *Polar H10*, *Wahoo RPM*, *GPS Location*).
@@ -138,8 +139,8 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 - **Arrangement**: 6 configurable slots in a 3-row $\times$ 2-column matrix.
 - **Zero-Box Rule**: NO background cards, NO container fills, NO border outlines. Text sits directly on `#000000`.
 - **Each Slot Anatomy**:
-  - **Upper Row**: 13dp category icon + uppercase title in `#A3A3A3` (`11.sp`, tracking `1.sp`).
-  - **Value Row**: Tabular white number (`32.sp`, weight `500`–`700`, `#FFFFFF`) + compact uppercase unit (`13.sp`, `#A3A3A3`).
+  - **Upper Row**: 15dp category icon + uppercase title in `#A3A3A3` (`14.sp`, tracking `0.6.sp`).
+  - **Value Row**: Tabular white number (`44.sp`, weight `700`, `#FFFFFF`) + compact uppercase unit (`15.sp`, `#A3A3A3`).
 - **Customization**: Long-pressing any slot triggers haptic feedback and opens the **Tile Customization Sheet**.
 
 ### 4.4 Bottom Action Controls (Zero Navigation)
@@ -152,7 +153,7 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 - **Pure `#000000` Map Canvas**: Built on MapLibre Native SDK with custom dark OLED style (`map_style_oled.json`). Bleeds edge-to-edge behind the Android status bar and header row with animated spring height (`0.dp` No-Map, `355.dp` Route Preview, `445.dp` Split-Screen HUD).
 - **Legibility Vignettes**: Top linear gradient (`96.dp`, 94% black to transparent) shields white status bar and header pills; bottom linear gradient (`144.dp`, transparent to pure black `#000000`) grounds the floating speed/HR metrics and eliminates map-to-grid seams.
 - **Top Header Integration**:
-  - **Active Route Pill**: Left-aligned `#1E2125` tonal pill (`34.dp` height) with a live status dot (`#4ADE80` emerald on flats/approaches, `#F97316` orange during active climbs) and route name. Tapping re-opens the route overview.
+  - **Active Route Pill**: Left-aligned `#1E2125` tonal pill (`38.dp` height) with a live status dot (`#4ADE80` emerald on flats/approaches, `#F97316` orange during active climbs) and route name. Tapping re-opens the route overview.
   - **Off-Course Alert Banner**: High-priority `#5A1D1D` crimson container with `#FFDAD6` text showing lateral off-course distance and `"◄ REJOIN"` tag.
 - **Floating Bottom Map HUD**:
   - **Speedometer**: Compact Barlow Condensed bold italic speed (`86.sp`, pure `#FFFFFF`) with upper `"SPEED • KM/H"` label (`#A3A3A3`), floating over the bottom-left map vignette.
@@ -164,7 +165,7 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 - **Expanded Metrics Grid (`expandVertically = true`)**: In navigation mode, rows expand to `72.dp` with balanced vertical spacing and pure white tabular `#FFFFFF` Roboto Flex metric values.
 - **Tactile Action Controls**:
   - Idle state provides dual pills: Left `Load GPX` (`#1E2125`) ↔ `Remove` (`#3A1D1D` crimson) route pill; Right expanded `Start Ride` (`#272A30`).
-  - Active recording morphs into a compact centered `Pause` pill (`38.dp`, `#1E2125`), maximizing vertical cockpit legibility.
+  - Active recording morphs into a compact centered `Pause` pill (`42.dp`, `#1E2125`), maximizing vertical cockpit legibility.
 - **Route Picker & Preview Screens**:
   - **Route Picker Sheet (`RouteSourceSheet`)**: Zero-border `#141416` modal sheet for selecting saved routes, importing external GPX files, or loading built-in alpine test routes.
   - **Route Preview Screen (`GpxRoutePreviewScreen`)**: Full-screen modal combining bounding-box overview map, climb count badge, pure white summary stats, and Canvas elevation profile with `#4ADE80` emerald track and `#F97316` climb highlights.

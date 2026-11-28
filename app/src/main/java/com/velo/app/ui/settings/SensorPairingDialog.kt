@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "FunctionNaming", "MagicNumber", "CyclomaticComplexMethod")
+
 package com.velo.app.ui.settings
 
 import androidx.compose.animation.core.Spring
@@ -10,6 +12,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +54,7 @@ import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SensorPairingDialog(
     discoveredSensors: List<DiscoveredSensor>,
@@ -82,8 +87,12 @@ fun SensorPairingDialog(
                     )
                     Text(
                         text = if (isScanning) "Searching for nearby Bluetooth sensors..." else "Discovered sensors",
-                        color = if (isScanning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                        color = if (isScanning) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 90f, weight = 400)
                     )
                 }
@@ -93,7 +102,7 @@ fun SensorPairingDialog(
                         view.performAppClickHaptic()
                         onDismiss()
                     },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -194,33 +203,34 @@ fun SensorPairingDialog(
                                 Text(
                                     text = sensor.name,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 14.sp,
+                                    fontSize = 16.sp,
                                     fontFamily = getRobotoFlexFont(width = 90f, weight = 600)
                                 )
                                 Text(
                                     text = "${sensor.address} • ${sensor.rssi} dBm",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 11.sp,
-                                    fontFamily = getRobotoFlexFont(width = 90f, weight = 400)
+                                    fontSize = 14.sp,
+                                    fontFamily = getRobotoFlexFont(width = 88f, weight = 400)
                                 )
 
                                 if (sensor.detectedCapabilities.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         sensor.detectedCapabilities.forEach { cap ->
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(6.dp))
                                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                                             ) {
                                                 Text(
                                                     text = cap.title,
                                                     color = MaterialTheme.colorScheme.primary,
-                                                    fontSize = 9.sp,
-                                                    fontFamily = getRobotoFlexFont(width = 90f, weight = 600)
+                                                    fontSize = 14.sp,
+                                                    fontFamily = getRobotoFlexFont(width = 88f, weight = 600)
                                                 )
                                             }
                                         }
@@ -239,8 +249,8 @@ fun SensorPairingDialog(
                                 Text(
                                     text = "Connect",
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontSize = 12.sp,
-                                    fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
+                                    fontSize = 14.sp,
+                                    fontFamily = getRobotoFlexFont(width = 92f, weight = 700)
                                 )
                             }
                         }

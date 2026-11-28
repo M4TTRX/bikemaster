@@ -86,7 +86,7 @@ fun GpxRoutePreviewScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF1E2125))
                     .clickable(
@@ -109,7 +109,7 @@ fun GpxRoutePreviewScreen(
             Text(
                 text = "Route Preview",
                 color = Color.White,
-                fontSize = 17.sp,
+                fontSize = 18.sp,
                 fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
             )
         }
@@ -133,8 +133,8 @@ fun GpxRoutePreviewScreen(
                     Text(
                         text = route.name,
                         color = Color.White,
-                        fontSize = 17.sp,
-                        fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
+                        fontSize = 19.sp,
+                        fontFamily = getRobotoFlexFont(width = 96f, weight = 800),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -153,12 +153,12 @@ fun GpxRoutePreviewScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(Color(0xFF1E2125))
-                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = climbBadgeText,
                             color = climbBadgeColor,
-                            fontSize = 11.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -167,7 +167,7 @@ fun GpxRoutePreviewScreen(
                 Text(
                     text = "$totalDistKm km • +$totalGainM m gain",
                     color = Color(0xFFA3A3A3),
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     modifier = Modifier.padding(top = 2.dp)
                 )
 
@@ -187,9 +187,9 @@ fun GpxRoutePreviewScreen(
                         Text(
                             text = "DISTANCE",
                             color = Color(0xFFA3A3A3),
-                            fontSize = 10.sp,
-                            letterSpacing = 1.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
+                            letterSpacing = 0.4.sp
                         )
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
@@ -201,7 +201,7 @@ fun GpxRoutePreviewScreen(
                             Text(
                                 text = " km",
                                 color = Color(0xFFA3A3A3),
-                                fontSize = 11.sp
+                                fontSize = 14.sp
                             )
                         }
                     }
@@ -210,9 +210,9 @@ fun GpxRoutePreviewScreen(
                         Text(
                             text = "ELEV GAIN",
                             color = Color(0xFFA3A3A3),
-                            fontSize = 10.sp,
-                            letterSpacing = 1.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
+                            letterSpacing = 0.4.sp
                         )
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
@@ -224,7 +224,7 @@ fun GpxRoutePreviewScreen(
                             Text(
                                 text = " m",
                                 color = Color(0xFFA3A3A3),
-                                fontSize = 11.sp
+                                fontSize = 14.sp
                             )
                         }
                     }
@@ -233,9 +233,9 @@ fun GpxRoutePreviewScreen(
                         Text(
                             text = "EST. TIME",
                             color = Color(0xFFA3A3A3),
-                            fontSize = 10.sp,
-                            letterSpacing = 1.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
+                            letterSpacing = 0.4.sp
                         )
                         Text(
                             text = estDurationText,
@@ -257,14 +257,14 @@ fun GpxRoutePreviewScreen(
                     Text(
                         text = "ELEVATION & CLIMBS",
                         color = Color(0xFFA3A3A3),
-                        fontSize = 10.sp,
-                        letterSpacing = 1.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 14.sp,
+                        fontFamily = getRobotoFlexFont(width = 88f, weight = 700),
+                        letterSpacing = 0.4.sp
                     )
                     Text(
                         text = "Orange = Hills",
                         color = Color(0xFFF97316),
-                        fontSize = 11.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -298,7 +298,7 @@ fun GpxRoutePreviewScreen(
                     if (isInspectingActiveRoute && onRemoveRoute != null) {
                         Box(
                             modifier = Modifier
-                                .height(46.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF3A1D1D))
                                 .clickable(
@@ -315,15 +315,15 @@ fun GpxRoutePreviewScreen(
                             Text(
                                 text = "Remove",
                                 color = Color(0xFFFFDAD6),
-                                fontSize = 13.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                fontSize = 15.sp,
+                                fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                             )
                         }
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable(
@@ -339,15 +339,15 @@ fun GpxRoutePreviewScreen(
                             Text(
                                 text = "CHANGE ROUTE",
                                 color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 13.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
-                                letterSpacing = 1.sp
+                                fontSize = 15.sp,
+                                fontFamily = getRobotoFlexFont(width = 96f, weight = 800),
+                                letterSpacing = 0.8.sp
                             )
                         }
                     } else {
                         Box(
                             modifier = Modifier
-                                .height(46.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1E2125))
                                 .clickable(
@@ -364,15 +364,15 @@ fun GpxRoutePreviewScreen(
                             Text(
                                 text = "Cancel",
                                 color = Color(0xFFE2E2E6),
-                                fontSize = 13.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
+                                fontSize = 15.sp,
+                                fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                             )
                         }
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable(
@@ -388,9 +388,9 @@ fun GpxRoutePreviewScreen(
                             Text(
                                 text = "CONFIRM ROUTE",
                                 color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 13.sp,
-                                fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
-                                letterSpacing = 1.sp
+                                fontSize = 15.sp,
+                                fontFamily = getRobotoFlexFont(width = 96f, weight = 800),
+                                letterSpacing = 0.8.sp
                             )
                         }
                     }

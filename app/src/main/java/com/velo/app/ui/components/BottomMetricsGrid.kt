@@ -268,14 +268,14 @@ private fun ConfigurableMetricSlot(
                 imageVector = getMetricIcon(metricType),
                 contentDescription = null,
                 tint = Color(0xFFA3A3A3),
-                modifier = Modifier.size(13.dp)
+                modifier = Modifier.size(15.dp)
             )
             Text(
                 text = metricType.title.uppercase(Locale.US),
                 color = Color(0xFFA3A3A3),
-                fontSize = 11.sp,
-                fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
-                letterSpacing = 1.sp
+                fontSize = 14.sp,
+                fontFamily = getRobotoFlexFont(width = 90f, weight = 600),
+                letterSpacing = 0.6.sp
             )
         }
 
@@ -295,7 +295,7 @@ private fun ConfigurableMetricSlot(
                 Text(
                     text = unit,
                     color = Color(0xFFA3A3A3),
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontFamily = getRobotoFlexFont(width = 100f, weight = 500),
                     modifier = Modifier.padding(bottom = 6.dp)
                 )

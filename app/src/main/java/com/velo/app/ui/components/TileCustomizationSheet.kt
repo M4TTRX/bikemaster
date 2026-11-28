@@ -124,7 +124,7 @@ fun TileCustomizationSheet(
                     Text(
                         text = "Select metric and compatible data source",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 90f, weight = 400)
                     )
                 }
@@ -134,7 +134,7 @@ fun TileCustomizationSheet(
                         view.performAppClickHaptic()
                         onDismiss()
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -151,9 +151,9 @@ fun TileCustomizationSheet(
             Text(
                 text = "DISPLAY METRIC",
                 color = MaterialTheme.colorScheme.primary,
-                fontSize = 11.sp,
-                fontFamily = getRobotoFlexFont(width = 100f, weight = 700),
-                letterSpacing = 1.sp
+                fontSize = 14.sp,
+                fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
+                letterSpacing = 0.6.sp
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -219,7 +219,7 @@ fun TileCustomizationSheet(
                     Text(
                         text = "${selectedMetric.title} is already visible on $tileDesc",
                         color = Color(0xFFFFCC80),
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 90f, weight = 500)
                     )
                 }
@@ -232,9 +232,9 @@ fun TileCustomizationSheet(
                 Text(
                     text = "DATA SOURCE (${compatibleSources.size} Compatible)",
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 11.sp,
-                    fontFamily = getRobotoFlexFont(width = 100f, weight = 700),
-                    letterSpacing = 1.sp
+                    fontSize = 14.sp,
+                    fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
+                    letterSpacing = 0.6.sp
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -281,13 +281,17 @@ fun TileCustomizationSheet(
                                 Text(
                                     text = source.title,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 14.sp,
+                                    fontSize = 16.sp,
                                     fontFamily = getRobotoFlexFont(width = 90f, weight = 600)
                                 )
                                 Text(
                                     text = source.subtitle,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 11.sp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontSize = 14.sp,
                                     fontFamily = getRobotoFlexFont(width = 90f, weight = 400)
                                 )
                             }

@@ -108,9 +108,9 @@ fun DynamicRouteTopRow(
                         Text(
                             text = "HILL DISTANCE",
                             color = Color(0xFFA3A3A3),
-                            fontSize = 11.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
-                            letterSpacing = 1.sp
+                            fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 88f, weight = 600),
+                            letterSpacing = 0.6.sp
                         )
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
@@ -124,7 +124,7 @@ fun DynamicRouteTopRow(
                             Text(
                                 text = distUnit,
                                 color = Color(0xFFA3A3A3),
-                                fontSize = 13.sp,
+                                fontSize = 15.sp,
                                 modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
@@ -156,9 +156,9 @@ fun DynamicRouteTopRow(
                         Text(
                             text = "GRADE",
                             color = Color(0xFFA3A3A3),
-                            fontSize = 11.sp,
-                            fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
-                            letterSpacing = 1.sp
+                            fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 88f, weight = 600),
+                            letterSpacing = 0.6.sp
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -237,9 +237,9 @@ private fun MetricSlotView(
         Text(
             text = label,
             color = Color(0xFFA3A3A3),
-            fontSize = 11.sp,
-            fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
-            letterSpacing = 1.sp
+            fontSize = 14.sp,
+            fontFamily = getRobotoFlexFont(width = 88f, weight = 600),
+            letterSpacing = 0.6.sp
         )
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
@@ -254,7 +254,7 @@ private fun MetricSlotView(
                 Text(
                     text = unit,
                     color = Color(0xFFA3A3A3),
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontFamily = getRobotoFlexFont(width = 100f, weight = 500),
                     modifier = Modifier.padding(bottom = 6.dp)
                 )

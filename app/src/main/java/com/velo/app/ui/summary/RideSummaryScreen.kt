@@ -202,7 +202,7 @@ fun RideSummaryScreen(
                                 Text(
                                     text = "Saving ride to Health Connect & GPX...",
                                     color = Color.White,
-                                    fontSize = 13.sp
+                                    fontSize = 14.sp
                                 )
                             }
                         }
@@ -231,7 +231,7 @@ fun RideSummaryScreen(
                                     text = saveRideState.message,
                                     color = Color(0xFF4ADE80),
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
+                                    fontSize = 14.sp
                                 )
                             }
                         }
@@ -259,7 +259,7 @@ fun RideSummaryScreen(
                                 Text(
                                     text = saveRideState.message,
                                     color = Color(0xFFEF4444),
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -287,9 +287,9 @@ fun RideSummaryScreen(
                             Text(
                                 text = "DISTANCE",
                                 color = Color(0xFFA3A3A3),
-                                fontSize = 11.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
+                                letterSpacing = 0.6.sp
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
@@ -347,9 +347,9 @@ fun RideSummaryScreen(
                     Text(
                         text = "PERFORMANCE & ELEVATION",
                         color = Color(0xFFA3A3A3),
-                        fontSize = 11.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 0.6.sp
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -395,12 +395,12 @@ fun RideSummaryScreen(
                             Text(
                                 text = "Peak Power",
                                 color = Color(0xFFA3A3A3),
-                                fontSize = 13.sp
+                                fontSize = 15.sp
                             )
                             Text(
                                 text = "${ride.maxPowerWatts} W",
                                 color = Color(0xFFFACC15),
-                                fontSize = 13.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -428,9 +428,9 @@ fun RideSummaryScreen(
                             Text(
                                 text = "HEART RATE ZONES",
                                 color = Color(0xFFA3A3A3),
-                                fontSize = 11.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
+                                letterSpacing = 0.5.sp
                             )
                             if (ride.avgHeartRateBpm != null) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -444,14 +444,14 @@ fun RideSummaryScreen(
                                     Text(
                                         text = "Avg ${ride.avgHeartRateBpm} bpm",
                                         color = Color.White,
-                                        fontSize = 12.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     if (ride.maxHeartRateBpm != null) {
                                         Text(
                                             text = " • Max ${ride.maxHeartRateBpm}",
                                             color = Color(0xFFA3A3A3),
-                                            fontSize = 12.sp
+                                            fontSize = 14.sp
                                         )
                                     }
                                 }
@@ -698,9 +698,9 @@ private fun SummaryMetricItem(
             Text(
                 text = label,
                 color = Color(0xFFA3A3A3),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
+                fontSize = 14.sp,
+                fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
+                letterSpacing = 0.3.sp
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -708,7 +708,7 @@ private fun SummaryMetricItem(
             Text(
                 text = value,
                 color = accentColor,
-                fontSize = 20.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
             )
             if (unit.isNotEmpty()) {
@@ -716,7 +716,7 @@ private fun SummaryMetricItem(
                 Text(
                     text = unit,
                     color = Color(0xFFA3A3A3),
-                    fontSize = 11.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -752,13 +752,13 @@ private fun ZoneDurationRow(
             Text(
                 text = zoneName,
                 color = TextPrimaryLight,
-                fontSize = 12.sp
+                fontSize = 15.sp
             )
         }
         Text(
             text = "$formattedTime ($percent%)",
             color = TextSecondary,
-            fontSize = 12.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Medium
         )
     }

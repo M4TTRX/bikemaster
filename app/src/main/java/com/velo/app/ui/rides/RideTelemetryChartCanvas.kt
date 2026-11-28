@@ -55,7 +55,7 @@ fun RideTelemetryChartCanvas(
             Text(
                 text = "Not enough samples for chart",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
+                fontSize = 15.sp
             )
         }
         return
@@ -187,14 +187,14 @@ private fun ChartStatPill(
         Text(
             text = label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp,
-            fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
-            letterSpacing = 0.6.sp
+            fontSize = 14.sp,
+            fontFamily = getRobotoFlexFont(width = 88f, weight = 700),
+            letterSpacing = 0.4.sp
         )
         Text(
             text = value,
             color = accentColor,
-            fontSize = 12.sp,
+            fontSize = 15.sp,
             style = TextStyle(
                 fontFamily = getRobotoFlexFont(width = 88f, weight = 700),
                 fontFeatureSettings = "tnum"

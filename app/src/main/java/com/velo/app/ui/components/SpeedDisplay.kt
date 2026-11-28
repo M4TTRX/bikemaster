@@ -125,9 +125,9 @@ fun SpeedDisplay(
             Text(
                 text = topLabelText,
                 color = Color(0xFFA3A3A3),
-                fontSize = 11.sp,
-                fontFamily = getRobotoFlexFont(width = 100f, weight = 700),
-                letterSpacing = 1.sp,
+                fontSize = 14.sp,
+                fontFamily = getRobotoFlexFont(width = 92f, weight = 700),
+                letterSpacing = 0.6.sp,
                 modifier = Modifier.padding(bottom = 2.dp)
             )
         }
@@ -205,7 +205,7 @@ fun SpeedDisplay(
             Text(
                 text = unitText.uppercase(),
                 color = Color(0xFFA3A3A3),
-                fontSize = 12.sp,
+                fontSize = 15.sp,
                 fontFamily = getRobotoFlexFont(width = 110f, weight = 600),
                 letterSpacing = 2.sp,
                 modifier = Modifier.padding(top = 4.dp)

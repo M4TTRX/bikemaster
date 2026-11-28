@@ -109,7 +109,7 @@ fun HealthConnectSection(
         Text(
             text = "Health & Export",
             color = MaterialTheme.colorScheme.primary,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontFamily = getRobotoFlexFont(width = 100f, weight = 700),
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
@@ -191,8 +191,8 @@ fun HealthConnectSection(
                             Text(
                                 text = "Connected",
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontSize = 12.sp,
-                                fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
+                                fontSize = 14.sp,
+                                fontFamily = getRobotoFlexFont(width = 92f, weight = 700)
                             )
                         }
                     } else {
@@ -220,8 +220,8 @@ fun HealthConnectSection(
                             Text(
                                 text = "Connect",
                                 color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 12.sp,
-                                fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
+                                fontSize = 14.sp,
+                                fontFamily = getRobotoFlexFont(width = 92f, weight = 700)
                             )
                         }
                     }
@@ -292,7 +292,7 @@ fun HealthConnectSection(
                         Text(
                             text = "Exported Data Types:",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontFamily = getRobotoFlexFont(width = 90f, weight = 500)
                         )
 
@@ -372,7 +372,7 @@ fun HealthConnectSection(
                                     Text(
                                         text = chip.label,
                                         color = chipText,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontFamily = getRobotoFlexFont(
                                             width = 90f,
                                             weight = if (chip.isEnabled) 700 else 400

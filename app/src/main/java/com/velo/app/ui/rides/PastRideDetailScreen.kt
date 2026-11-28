@@ -302,7 +302,7 @@ private fun PastRideDetailContent(
             Text(
                 text = dateTimeSpan,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 fontFamily = getRobotoFlexFont(width = 96f, weight = 450)
             )
 
@@ -316,7 +316,7 @@ private fun PastRideDetailContent(
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(56.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Share,
@@ -326,7 +326,7 @@ private fun PastRideDetailContent(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Share Ride / Strava",
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     fontFamily = getRobotoFlexFont(width = 95f, weight = 750)
                 )
             }
@@ -351,8 +351,8 @@ private fun PastRideDetailContent(
                     Text(
                         text = "DISTANCE",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        letterSpacing = 1.sp,
+                        fontSize = 14.sp,
+                        letterSpacing = 0.6.sp,
                         fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                     )
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -428,9 +428,9 @@ private fun PastRideDetailContent(
                             Text(
                                 text = "ELEVATION",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.8.sp,
-                                fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
+                                fontSize = 14.sp,
+                                letterSpacing = 0.4.sp,
+                                fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
                             )
                             Icon(
                                 imageVector = Icons.Default.Terrain,
@@ -444,7 +444,7 @@ private fun PastRideDetailContent(
                             Text(
                                 text = "+$elevVal",
                                 color = Color(0xFF4ADE80),
-                                fontSize = 24.sp,
+                                fontSize = 26.sp,
                                 style = TextStyle(
                                     fontFamily = getRobotoFlexFont(width = 72f, weight = 750),
                                     fontFeatureSettings = "tnum"
@@ -454,7 +454,7 @@ private fun PastRideDetailContent(
                             Text(
                                 text = elevUnit,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }
@@ -463,7 +463,7 @@ private fun PastRideDetailContent(
                             Text(
                                 text = "${route.climbs.size} climbs detected",
                                 color = Color(0xFFF97316),
-                                fontSize = 11.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -487,9 +487,9 @@ private fun PastRideDetailContent(
                         Text(
                             text = "PERFORMANCE",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.8.sp,
-                            fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
+                            fontSize = 14.sp,
+                            letterSpacing = 0.4.sp,
+                            fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         PerformanceCompactRow(
@@ -565,7 +565,7 @@ private fun DetailOverlayTopBar(
                     containerColor = pillBg,
                     contentColor = pillTint
                 ),
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -592,7 +592,7 @@ private fun DetailOverlayTopBar(
                     Text(
                         text = "Indoor Ride",
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 92f, weight = 700)
                     )
                 }
@@ -613,7 +613,7 @@ private fun DetailOverlayTopBar(
                     containerColor = pillBg,
                     contentColor = MaterialTheme.colorScheme.primary
                 ),
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Share,
@@ -632,7 +632,7 @@ private fun DetailOverlayTopBar(
                     containerColor = if (isOverlay) Color(0xFF3A1D1D) else MaterialTheme.colorScheme.errorContainer,
                     contentColor = if (isOverlay) Color(0xFFFFDAD6) else MaterialTheme.colorScheme.onErrorContainer
                 ),
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.DeleteOutline,
@@ -686,8 +686,8 @@ private fun TelemetryChartsCard(
         Text(
             text = "TELEMETRY STREAMS",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp,
-            letterSpacing = 1.sp,
+            fontSize = 14.sp,
+            letterSpacing = 0.6.sp,
             fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
         )
 
@@ -697,7 +697,7 @@ private fun TelemetryChartsCard(
                 options = availableTabs,
                 selectedOption = selectedTab,
                 onOptionSelected = { selectedTab = it },
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 labelProvider = { it.title }
             )
         }
@@ -730,13 +730,13 @@ private fun TelemetryChartsCard(
                         Text(
                             text = "Blue = Profile",
                             color = Color(0xFF38BDF8),
-                            fontSize = 11.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "Orange = Climbs",
                             color = Color(0xFFF97316),
-                            fontSize = 11.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -816,9 +816,9 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
             Text(
                 text = "HEART RATE ZONES",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                letterSpacing = 1.sp,
-                fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
+                fontSize = 14.sp,
+                letterSpacing = 0.5.sp,
+                fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
             )
             ride.avgHeartRateBpm?.let { avgHr ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -832,14 +832,14 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                     Text(
                         text = "Avg $avgHr bpm",
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     ride.maxHeartRateBpm?.let { maxHr ->
                         Text(
                             text = " • Max $maxHr",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -929,13 +929,13 @@ private fun ZoneRow(
             Text(
                 text = label,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 12.sp
+                fontSize = 15.sp
             )
         }
         Text(
             text = "$timeText ($pct%)",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
+            fontSize = 15.sp,
             style = TextStyle(fontFeatureSettings = "tnum")
         )
     }
@@ -951,16 +951,16 @@ private fun BentoStatItem(
         Text(
             text = label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp,
-            letterSpacing = 0.8.sp,
-            fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
+            fontSize = 14.sp,
+            letterSpacing = 0.4.sp,
+            fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = value,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 20.sp,
+                fontSize = 22.sp,
                 style = TextStyle(
                     fontFamily = getRobotoFlexFont(width = 76f, weight = 700),
                     fontFeatureSettings = "tnum"
@@ -971,7 +971,7 @@ private fun BentoStatItem(
                 Text(
                     text = unit,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
+                    fontSize = 14.sp,
                     modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
@@ -993,12 +993,12 @@ private fun PerformanceCompactRow(
         Text(
             text = label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp
+            fontSize = 14.sp
         )
         Text(
             text = value,
             color = accent,
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             style = TextStyle(
                 fontFamily = getRobotoFlexFont(width = 88f, weight = 700),
                 fontFeatureSettings = "tnum"

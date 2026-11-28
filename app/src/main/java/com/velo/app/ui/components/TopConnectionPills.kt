@@ -79,7 +79,7 @@ fun TopConnectionPills(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp),
+            .height(40.dp),
         contentAlignment = Alignment.CenterEnd
     ) {
         Box(
@@ -136,8 +136,8 @@ fun TopConnectionPills(
                     Text(
                         text = "Sensors",
                         color = Color(0xFFC4C7C5),
-                        fontSize = 12.sp,
-                        fontFamily = getRobotoFlexFont(width = 85f, weight = 600)
+                        fontSize = 14.sp,
+                        fontFamily = getRobotoFlexFont(width = 88f, weight = 600)
                     )
                 }
 
