@@ -39,10 +39,12 @@ object GpxSerializer {
                 sb = sb,
                 pt = pt,
                 timestampIso = dateFormat.format(Date(pt.timestampEpochMs)),
-                hr = hrBySec[sec],
-                cad = cadBySec[sec],
-                speedKmh = speedKmh,
-                power = powerBySec[sec]
+                telemetry = TrackpointTelemetry(
+                    hr = hrBySec[sec],
+                    cad = cadBySec[sec],
+                    speedKmh = speedKmh,
+                    power = powerBySec[sec]
+                )
             )
         }
 
@@ -75,15 +77,18 @@ object GpxSerializer {
         sb.append("    <trkseg>\n")
     }
 
-    @Suppress("LongParameterList")
+    private data class TrackpointTelemetry(
+        val hr: Int?,
+        val cad: Int?,
+        val speedKmh: Float?,
+        val power: Int?
+    )
+
     private fun appendTrackpoint(
         sb: StringBuilder,
         pt: RecordedLocationPoint,
         timestampIso: String,
-        hr: Int?,
-        cad: Int?,
-        speedKmh: Float?,
-        power: Int?
+        telemetry: TrackpointTelemetry
     ) {
         sb.append("      <trkpt lat=\"")
             .append(pt.latitude)
@@ -95,7 +100,7 @@ object GpxSerializer {
             sb.append("        <ele>").append(eleStr).append("</ele>\n")
         }
         sb.append("        <time>").append(timestampIso).append("</time>\n")
-        appendExtensions(sb, hr, cad, speedKmh, power)
+        appendExtensions(sb, telemetry.hr, telemetry.cad, telemetry.speedKmh, telemetry.power)
         sb.append("      </trkpt>\n")
     }
 

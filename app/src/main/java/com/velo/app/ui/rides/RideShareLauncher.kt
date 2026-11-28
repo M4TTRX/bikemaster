@@ -67,15 +67,24 @@ object RideShareLauncher {
         context: Context,
         shareFile: ShareableRideFile
     ): Boolean {
-        val ready = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && copyToDownloadsQ(context, shareFile)
-        if (ready) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val saved = copyToDownloadsQ(context, shareFile)
+            if (saved) {
+                Toast.makeText(
+                    context,
+                    "Saved ${shareFile.fileName} to Downloads — pick it on Strava",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            saved && openStravaUploadPage(context)
+        } else {
             Toast.makeText(
                 context,
-                "Saved ${shareFile.fileName} to Downloads — pick it on Strava",
+                "Save the GPX/TCX via Share and upload on strava.com/upload/select",
                 Toast.LENGTH_LONG
             ).show()
+            openStravaUploadPage(context)
         }
-        return ready && openStravaUploadPage(context)
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)

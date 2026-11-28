@@ -47,12 +47,12 @@ class RideStorageManager @JvmOverloads constructor(
 
     private val legacySummaryCache = ConcurrentHashMap<String, PastRideSummary>()
 
-    private val ridesDir: File
-        get() = File(context.filesDir, RIDES_DIR_NAME)
+    private val ridesDir: File?
+        get() = context.filesDir?.let { File(it, RIDES_DIR_NAME) }
 
     suspend fun refreshRides(): Unit = withContext(ioDispatcher) {
         val dir = ridesDir
-        if (!dir.exists()) {
+        if (dir == null || !dir.exists()) {
             legacySummaryCache.clear()
             _savedRides.value = emptyList()
             return@withContext
@@ -92,8 +92,9 @@ class RideStorageManager @JvmOverloads constructor(
     }
 
     fun saveRideAsGpx(ride: CompletedRide): File? {
+        val baseDir = ridesDir ?: return null
         return try {
-            val dir = ridesDir.apply {
+            val dir = baseDir.apply {
                 if (!exists()) mkdirs()
             }
             val jsonFile = File(dir, "$RIDE_FILE_PREFIX${ride.id}.json")
@@ -127,15 +128,14 @@ class RideStorageManager @JvmOverloads constructor(
     }
 
     fun getSavedRides(): List<File> {
-        val dir = ridesDir
-        if (!dir.exists()) return emptyList()
+        val dir = ridesDir?.takeIf { it.exists() } ?: return emptyList()
         return dir.listFiles { file ->
             file.extension == "gpx" || file.extension == "tcx"
         }?.toList() ?: emptyList()
     }
 
     suspend fun loadCompletedRide(rideId: String): CompletedRide? = withContext(ioDispatcher) {
-        val dir = ridesDir
+        val dir = ridesDir ?: return@withContext null
         val jsonFile = File(dir, "$RIDE_FILE_PREFIX$rideId.json")
         if (jsonFile.exists()) {
             decodeJsonRide(jsonFile)?.let { return@withContext it }
@@ -149,7 +149,7 @@ class RideStorageManager @JvmOverloads constructor(
     }
 
     suspend fun deleteRide(rideId: String): Boolean = withContext(ioDispatcher) {
-        val dir = ridesDir
+        val dir = ridesDir ?: return@withContext false
         val targets = listOf(
             File(dir, "$RIDE_FILE_PREFIX$rideId.json"),
             File(dir, "$RIDE_FILE_PREFIX$rideId.gpx"),
@@ -172,8 +172,9 @@ class RideStorageManager @JvmOverloads constructor(
     }
 
     suspend fun prepareShareFile(ride: CompletedRide): ShareableRideFile? = withContext(ioDispatcher) {
+        val baseCacheDir = context.cacheDir ?: return@withContext null
         try {
-            val sharedDir = File(context.cacheDir, SHARED_RIDES_DIR_NAME).apply {
+            val sharedDir = File(baseCacheDir, SHARED_RIDES_DIR_NAME).apply {
                 if (!exists()) mkdirs()
             }
             val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {

@@ -173,6 +173,8 @@ fun veloExpressiveTypography(): Typography = Typography(
     )
 )
 
+private val OledPitchBlack = Color(0xFF000000)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VeloTheme(
@@ -184,17 +186,13 @@ fun VeloTheme(
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) {
-                // When in dark mode, exceptionally use pure pitch black (#000000) for OLED power saving
-                // and sunlight readability instead of dynamic Material You charcoal/grey background.
-                dynamicDarkColorScheme(context).copy(
-                    background = Color(0xFF000000)
-                )
+                dynamicDarkColorScheme(context).copy(background = OledPitchBlack)
             } else {
                 dynamicLightColorScheme(context)
             }
         }
         darkTheme -> DarkColorScheme.copy(
-            background = Color(0xFF000000)
+            background = OledPitchBlack
         )
         else -> LightColorScheme
     }

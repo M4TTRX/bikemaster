@@ -99,10 +99,12 @@ object TcxSerializer {
                 sb = sb,
                 timestampIso = dateFormat.format(Date(exactMs)),
                 point = pt,
-                hr = hr,
-                cadence = cad,
-                speedKmh = speedKmh,
-                power = pow
+                telemetry = TrackpointTelemetry(
+                    hr = hr,
+                    cadence = cad,
+                    speedKmh = speedKmh,
+                    power = pow
+                )
             )
         }
         sb.append("        </Track>\n")
@@ -134,15 +136,18 @@ object TcxSerializer {
         return ordered
     }
 
-    @Suppress("LongParameterList")
+    private data class TrackpointTelemetry(
+        val hr: Int?,
+        val cadence: Int?,
+        val speedKmh: Float?,
+        val power: Int?
+    )
+
     private fun appendTrackpoint(
         sb: StringBuilder,
         timestampIso: String,
         point: RecordedLocationPoint?,
-        hr: Int?,
-        cadence: Int?,
-        speedKmh: Float?,
-        power: Int?
+        telemetry: TrackpointTelemetry
     ) {
         sb.append("          <Trackpoint>\n")
         sb.append("            <Time>").append(timestampIso).append("</Time>\n")
@@ -157,13 +162,15 @@ object TcxSerializer {
                     .append("</AltitudeMeters>\n")
             }
         }
+        val hr = telemetry.hr
         if (hr != null && hr > 0) {
             sb.append("            <HeartRateBpm><Value>").append(hr).append("</Value></HeartRateBpm>\n")
         }
+        val cadence = telemetry.cadence
         if (cadence != null && cadence > 0) {
             sb.append("            <Cadence>").append(cadence).append("</Cadence>\n")
         }
-        appendTpxExtensions(sb, speedKmh, power)
+        appendTpxExtensions(sb, telemetry.speedKmh, telemetry.power)
         sb.append("          </Trackpoint>\n")
     }
 
