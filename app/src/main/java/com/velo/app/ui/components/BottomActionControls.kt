@@ -211,7 +211,6 @@ fun BottomActionControls(
                 }
 
                 RideStatus.RECORDING -> {
-                    // Compact Centered Pause Pill (height = 42.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

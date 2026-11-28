@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -420,10 +421,10 @@ fun RideSummaryScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "HEART RATE ZONES",
@@ -445,13 +446,15 @@ fun RideSummaryScreen(
                                         text = "Avg ${ride.avgHeartRateBpm} bpm",
                                         color = Color.White,
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
                                     )
                                     if (ride.maxHeartRateBpm != null) {
                                         Text(
                                             text = " • Max ${ride.maxHeartRateBpm}",
                                             color = Color(0xFFA3A3A3),
-                                            fontSize = 14.sp
+                                            fontSize = 14.sp,
+                                            maxLines = 1
                                         )
                                     }
                                 }
