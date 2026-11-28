@@ -1,8 +1,14 @@
+@file:Suppress("FunctionNaming")
+
 package com.velo.app.ui.theme
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -11,9 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.velo.app.R
 
 val DarkColorScheme = darkColorScheme(
@@ -105,6 +114,66 @@ fun getRobotoFlexFont(width: Float = 100f, weight: Int = 400): FontFamily {
     }
 }
 
+val VeloExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
+@Suppress("MagicNumber")
+fun veloExpressiveTypography(): Typography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 88f, weight = 800),
+        fontSize = 44.sp,
+        lineHeight = 50.sp,
+        letterSpacing = (-0.5).sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 90f, weight = 800),
+        fontSize = 30.sp,
+        lineHeight = 36.sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 92f, weight = 750),
+        fontSize = 24.sp,
+        lineHeight = 30.sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 92f, weight = 700),
+        fontSize = 20.sp,
+        lineHeight = 26.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 94f, weight = 650),
+        fontSize = 17.sp,
+        lineHeight = 23.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 96f, weight = 450),
+        fontSize = 15.sp,
+        lineHeight = 21.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 96f, weight = 400),
+        fontSize = 13.sp,
+        lineHeight = 18.sp
+    ),
+    labelLarge = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 95f, weight = 700),
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.8.sp
+    )
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VeloTheme(
     darkTheme: Boolean = true,
@@ -130,8 +199,11 @@ fun VeloTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        motionScheme = MotionScheme.expressive(),
+        shapes = VeloExpressiveShapes,
+        typography = veloExpressiveTypography(),
         content = content
     )
 }
