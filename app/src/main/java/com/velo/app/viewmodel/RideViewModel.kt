@@ -41,9 +41,12 @@ import kotlinx.coroutines.withContext
 
 import android.net.Uri
 import com.velo.app.data.gpx.DefaultRouteRepository
+import com.velo.app.data.gpx.GpxParser
 import com.velo.app.data.gpx.LocalUriGpxRouteSource
 import com.velo.app.data.gpx.RouteNavigationEngine
 import com.velo.app.data.gpx.RouteRepository
+import com.velo.app.model.PastRideSummary
+import com.velo.app.model.ShareableRideFile
 import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.model.gpx.GpxRouteSummary
 import com.velo.app.model.gpx.RouteNavigationState
@@ -61,6 +64,29 @@ sealed interface SaveRideState {
     object NeedsHealthConnectPermission : SaveRideState
 }
 
+sealed interface PastRideDetailState {
+    data object Closed : PastRideDetailState
+    data class Loading(val rideId: String) : PastRideDetailState
+    data class Content(val ride: CompletedRide, val route: GpxRoute?) : PastRideDetailState
+    data class Error(val message: String) : PastRideDetailState
+}
+
+data class PastRideSharePayload(
+    val ride: CompletedRide,
+    val shareFile: ShareableRideFile
+)
+
+sealed interface PastRideShareState {
+    data object Closed : PastRideShareState
+    data class Preparing(val rideId: String) : PastRideShareState
+    data class Ready(
+        val payload: PastRideSharePayload,
+        val isSyncingHealthConnect: Boolean = false,
+        val healthConnectStatusMessage: String? = null,
+        val isHealthConnectError: Boolean = false
+    ) : PastRideShareState
+}
+
 class RideViewModel @JvmOverloads constructor(
     application: Application,
     private val settingsRepository: SettingsRepository,
@@ -71,22 +97,35 @@ class RideViewModel @JvmOverloads constructor(
             LocalUriGpxRouteSource(application.contentResolver)
         ),
     private val healthConnectManager: HealthConnectManager = HealthConnectManager(application),
-    private val rideStorageManager: RideStorageManager = RideStorageManager(application)
+    private val rideStorageManager: RideStorageManager = (application as? VeloApplication)?.rideStorageManager
+        ?: RideStorageManager(application)
 ) : AndroidViewModel(application) {
 
     constructor(application: Application) : this(
         application = application,
         settingsRepository = (application as VeloApplication).settingsRepository,
         rideRepository = (application as VeloApplication).rideRepository,
-        routeRepository = (application as VeloApplication).routeRepository
+        routeRepository = (application as VeloApplication).routeRepository,
+        rideStorageManager = (application as VeloApplication).rideStorageManager
     )
 
     val savedRoutes: StateFlow<List<GpxRouteSummary>> = routeRepository.savedRoutes
     val previewRoute: StateFlow<GpxRoute?> = routeRepository.previewRoute
     val activeRoute: StateFlow<GpxRoute?> = routeRepository.activeRoute
 
+    val pastRides: StateFlow<List<PastRideSummary>> = rideStorageManager.savedRides
+
+    private val _pastRideDetailState = MutableStateFlow<PastRideDetailState>(PastRideDetailState.Closed)
+    val pastRideDetailState: StateFlow<PastRideDetailState> = _pastRideDetailState.asStateFlow()
+
+    private val _pastRideShareState = MutableStateFlow<PastRideShareState>(PastRideShareState.Closed)
+    val pastRideShareState: StateFlow<PastRideShareState> = _pastRideShareState.asStateFlow()
+
     init {
         rideRepository.attachRouteRepository(routeRepository)
+        viewModelScope.launch(Dispatchers.IO) {
+            rideStorageManager.refreshRides()
+        }
     }
 
     val navigationState: StateFlow<RouteNavigationState?> = rideRepository.telemetry
@@ -442,6 +481,144 @@ class RideViewModel @JvmOverloads constructor(
                 val errorMsg = result.exceptionOrNull()?.localizedMessage ?: "Failed to upload to Health Connect"
                 _saveRideState.value = SaveRideState.Error(errorMsg)
             }
+        }
+    }
+
+    fun onSelectPastRide(rideId: String) {
+        _pastRideDetailState.value = PastRideDetailState.Loading(rideId)
+        viewModelScope.launch(Dispatchers.Default) {
+            val ride = rideStorageManager.loadCompletedRide(rideId)
+            if (ride == null) {
+                _pastRideDetailState.value = PastRideDetailState.Error("Unable to load ride")
+                return@launch
+            }
+            val route = if (ride.locationPoints.size >= 2) {
+                val rawPoints = ride.locationPoints.map { pt ->
+                    GpxParser.RawGpxPoint(
+                        latitude = pt.latitude,
+                        longitude = pt.longitude,
+                        elevationMeters = pt.altitudeMeters
+                    )
+                }
+                GpxParser.buildRouteFromPoints(
+                    rawPoints = rawPoints,
+                    name = ride.title,
+                    sourceType = "RECORDED_RIDE",
+                    routeId = ride.id
+                )
+            } else {
+                null
+            }
+            _pastRideDetailState.value = PastRideDetailState.Content(ride = ride, route = route)
+        }
+    }
+
+    fun onClosePastRideDetail() {
+        _pastRideDetailState.value = PastRideDetailState.Closed
+    }
+
+    fun onDeletePastRide(rideId: String) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val deleted = rideStorageManager.deleteRide(rideId)
+            if (!deleted) {
+                reportError("Failed to delete ride")
+            }
+            val activeDetailRideId = when (val detail = _pastRideDetailState.value) {
+                is PastRideDetailState.Content -> detail.ride.id
+                is PastRideDetailState.Loading -> detail.rideId
+                else -> null
+            }
+            if (activeDetailRideId == rideId) {
+                _pastRideDetailState.value = PastRideDetailState.Closed
+            }
+            val activeShareRideId = when (val shareState = _pastRideShareState.value) {
+                is PastRideShareState.Ready -> shareState.payload.ride.id
+                is PastRideShareState.Preparing -> shareState.rideId
+                is PastRideShareState.Closed -> null
+            }
+            if (activeShareRideId == rideId) {
+                _pastRideShareState.value = PastRideShareState.Closed
+            }
+        }
+    }
+
+    fun onOpenPastRideShare(rideId: String) {
+        _pastRideShareState.value = PastRideShareState.Preparing(rideId)
+        viewModelScope.launch(Dispatchers.Default) {
+            val loadedFromDetail = (_pastRideDetailState.value as? PastRideDetailState.Content)
+                ?.ride
+                ?.takeIf { it.id == rideId }
+            val ride = loadedFromDetail ?: rideStorageManager.loadCompletedRide(rideId)
+            if (ride == null) {
+                _pastRideShareState.value = PastRideShareState.Closed
+                reportError("Unable to load ride for sharing")
+                return@launch
+            }
+            val shareFile = rideStorageManager.prepareShareFile(ride)
+            if (shareFile == null) {
+                _pastRideShareState.value = PastRideShareState.Closed
+                reportError("Failed to prepare ride file")
+                return@launch
+            }
+            _pastRideShareState.value = PastRideShareState.Ready(
+                payload = PastRideSharePayload(ride = ride, shareFile = shareFile)
+            )
+        }
+    }
+
+    fun onDismissPastRideShare() {
+        _pastRideShareState.value = PastRideShareState.Closed
+    }
+
+    fun onSyncPastRideToHealthConnect(ride: CompletedRide) {
+        val currentReady = _pastRideShareState.value as? PastRideShareState.Ready ?: return
+        _pastRideShareState.value = currentReady.copy(
+            isSyncingHealthConnect = true,
+            healthConnectStatusMessage = null,
+            isHealthConnectError = false
+        )
+        viewModelScope.launch(Dispatchers.Default) {
+            val availability = healthConnectManager.getAvailability()
+            if (availability != HealthConnectAvailability.AVAILABLE) {
+                updateShareHealthStatus(
+                    rideId = ride.id,
+                    message = "Health Connect is not available on this device.",
+                    isError = true
+                )
+                return@launch
+            }
+            val activeConfig = healthConnectConfig.value.copy(isSyncEnabled = true)
+            val hasPerms = healthConnectManager.hasRequiredPermissions(activeConfig)
+            if (!hasPerms) {
+                updateShareHealthStatus(
+                    rideId = ride.id,
+                    message = "Grant Health Connect permissions in Settings to sync with Strava.",
+                    isError = true
+                )
+                return@launch
+            }
+            val result = healthConnectManager.uploadRide(ride, activeConfig)
+            if (result.isSuccess) {
+                updateShareHealthStatus(
+                    rideId = ride.id,
+                    message = "Synced to Health Connect. Strava imports rides when linked.",
+                    isError = false
+                )
+            } else {
+                val msg = result.exceptionOrNull()?.localizedMessage ?: "Failed to sync to Health Connect"
+                updateShareHealthStatus(rideId = ride.id, message = msg, isError = true)
+            }
+        }
+    }
+
+    private fun updateShareHealthStatus(rideId: String, message: String, isError: Boolean) {
+        val state = _pastRideShareState.value
+        if (state is PastRideShareState.Ready && state.payload.ride.id == rideId) {
+            _pastRideShareState.value = state.copy(
+                isSyncingHealthConnect = false,
+                healthConnectStatusMessage = message,
+                isHealthConnectError = isError
+            )
         }
     }
 

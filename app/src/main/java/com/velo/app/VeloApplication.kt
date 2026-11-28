@@ -4,6 +4,7 @@ import android.app.Application
 import com.velo.app.data.DefaultRideRepository
 import com.velo.app.data.RideRepository
 import com.velo.app.data.SettingsRepository
+import com.velo.app.data.export.RideStorageManager
 import com.velo.app.data.gpx.RouteRepository
 import com.velo.app.sensors.BleSensorManager
 import com.velo.app.sensors.LocationTracker
@@ -24,14 +25,19 @@ class VeloApplication : Application() {
     lateinit var routeRepository: RouteRepository
         internal set
 
+    lateinit var rideStorageManager: RideStorageManager
+        internal set
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         org.maplibre.android.MapLibre.getInstance(this)
         settingsRepository = SettingsRepository(this)
+        rideStorageManager = RideStorageManager(this)
         applicationScope.launch {
             settingsRepository.migratePairedDevicesIfNeeded()
+            rideStorageManager.refreshRides()
         }
         val locationTracker = LocationTracker(this)
         val bleSensorManager = BleSensorManager(this)

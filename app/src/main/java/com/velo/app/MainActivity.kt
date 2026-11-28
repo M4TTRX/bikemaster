@@ -115,6 +115,9 @@ class MainActivity : ComponentActivity() {
                 val previewRoute by viewModel.previewRoute.collectAsStateWithLifecycle()
                 val activeRoute by viewModel.activeRoute.collectAsStateWithLifecycle()
                 val navigationState by viewModel.navigationState.collectAsStateWithLifecycle()
+                val pastRides by viewModel.pastRides.collectAsStateWithLifecycle()
+                val pastRideDetailState by viewModel.pastRideDetailState.collectAsStateWithLifecycle()
+                val pastRideShareState by viewModel.pastRideShareState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(errorMessage) {
                     errorMessage?.let { msg ->
@@ -195,7 +198,16 @@ class MainActivity : ComponentActivity() {
                     onCancelPreviewRoute = { viewModel.onCancelPreviewRoute() },
                     onClearActiveRoute = { viewModel.onClearActiveRoute() },
                     onDeleteSavedRoute = { viewModel.onDeleteSavedRoute(it) },
-                    onImportKomootUrl = { url -> viewModel.importKomootRoute(url) }
+                    onImportKomootUrl = { url -> viewModel.importKomootRoute(url) },
+                    pastRides = pastRides,
+                    pastRideDetailState = pastRideDetailState,
+                    pastRideShareState = pastRideShareState,
+                    onSelectPastRide = { viewModel.onSelectPastRide(it) },
+                    onClosePastRideDetail = { viewModel.onClosePastRideDetail() },
+                    onDeletePastRide = { viewModel.onDeletePastRide(it) },
+                    onOpenPastRideShare = { viewModel.onOpenPastRideShare(it) },
+                    onDismissPastRideShare = { viewModel.onDismissPastRideShare() },
+                    onSyncPastRideToHealthConnect = { viewModel.onSyncPastRideToHealthConnect(it) }
                 )
             }
         }
