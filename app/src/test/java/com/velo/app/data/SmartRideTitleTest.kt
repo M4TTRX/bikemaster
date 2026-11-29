@@ -13,6 +13,7 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -82,6 +83,96 @@ class SmartRideTitleTest {
         val completed = repository.lastCompletedRide.value
         assertNotNull(completed)
         assertEquals("Mont Royal Loop", completed?.title)
+    }
+
+    @Test
+    fun testSmartRideTitleReflectsRideDistanceElevationAndSpeedAccurately() {
+        val saturdayMorning = Calendar.getInstance().apply {
+            set(Calendar.YEAR, 2026)
+            set(Calendar.MONTH, Calendar.NOVEMBER)
+            set(Calendar.DAY_OF_MONTH, 28) // Saturday
+            set(Calendar.HOUR_OF_DAY, 8)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val epicTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 95_000.0,
+            durationSeconds = 12_000L,
+            elevationGainMeters = 450f,
+            avgSpeedKmh = 28.5f
+        )
+        assertTrue(
+            "Expected epic/long ride title, got: $epicTitle",
+            epicTitle.contains("Epic") || epicTitle.contains("Long") ||
+                epicTitle.contains("Endurance") || epicTitle.contains("Big")
+        )
+
+        val hillyTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 40_000.0,
+            durationSeconds = 5_400L,
+            elevationGainMeters = 1_200f,
+            avgSpeedKmh = 22f
+        )
+        assertTrue(
+            "Expected climbing/hilly title, got: $hillyTitle",
+            hillyTitle.contains("Climbing") || hillyTitle.contains("Hilly") ||
+                hillyTitle.contains("Mountain") || hillyTitle.contains("Elevation")
+        )
+
+        val shortTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 6_000.0,
+            durationSeconds = 900L,
+            elevationGainMeters = 30f,
+            avgSpeedKmh = 24f
+        )
+        assertTrue(
+            "Expected short/quick/easy/brief title, got: $shortTitle",
+            shortTitle.contains("Short") || shortTitle.contains("Quick") ||
+                shortTitle.contains("Easy") || shortTitle.contains("Brief")
+        )
+    }
+
+    @Test
+    fun testSmartRideTitleCoversFastAndStandardRides() {
+        val saturdayMorning = Calendar.getInstance().apply {
+            set(Calendar.YEAR, 2026)
+            set(Calendar.MONTH, Calendar.NOVEMBER)
+            set(Calendar.DAY_OF_MONTH, 28)
+            set(Calendar.HOUR_OF_DAY, 8)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val fastTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 35_000.0,
+            durationSeconds = 3_600L,
+            elevationGainMeters = 200f,
+            avgSpeedKmh = 35f
+        )
+        assertTrue(
+            "Expected fast/tempo/brisk title, got: $fastTitle",
+            fastTitle.contains("Fast") || fastTitle.contains("Tempo") ||
+                fastTitle.contains("Brisk")
+        )
+
+        val standardTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 30_000.0,
+            durationSeconds = 4_500L,
+            elevationGainMeters = 250f,
+            avgSpeedKmh = 24f
+        )
+        assertTrue(
+            "Expected standard Saturday/Morning title, got: $standardTitle",
+            standardTitle.contains("Saturday") || standardTitle.contains("Morning")
+        )
     }
 
     private fun epochForHour(hourOfDay: Int): Long {
