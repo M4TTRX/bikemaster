@@ -192,8 +192,13 @@ fun MainScreen(
 
     val isRideActive = isRideNavigationLocked(rideStatus)
     LaunchedEffect(isRideActive) {
-        if (isRideActive && pagerState.currentPage != CockpitPage.DASHBOARD.ordinal) {
-            pagerState.scrollToPage(CockpitPage.DASHBOARD.ordinal)
+        if (isRideActive) {
+            isDashboardPairingDialogOpen = false
+            onDismissPastRideShare()
+            onClosePastRideDetail()
+            if (pagerState.currentPage != CockpitPage.DASHBOARD.ordinal) {
+                pagerState.scrollToPage(CockpitPage.DASHBOARD.ordinal)
+            }
         }
     }
 
