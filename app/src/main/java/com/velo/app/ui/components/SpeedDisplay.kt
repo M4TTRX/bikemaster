@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.kmhToDisplaySpeed
 import com.velo.app.ui.theme.BarlowCondensedSpeedFontFamily
 import com.velo.app.ui.theme.getRobotoFlexFont
 import java.util.Locale
@@ -53,7 +54,7 @@ fun SpeedDisplay(
     modifier: Modifier = Modifier,
     compactMode: Boolean = false
 ) {
-    val displaySpeed = if (unitSystem == UnitSystem.METRIC) speedValue else speedValue * 0.621371f
+    val displaySpeed = kmhToDisplaySpeed(speedValue, unitSystem)
     val formattedSpeed = String.format(Locale.US, "%.1f", displaySpeed)
     val integerPart = formattedSpeed.substringBefore(".")
     val numDigits = integerPart.length

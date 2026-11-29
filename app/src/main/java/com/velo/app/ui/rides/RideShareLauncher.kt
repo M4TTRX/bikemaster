@@ -15,6 +15,9 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import com.velo.app.model.CompletedRide
+import com.velo.app.model.KM_TO_MILES
+import com.velo.app.model.METERS_PER_KM
+import com.velo.app.model.METERS_TO_FEET
 import com.velo.app.model.ShareableRideFile
 import com.velo.app.model.UnitSystem
 import java.io.IOException
@@ -22,9 +25,6 @@ import java.util.Locale
 
 private const val TAG = "RideShareLauncher"
 private const val STRAVA_UPLOAD_URL = "https://www.strava.com/upload/select"
-private const val METERS_PER_KM = 1000.0
-private const val KM_TO_MILES = 0.621371
-private const val METERS_TO_FEET = 3.28084f
 private const val SECONDS_PER_HOUR = 3600L
 private const val SECONDS_PER_MINUTE = 60L
 

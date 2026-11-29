@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.metersToDisplayDistance
 import com.velo.app.model.gpx.DynamicTopRowState
 import com.velo.app.ui.theme.getRobotoFlexFont
 import java.util.Locale
@@ -42,9 +43,8 @@ fun DynamicRouteTopRow(
     modifier: Modifier = Modifier
 ) {
     val isMetric = unitSystem == UnitSystem.METRIC
-    val distMultiplier = if (isMetric) 1.0 else 0.621371
     val distUnit = if (isMetric) "km" else "mi"
-    val doneDistVal = (distanceDoneMeters / 1000.0) * distMultiplier
+    val doneDistVal = metersToDisplayDistance(distanceDoneMeters, unitSystem)
     val doneDistFormatted = String.format(Locale.US, "%.1f", doneDistVal)
 
     AnimatedContent(
@@ -59,11 +59,16 @@ fun DynamicRouteTopRow(
         when (state) {
             is DynamicTopRowState.ApproachHill -> {
                 // Approach state: Left = DISTANCE DONE, Right = NEXT HILL
-                val nextHillDist = state.nextHillDistanceAwayMeters * distMultiplier
-                val (nextVal, nextUnit) = if (nextHillDist < 1000.0 && isMetric) {
-                    Pair(nextHillDist.toInt().toString(), "m")
+                val nextHillMeters = state.nextHillDistanceAwayMeters
+                val (nextVal, nextUnit) = if (nextHillMeters < 1000.0 && isMetric) {
+                    Pair(nextHillMeters.toInt().toString(), "m")
                 } else {
-                    Pair(String.format(Locale.US, "%.1f", nextHillDist / 1000.0), distUnit)
+                    val formattedDist = String.format(
+                        Locale.US,
+                        "%.1f",
+                        metersToDisplayDistance(nextHillMeters, unitSystem)
+                    )
+                    Pair(formattedDist, distUnit)
                 }
 
                 Row(
@@ -88,8 +93,16 @@ fun DynamicRouteTopRow(
 
             is DynamicTopRowState.InClimb -> {
                 // In-Climb state: Left = HILL DISTANCE (with horizontal bar), Right = GRADE (with vertical bar)
-                val compKm = String.format(Locale.US, "%.1f", (state.hillDistanceDoneMeters / 1000.0) * distMultiplier)
-                val totKm = String.format(Locale.US, "%.1f", (state.hillLengthMeters / 1000.0) * distMultiplier)
+                val compKm = String.format(
+                    Locale.US,
+                    "%.1f",
+                    metersToDisplayDistance(state.hillDistanceDoneMeters, unitSystem)
+                )
+                val totKm = String.format(
+                    Locale.US,
+                    "%.1f",
+                    metersToDisplayDistance(state.hillLengthMeters, unitSystem)
+                )
                 val gradeText = String.format(Locale.US, "%.1f", state.currentGradePercent)
                 val distFraction = state.distanceProgressFraction.coerceIn(0f, 1f)
                 val heightFraction = state.heightProgressFraction.coerceIn(0f, 1f)

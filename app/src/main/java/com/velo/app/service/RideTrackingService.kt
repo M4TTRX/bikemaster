@@ -21,6 +21,8 @@ import com.velo.app.VeloApplication
 import com.velo.app.model.RideStatus
 import com.velo.app.model.RideTelemetry
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.kmhToDisplaySpeed
+import com.velo.app.model.metersToDisplayDistance
 import com.velo.app.util.isRunningOnEmulator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -155,9 +157,9 @@ class RideTrackingService : Service() {
             }
 
             val isMetric = unitSystem == UnitSystem.METRIC
-            val speed = if (isMetric) telemetry.speedKmh else telemetry.speedKmh * 0.621371f
+            val speed = kmhToDisplaySpeed(telemetry.speedKmh, unitSystem)
             val speedUnit = if (isMetric) "km/h" else "mph"
-            val dist = if (isMetric) telemetry.distanceMeters / 1000.0 else (telemetry.distanceMeters / 1000.0) * 0.621371
+            val dist = metersToDisplayDistance(telemetry.distanceMeters, unitSystem)
             val distUnit = if (isMetric) "km" else "mi"
             val hours = telemetry.elapsedTimeSeconds / 3600
             val minutes = (telemetry.elapsedTimeSeconds % 3600) / 60
