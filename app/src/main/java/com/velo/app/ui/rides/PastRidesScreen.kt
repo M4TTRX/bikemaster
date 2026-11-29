@@ -72,12 +72,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.velo.app.model.KM_TO_MILES
-import com.velo.app.model.METERS_PER_KM
-import com.velo.app.model.METERS_TO_FEET
 import com.velo.app.model.NormalizedPoint
 import com.velo.app.model.PastRideSummary
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.kmhToDisplaySpeed
+import com.velo.app.model.metersToDisplayDistance
+import com.velo.app.model.metersToDisplayElevation
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import com.velo.app.viewmodel.PastRideDetailState
@@ -301,11 +301,11 @@ private fun LogbookHeroCluster(
     val totalDurationSeconds = remember(rides) { rides.sumOf { it.durationSeconds } }
     val totalElevationMeters = remember(rides) { rides.sumOf { it.elevationGainMeters.toDouble() }.toFloat() }
 
-    val distVal = (totalDistMeters / METERS_PER_KM) * if (isMetric) 1.0 else KM_TO_MILES
+    val distVal = metersToDisplayDistance(totalDistMeters, unitSystem)
     val distText = String.format(Locale.US, "%.1f", distVal)
     val distUnit = if (isMetric) "KM" else "MI"
 
-    val elevVal = if (isMetric) totalElevationMeters.toInt() else (totalElevationMeters * METERS_TO_FEET).toInt()
+    val elevVal = metersToDisplayElevation(totalElevationMeters, unitSystem).toInt()
     val elevUnit = if (isMetric) "m" else "ft"
 
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -468,16 +468,12 @@ private fun ExpressiveRideListCard(
     )
 
     val isMetric = unitSystem == UnitSystem.METRIC
-    val distVal = (ride.distanceMeters / METERS_PER_KM) * if (isMetric) 1.0 else KM_TO_MILES
+    val distVal = metersToDisplayDistance(ride.distanceMeters, unitSystem)
     val distText = String.format(Locale.US, "%.1f", distVal)
     val distUnit = if (isMetric) "KM" else "MI"
-    val speedVal = if (isMetric) ride.avgSpeedKmh else ride.avgSpeedKmh * KM_TO_MILES.toFloat()
+    val speedVal = kmhToDisplaySpeed(ride.avgSpeedKmh, unitSystem)
     val speedText = String.format(Locale.US, "%.1f %s", speedVal, if (isMetric) "km/h" else "mph")
-    val elevVal = if (isMetric) {
-        ride.elevationGainMeters.toInt()
-    } else {
-        (ride.elevationGainMeters * METERS_TO_FEET).toInt()
-    }
+    val elevVal = metersToDisplayElevation(ride.elevationGainMeters, unitSystem).toInt()
     val elevText = "+$elevVal ${if (isMetric) "m" else "ft"}"
     val formattedDate = remember(ride.startTimeEpochMs) {
         SimpleDateFormat("EEE, MMM d • h:mm a", Locale.getDefault()).format(Date(ride.startTimeEpochMs))

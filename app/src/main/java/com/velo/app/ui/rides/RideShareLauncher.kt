@@ -15,11 +15,11 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import com.velo.app.model.CompletedRide
-import com.velo.app.model.KM_TO_MILES
-import com.velo.app.model.METERS_PER_KM
-import com.velo.app.model.METERS_TO_FEET
 import com.velo.app.model.ShareableRideFile
 import com.velo.app.model.UnitSystem
+import com.velo.app.model.kmhToDisplaySpeed
+import com.velo.app.model.metersToDisplayDistance
+import com.velo.app.model.metersToDisplayElevation
 import java.io.IOException
 import java.util.Locale
 
@@ -148,16 +148,11 @@ object RideShareLauncher {
 
     internal fun buildShareSummaryText(ride: CompletedRide, unitSystem: UnitSystem): String {
         val isMetric = unitSystem == UnitSystem.METRIC
-        val rawDistKm = ride.distanceMeters / METERS_PER_KM
-        val distValue = if (isMetric) rawDistKm else rawDistKm * KM_TO_MILES
+        val distValue = metersToDisplayDistance(ride.distanceMeters, unitSystem)
         val distUnit = if (isMetric) "km" else "mi"
-        val avgSpeedValue = if (isMetric) ride.avgSpeedKmh else ride.avgSpeedKmh * KM_TO_MILES.toFloat()
+        val avgSpeedValue = kmhToDisplaySpeed(ride.avgSpeedKmh, unitSystem)
         val speedUnit = if (isMetric) "km/h" else "mph"
-        val elevValue = if (isMetric) {
-            ride.elevationGainMeters.toInt()
-        } else {
-            (ride.elevationGainMeters * METERS_TO_FEET).toInt()
-        }
+        val elevValue = metersToDisplayElevation(ride.elevationGainMeters, unitSystem).toInt()
         val elevUnit = if (isMetric) "m" else "ft"
 
         val durationFormatted = formatDuration(ride.durationSeconds)

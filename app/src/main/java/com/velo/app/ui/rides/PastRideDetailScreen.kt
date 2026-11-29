@@ -67,9 +67,9 @@ import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.ui.components.SingleSelectButtonGroup
 import com.velo.app.ui.map.VeloMapLibreCanvas
 import com.velo.app.ui.navigation.ElevationProfileCanvas
-import com.velo.app.model.KM_TO_MILES
-import com.velo.app.model.METERS_PER_KM
-import com.velo.app.model.METERS_TO_FEET
+import com.velo.app.model.kmhToDisplaySpeed
+import com.velo.app.model.metersToDisplayDistance
+import com.velo.app.model.metersToDisplayElevation
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import com.velo.app.viewmodel.PastRideDetailState
@@ -221,15 +221,11 @@ private fun PastRideDetailContent(
     val speedUnit = if (isMetric) "KM/H" else "MPH"
     val elevUnit = if (isMetric) "M" else "FT"
 
-    val distVal = (ride.distanceMeters / METERS_PER_KM) * if (isMetric) 1.0 else KM_TO_MILES
+    val distVal = metersToDisplayDistance(ride.distanceMeters, unitSystem)
     val distStr = String.format(Locale.US, "%.2f", distStrValue(distVal))
-    val avgSpdVal = if (isMetric) ride.avgSpeedKmh else ride.avgSpeedKmh * KM_TO_MILES.toFloat()
-    val maxSpdVal = if (isMetric) ride.maxSpeedKmh else ride.maxSpeedKmh * KM_TO_MILES.toFloat()
-    val elevVal = if (isMetric) {
-        ride.elevationGainMeters.toInt()
-    } else {
-        (ride.elevationGainMeters * METERS_TO_FEET).toInt()
-    }
+    val avgSpdVal = kmhToDisplaySpeed(ride.avgSpeedKmh, unitSystem)
+    val maxSpdVal = kmhToDisplaySpeed(ride.maxSpeedKmh, unitSystem)
+    val elevVal = metersToDisplayElevation(ride.elevationGainMeters, unitSystem).toInt()
 
     val dateTimeSpan = remember(ride.startTimeEpochMs, ride.endTimeEpochMs) {
         val dateFmt = SimpleDateFormat("EEEE, MMM d", Locale.getDefault())
@@ -745,8 +741,7 @@ private fun TelemetryChartsCard(
             TelemetryStreamTab.SPEED -> {
                 val converted = remember(ride.speedSamples, isMetric) {
                     ride.speedSamples.map {
-                        val v = if (isMetric) it.value else it.value * KM_TO_MILES.toFloat()
-                        TimedSample(it.timestampEpochMs, v)
+                        TimedSample(it.timestampEpochMs, kmhToDisplaySpeed(it.value, unitSystem))
                     }
                 }
                 RideTelemetryChartCanvas(
