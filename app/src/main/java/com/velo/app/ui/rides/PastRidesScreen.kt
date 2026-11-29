@@ -608,6 +608,8 @@ private fun RouteSparklineBadge(
     hasGpsTrack: Boolean,
     points: List<NormalizedPoint>
 ) {
+    if (!hasGpsTrack || points.size < 2) return
+
     val trackColor = MaterialTheme.colorScheme.primary
     val endpointColor = Color(0xFF4ADE80)
 
@@ -619,42 +621,33 @@ private fun RouteSparklineBadge(
             .padding(7.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (hasGpsTrack && points.size >= 2) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val path = Path().apply {
-                    moveTo(points[0].x * w, points[0].y * h)
-                    for (i in 1 until points.size) {
-                        lineTo(points[i].x * w, points[i].y * h)
-                    }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val path = Path().apply {
+                moveTo(points[0].x * w, points[0].y * h)
+                for (i in 1 until points.size) {
+                    lineTo(points[i].x * w, points[i].y * h)
                 }
-                drawPath(
-                    path = path,
-                    color = trackColor,
-                    style = Stroke(
-                        width = 2.2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
-                )
-                drawCircle(
-                    color = endpointColor,
-                    radius = 2.5.dp.toPx(),
-                    center = Offset(points.first().x * w, points.first().y * h)
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = 2.5.dp.toPx(),
-                    center = Offset(points.last().x * w, points.last().y * h)
-                )
             }
-        } else {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.DirectionsBike,
-                contentDescription = "Indoor Ride",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
+            drawPath(
+                path = path,
+                color = trackColor,
+                style = Stroke(
+                    width = 2.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+            drawCircle(
+                color = endpointColor,
+                radius = 2.5.dp.toPx(),
+                center = Offset(points.first().x * w, points.first().y * h)
+            )
+            drawCircle(
+                color = Color.White,
+                radius = 2.5.dp.toPx(),
+                center = Offset(points.last().x * w, points.last().y * h)
             )
         }
     }

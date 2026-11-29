@@ -92,4 +92,17 @@ class CompletedRideTrackingTest {
         assertEquals(RideStatus.IDLE, repository.rideStatus.value)
         assertNull("lastCompletedRide should be reset to null after resetRide", repository.lastCompletedRide.value)
     }
+
+    @Test
+    fun testImmediateFinishInSimulatorStillRecordsGpxTrackPoints() {
+        repository.startRide(useSimulator = true)
+        repository.finishRide()
+
+        val completed = repository.lastCompletedRide.value
+        assertNotNull(completed)
+        assertTrue(
+            "Simulated ride should always record at least 2 location points for GPX/mini-map",
+            (completed?.locationPoints?.size ?: 0) >= 2
+        )
+    }
 }
