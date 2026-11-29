@@ -147,16 +147,17 @@ fun RideTelemetryChartCanvas(
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val initialFraction = (down.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                             scrubIndex = findClosestSampleIndex(downsampled, initialFraction)
-                            while (true) {
+                            var active = true
+                            while (active) {
                                 val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull() ?: break
-                                if (!change.pressed) {
-                                    scrubIndex = null
-                                    break
+                                val change = event.changes.firstOrNull()
+                                if (change == null || !change.pressed) {
+                                    active = false
+                                } else {
+                                    change.consume()
+                                    val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    scrubIndex = findClosestSampleIndex(downsampled, fraction)
                                 }
-                                change.consume()
-                                val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                scrubIndex = findClosestSampleIndex(downsampled, fraction)
                             }
                             scrubIndex = null
                         }

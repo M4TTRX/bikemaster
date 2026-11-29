@@ -78,8 +78,6 @@ import com.velo.app.model.kmhToDisplaySpeed
 import com.velo.app.model.metersToDisplayDistance
 import com.velo.app.model.metersToDisplayElevation
 import com.velo.app.ui.map.VeloMapLibreCanvas
-import com.velo.app.ui.map.VeloMapLibreCanvas
->>>>>>> c00ee83 (feat(rides): show all telemetry graphs with scrubbing, HR zone legend, and fullscreen)
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import com.velo.app.viewmodel.PastRideDetailState
