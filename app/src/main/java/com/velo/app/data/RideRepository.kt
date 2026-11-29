@@ -1169,7 +1169,6 @@ internal fun deriveTimeOfDayPeriod(startTimeEpochMs: Long): String {
 internal fun deriveTimeOfDayRideTitle(startTimeEpochMs: Long): String =
     "${deriveTimeOfDayPeriod(startTimeEpochMs)} Ride"
 
-@Suppress("MagicNumber")
 internal fun deriveSmartRideTitle(
     startTimeEpochMs: Long,
     distanceMeters: Double,
