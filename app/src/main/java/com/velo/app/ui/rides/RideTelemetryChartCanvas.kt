@@ -1,23 +1,39 @@
-@file:Suppress("MagicNumber", "LongMethod", "FunctionNaming", "LongParameterList")
+@file:Suppress("MagicNumber", "LongMethod", "FunctionNaming", "LongParameterList", "CyclomaticComplexMethod")
 
 package com.velo.app.ui.rides
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,14 +44,22 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.velo.app.model.HeartRateZone
 import com.velo.app.model.TimedSample
 import com.velo.app.ui.theme.getRobotoFlexFont
+import com.velo.app.ui.util.performAppClickHaptic
 import java.util.Locale
 
 private const val MAX_RENDER_POINTS = 160
+private const val DEFAULT_CHART_HEIGHT_DP = 168
 
 @Composable
 fun RideTelemetryChartCanvas(
@@ -43,13 +67,15 @@ fun RideTelemetryChartCanvas(
     lineColor: Color,
     unit: String,
     modifier: Modifier = Modifier,
-    decimals: Int = 1
+    decimals: Int = 1,
+    chartHeight: Dp = DEFAULT_CHART_HEIGHT_DP.dp,
+    expandChart: Boolean = false
 ) {
     if (samples.size < 2) {
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .height(120.dp),
+                .height(chartHeight),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -74,17 +100,69 @@ fun RideTelemetryChartCanvas(
     val endTs = downsampled.last().timestampEpochMs
     val timeSpan = (endTs - startTs).coerceAtLeast(1L).toFloat()
     val guideColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+
+    var scrubIndex by remember(downsampled) { mutableStateOf<Int?>(null) }
+    val scrubbedSample = scrubIndex?.let { downsampled.getOrNull(it) }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
+        val readoutText = if (scrubbedSample != null) {
+            val elapsedSec = ((scrubbedSample.timestampEpochMs - startTs) / 1000L).coerceAtLeast(0L)
+            "${formatChartValue(scrubbedSample.value, decimals, unit)} • ${formatElapsedSeconds(elapsedSec)}"
+        } else {
+            "Drag on chart to inspect"
+        }
+        Text(
+            text = readoutText,
+            color = if (scrubbedSample != null) lineColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 14.sp,
+            style = TextStyle(
+                fontFamily = getRobotoFlexFont(width = 92f, weight = 650),
+                fontFeatureSettings = "tnum"
+            ),
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        val chartBoxModifier = if (expandChart) {
+            Modifier
                 .fillMaxWidth()
-                .height(116.dp)
+                .weight(1f)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .height(chartHeight)
+        }
+
+        Box(
+            modifier = chartBoxModifier
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .padding(horizontal = 10.dp, vertical = 10.dp)
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(downsampled) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val initialFraction = (down.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            scrubIndex = findClosestSampleIndex(downsampled, initialFraction)
+                            var active = true
+                            while (active) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull()
+                                if (change == null || !change.pressed) {
+                                    active = false
+                                } else {
+                                    change.consume()
+                                    val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    scrubIndex = findClosestSampleIndex(downsampled, fraction)
+                                }
+                            }
+                            scrubIndex = null
+                        }
+                    }
+            ) {
                 val w = size.width
                 val h = size.height
                 val padY = 6.dp.toPx()
@@ -144,6 +222,27 @@ fun RideTelemetryChartCanvas(
                         join = StrokeJoin.Round
                     )
                 )
+
+                if (scrubbedSample != null) {
+                    val sx = xFor(scrubbedSample.timestampEpochMs)
+                    val sy = yFor(scrubbedSample.value)
+                    drawLine(
+                        color = onSurfaceColor.copy(alpha = 0.65f),
+                        start = Offset(sx, 0f),
+                        end = Offset(sx, h),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                    drawCircle(
+                        color = onSurfaceColor,
+                        radius = 5.dp.toPx(),
+                        center = Offset(sx, sy)
+                    )
+                    drawCircle(
+                        color = lineColor,
+                        radius = 3.dp.toPx(),
+                        center = Offset(sx, sy)
+                    )
+                }
             }
         }
 
@@ -151,22 +250,55 @@ fun RideTelemetryChartCanvas(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ChartStatPill(
                 label = "MIN",
-                value = formatChartValue(minValue, decimals, unit)
+                value = formatChartValue(minValue, decimals, unit),
+                modifier = Modifier.weight(1f)
             )
             ChartStatPill(
                 label = "AVG",
                 value = formatChartValue(avgValue, decimals, unit),
-                accentColor = lineColor
+                accentColor = lineColor,
+                modifier = Modifier.weight(1f)
             )
             ChartStatPill(
                 label = "MAX",
-                value = formatChartValue(maxValue, decimals, unit)
+                value = formatChartValue(maxValue, decimals, unit),
+                modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+internal fun findClosestSampleIndex(samples: List<TimedSample<Float>>, fraction: Float): Int {
+    if (samples.size <= 1) return 0
+    val clamped = fraction.coerceIn(0f, 1f)
+    val startTs = samples.first().timestampEpochMs
+    val endTs = samples.last().timestampEpochMs
+    val span = (endTs - startTs).coerceAtLeast(1L)
+    val targetTs = startTs + (span * clamped).toLong()
+    var bestIdx = 0
+    var bestDiff = Long.MAX_VALUE
+    for (i in samples.indices) {
+        val diff = kotlin.math.abs(samples[i].timestampEpochMs - targetTs)
+        if (diff < bestDiff) {
+            bestDiff = diff
+            bestIdx = i
+        }
+    }
+    return bestIdx
+}
+
+private fun formatElapsedSeconds(totalSeconds: Long): String {
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
     }
 }
 
@@ -174,20 +306,23 @@ fun RideTelemetryChartCanvas(
 private fun ChartStatPill(
     label: String,
     value: String,
+    modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
-    Row(
-        modifier = Modifier
+    Column(
+        modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
+            maxLines = 1,
+            softWrap = false,
             fontFamily = getRobotoFlexFont(width = 88f, weight = 700),
             letterSpacing = 0.4.sp
         )
@@ -195,8 +330,10 @@ private fun ChartStatPill(
             text = value,
             color = accentColor,
             fontSize = 15.sp,
+            maxLines = 1,
+            softWrap = false,
             style = TextStyle(
-                fontFamily = getRobotoFlexFont(width = 88f, weight = 700),
+                fontFamily = getRobotoFlexFont(width = 85f, weight = 700),
                 fontFeatureSettings = "tnum"
             )
         )
@@ -220,5 +357,119 @@ private fun downsampleTimedSamples(
     return List(maxPoints) { i ->
         val idx = ((i.toDouble() / (maxPoints - 1)) * (samples.size - 1)).toInt()
         samples[idx]
+    }
+}
+
+@Composable
+fun HeartRateZoneLegendRow(modifier: Modifier = Modifier) {
+    val z1Label = "<=${HeartRateZone.WARMUP_MAX_BPM}"
+    val z2Label = "${HeartRateZone.WARMUP_MAX_BPM + 1}–${HeartRateZone.AEROBIC_MAX_BPM}"
+    val z3Label = "${HeartRateZone.AEROBIC_MAX_BPM + 1}–${HeartRateZone.CARDIO_MAX_BPM}"
+    val z4Label = "${HeartRateZone.CARDIO_MAX_BPM + 1}+"
+    val zones = listOf(
+        Triple("Z1 ${HeartRateZone.WARMUP.title}", z1Label, Color(0xFF38BDF8)),
+        Triple("Z2 ${HeartRateZone.AEROBIC.title}", z2Label, Color(0xFF22C55E)),
+        Triple("Z3 ${HeartRateZone.CARDIO.title}", z3Label, Color(0xFFF97316)),
+        Triple("Z4 ${HeartRateZone.PEAK.title}", z4Label, Color(0xFFEF4444))
+    )
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        zones.forEach { (name, range, color) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                )
+                Text(
+                    text = "$name ($range)",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    fontFamily = getRobotoFlexFont(width = 92f, weight = 550)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun FullScreenChartDialog(
+    title: String,
+    samples: List<TimedSample<Float>>,
+    lineColor: Color,
+    unit: String,
+    decimals: Int,
+    showHrZonesLegend: Boolean,
+    onDismiss: () -> Unit
+) {
+    val view = LocalView.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 22.sp,
+                    fontFamily = getRobotoFlexFont(width = 90f, weight = 750)
+                )
+                FilledTonalIconButton(
+                    onClick = {
+                        view.performAppClickHaptic()
+                        onDismiss()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close full screen chart"
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            RideTelemetryChartCanvas(
+                samples = samples,
+                lineColor = lineColor,
+                unit = unit,
+                decimals = decimals,
+                expandChart = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
+
+            if (showHrZonesLegend) {
+                Spacer(modifier = Modifier.height(12.dp))
+                HeartRateZoneLegendRow()
+            }
+        }
     }
 }
