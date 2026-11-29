@@ -546,10 +546,12 @@ private fun ExpressiveRideListCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                RouteSparklineBadge(
-                    hasGpsTrack = ride.hasGpsTrack,
-                    points = ride.sparklinePoints
-                )
+                if (ride.hasGpsTrack && ride.sparklinePoints.size >= 2) {
+                    RouteSparklineBadge(
+                        hasGpsTrack = ride.hasGpsTrack,
+                        points = ride.sparklinePoints
+                    )
+                }
 
                 FilledTonalIconButton(
                     onClick = {
