@@ -691,7 +691,7 @@ private fun TelemetryChartsCard(
 ) {
     val view = LocalView.current
     val isMetric = unitSystem == UnitSystem.METRIC
-    val primaryColor = MaterialTheme.colorScheme.onSurface
+    val neutralLineColor = MaterialTheme.colorScheme.onSurface
 
     val elevationSamples = remember(route, ride.startTimeEpochMs, ride.durationSeconds, isMetric) {
         val pts = route?.points?.filter { it.elevationMeters != null }.orEmpty()
@@ -729,7 +729,7 @@ private fun TelemetryChartsCard(
         powerSamples,
         cadenceSamples,
         isMetric,
-        primaryColor
+        neutralLineColor
     ) {
         buildList {
             if (elevationSamples.size >= 2) {
@@ -737,7 +737,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "ELEVATION",
                         samples = elevationSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = if (isMetric) "m" else "ft",
                         decimals = 0
                     )
@@ -748,7 +748,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "SPEED",
                         samples = speedSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = if (isMetric) "km/h" else "mph",
                         decimals = 1
                     )
@@ -771,7 +771,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "POWER",
                         samples = powerSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = "W",
                         decimals = 0
                     )
@@ -782,7 +782,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "CADENCE",
                         samples = cadenceSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = "rpm",
                         decimals = 0
                     )
