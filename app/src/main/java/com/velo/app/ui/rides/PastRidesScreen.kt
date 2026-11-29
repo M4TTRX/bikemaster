@@ -38,9 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
@@ -75,7 +72,6 @@ import androidx.compose.ui.unit.sp
 import com.velo.app.model.NormalizedPoint
 import com.velo.app.model.PastRideSummary
 import com.velo.app.model.UnitSystem
-import com.velo.app.model.kmhToDisplaySpeed
 import com.velo.app.model.metersToDisplayDistance
 import com.velo.app.model.metersToDisplayElevation
 import com.velo.app.ui.theme.getRobotoFlexFont
@@ -139,8 +135,7 @@ fun PastRidesPage(
                     rides = rides,
                     unitSystem = unitSystem,
                     onBackToDashboard = onBackToDashboard,
-                    onRideClick = onSelectRide,
-                    onShareClick = onShareRide
+                    onRideClick = onSelectRide
                 )
             }
             is PastRideDetailState.Loading,
@@ -165,7 +160,6 @@ fun PastRidesListScreen(
     unitSystem: UnitSystem,
     onBackToDashboard: () -> Unit,
     onRideClick: (String) -> Unit,
-    onShareClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -280,8 +274,7 @@ fun PastRidesListScreen(
                                 unitSystem = unitSystem,
                                 isFirstInGroup = entry.isFirstInGroup,
                                 isLastInGroup = entry.isLastInGroup,
-                                onClick = { onRideClick(entry.ride.id) },
-                                onShareClick = { onShareClick(entry.ride.id) }
+                                onClick = { onRideClick(entry.ride.id) }
                             )
                         }
                     }
@@ -434,8 +427,7 @@ private fun ExpressiveRideListCard(
     unitSystem: UnitSystem,
     isFirstInGroup: Boolean,
     isLastInGroup: Boolean,
-    onClick: () -> Unit,
-    onShareClick: () -> Unit
+    onClick: () -> Unit
 ) {
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -471,13 +463,8 @@ private fun ExpressiveRideListCard(
     val distVal = metersToDisplayDistance(ride.distanceMeters, unitSystem)
     val distText = String.format(Locale.US, "%.1f", distVal)
     val distUnit = if (isMetric) "KM" else "MI"
-    val speedVal = kmhToDisplaySpeed(ride.avgSpeedKmh, unitSystem)
-    val speedText = String.format(Locale.US, "%.1f %s", speedVal, if (isMetric) "km/h" else "mph")
     val elevVal = metersToDisplayElevation(ride.elevationGainMeters, unitSystem).toInt()
     val elevText = "+$elevVal ${if (isMetric) "m" else "ft"}"
-    val formattedDate = remember(ride.startTimeEpochMs) {
-        SimpleDateFormat("EEE, MMM d • h:mm a", Locale.getDefault()).format(Date(ride.startTimeEpochMs))
-    }
 
     Column(
         modifier = Modifier
@@ -509,13 +496,6 @@ private fun ExpressiveRideListCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = formattedDate,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    fontFamily = getRobotoFlexFont(width = 95f, weight = 450)
-                )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -540,37 +520,12 @@ private fun ExpressiveRideListCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (ride.hasGpsTrack && ride.sparklinePoints.size >= 2) {
-                    RouteSparklineBadge(
-                        hasGpsTrack = ride.hasGpsTrack,
-                        points = ride.sparklinePoints
-                    )
-                }
-
-                FilledTonalIconButton(
-                    onClick = {
-                        view.performAppClickHaptic()
-                        onShareClick()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = "Share ${ride.title}",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+            if (ride.hasGpsTrack && ride.sparklinePoints.size >= 2) {
+                Spacer(modifier = Modifier.width(10.dp))
+                RouteSparklineBadge(
+                    hasGpsTrack = ride.hasGpsTrack,
+                    points = ride.sparklinePoints
+                )
             }
         }
 
@@ -586,21 +541,10 @@ private fun ExpressiveRideListCard(
                 text = formatCompactDuration(ride.durationSeconds)
             )
             CompactRideChip(
-                icon = Icons.Default.Speed,
-                text = speedText
-            )
-            CompactRideChip(
                 icon = Icons.Default.Terrain,
                 text = elevText,
                 tint = Color(0xFF4ADE80)
             )
-            ride.avgPowerWatts?.takeIf { it > 0 }?.let { watts ->
-                CompactRideChip(
-                    icon = Icons.Default.Bolt,
-                    text = "${watts}W",
-                    tint = Color(0xFFFACC15)
-                )
-            }
         }
     }
 }
