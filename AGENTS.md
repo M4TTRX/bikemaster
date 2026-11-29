@@ -56,6 +56,20 @@ These rules are strict, project-wide invariants. Automated agents must **never**
 | **Zero-Border Policy** | Never add border strokes (`Modifier.border(...)`) to dashboard buttons, cards, tiles, or pills. | Eliminates unnecessary luminous subpixels on OLED displays and prevents visual clutter. Tonal surface contrast must be used instead. |
 | **Thread-Safe Font Cache** | Roboto Flex variable font caching must use `ConcurrentHashMap`. | Avoids thread-safety hazards and race conditions during concurrent recompositions across UI elements. |
 
+### Invariant Enforcement Table
+
+| Rule | Enforced By |
+| :--- | :--- |
+| **Shared `applicationId`** | `BuildConfigInvariantTest.appAndWearShareIdenticalApplicationId` |
+| **Zero-Border Policy** | `UiInvariantsTest.zeroBorderPolicyInHandheldUi` |
+| **14.sp Minimum Typography Floor** | `TypographyAccessibilityTest` |
+| **Lifecycle-Aware State Collection** | `UiInvariantsTest.lifecycleAwareStateCollectionOnly` |
+| **Thread-Safe Font Cache** | `UiInvariantsTest.variableFontsUseThreadSafeCache` |
+| **Single Unit-Conversion Constants** | `UiInvariantsTest.unitConversionConstantsLiveInRideConstants` |
+| **Android Manifest & Wear Permissions** | `PermissionsManifestTest` |
+| **Backup & Paired-Device Exclusion Rules** | `BackupRulesTest` |
+| **Static Analysis & Lint** | `./gradlew detekt lintDebug` (CI) |
+
 ### Invariants: Do's and Don'ts
 
 #### Application Identity & Build Configuration

@@ -18,6 +18,7 @@ import androidx.health.connect.client.units.Power
 import androidx.health.connect.client.units.Velocity
 import com.velo.app.model.CompletedRide
 import com.velo.app.model.HealthConnectConfig
+import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.time.ZoneId
 
@@ -73,6 +74,8 @@ class HealthConnectManager(private val context: Context) {
                 val client = HealthConnectClient.getOrCreate(context)
                 val granted = client.permissionController.getGrantedPermissions()
                 granted.containsAll(required)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error checking granted Health Connect permissions", e)
                 false
@@ -111,6 +114,8 @@ class HealthConnectManager(private val context: Context) {
                     )
                     Result.success(Unit)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to upload ride to Health Connect", e)
                 Result.failure(e)

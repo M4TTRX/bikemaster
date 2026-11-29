@@ -72,6 +72,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velo.app.model.KM_TO_MILES
+import com.velo.app.model.METERS_PER_KM
+import com.velo.app.model.METERS_TO_FEET
 import com.velo.app.model.NormalizedPoint
 import com.velo.app.model.PastRideSummary
 import com.velo.app.model.UnitSystem
@@ -81,10 +84,6 @@ import com.velo.app.viewmodel.PastRideDetailState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private const val METERS_PER_KM = 1000.0
-private const val KM_TO_MILES = 0.621371
-private const val METERS_TO_FEET = 3.28084f
 
 private sealed interface PastRideListEntry {
     data class MonthHeader(val label: String) : PastRideListEntry

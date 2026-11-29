@@ -28,6 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import com.velo.app.model.kmhToDisplaySpeed
+import com.velo.app.model.metersToDisplayDistance
+import com.velo.app.model.metersToDisplayElevation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -312,7 +315,7 @@ private fun formatMetric(
     val isMetric = unitSystem == UnitSystem.METRIC
     return when (metricType) {
         MetricType.SPEED -> {
-            val speed = if (isMetric) telemetry.speedKmh else telemetry.speedKmh * 0.621371f
+            val speed = kmhToDisplaySpeed(telemetry.speedKmh, unitSystem)
             val formatted = String.format(Locale.US, "%.1f", speed)
             val unit = if (isMetric) "km/h" else "mph"
             Pair(formatted, unit)
@@ -334,7 +337,7 @@ private fun formatMetric(
             Pair(formatted, "W")
         }
         MetricType.DISTANCE -> {
-            val dist = if (isMetric) telemetry.distanceMeters / 1000.0 else (telemetry.distanceMeters / 1000.0) * 0.621371
+            val dist = metersToDisplayDistance(telemetry.distanceMeters, unitSystem)
             val formatted = String.format(Locale.US, "%.1f", dist)
             val unit = if (isMetric) "km" else "mi"
             Pair(formatted, unit)
@@ -351,12 +354,12 @@ private fun formatMetric(
             Pair(formatted, "")
         }
         MetricType.AVG_SPEED -> {
-            val avg = if (isMetric) telemetry.avgSpeedKmh else telemetry.avgSpeedKmh * 0.621371f
+            val avg = kmhToDisplaySpeed(telemetry.avgSpeedKmh, unitSystem)
             val formatted = String.format(Locale.US, "%.1f", avg)
             Pair(formatted, "avg")
         }
         MetricType.MAX_SPEED -> {
-            val max = if (isMetric) telemetry.maxSpeedKmh else telemetry.maxSpeedKmh * 0.621371f
+            val max = kmhToDisplaySpeed(telemetry.maxSpeedKmh, unitSystem)
             val formatted = String.format(Locale.US, "%.1f", max)
             Pair(formatted, "max")
         }
@@ -369,7 +372,7 @@ private fun formatMetric(
             Pair(formatted, "max W")
         }
         MetricType.ELEVATION -> {
-            val ele = if (isMetric) telemetry.elevationGainMeters.toInt() else (telemetry.elevationGainMeters * 3.28084f).toInt()
+            val ele = metersToDisplayElevation(telemetry.elevationGainMeters, unitSystem).toInt()
             val formatted = "+$ele"
             val unit = if (isMetric) "m" else "ft"
             Pair(formatted, unit)

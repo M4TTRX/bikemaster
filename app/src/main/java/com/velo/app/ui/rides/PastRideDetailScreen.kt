@@ -67,16 +67,15 @@ import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.ui.components.SingleSelectButtonGroup
 import com.velo.app.ui.map.VeloMapLibreCanvas
 import com.velo.app.ui.navigation.ElevationProfileCanvas
+import com.velo.app.model.KM_TO_MILES
+import com.velo.app.model.METERS_PER_KM
+import com.velo.app.model.METERS_TO_FEET
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import com.velo.app.viewmodel.PastRideDetailState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private const val METERS_PER_KM = 1000.0
-private const val KM_TO_MILES = 0.621371
-private const val METERS_TO_FEET = 3.28084f
 
 private enum class TelemetryStreamTab(val title: String) {
     ELEVATION("Elev"),

@@ -33,6 +33,9 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Terrain
+import com.velo.app.model.kmhToDisplaySpeed
+import com.velo.app.model.metersToDisplayDistance
+import com.velo.app.model.metersToDisplayElevation
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,23 +86,22 @@ fun RideSummaryScreen(
     val elevationUnit = if (isMetric) "M" else "FT"
 
     val distanceValue = if (ride != null) {
-        val rawDistKm = ride.distanceMeters / 1000.0
-        val dist = if (isMetric) rawDistKm else rawDistKm * 0.621371
+        val dist = metersToDisplayDistance(ride.distanceMeters, unitSystem)
         String.format(Locale.US, "%.2f", dist)
     } else "0.00"
 
     val avgSpeedValue = if (ride != null) {
-        val spd = if (isMetric) ride.avgSpeedKmh else ride.avgSpeedKmh * 0.621371f
+        val spd = kmhToDisplaySpeed(ride.avgSpeedKmh, unitSystem)
         String.format(Locale.US, "%.1f", spd)
     } else "0.0"
 
     val maxSpeedValue = if (ride != null) {
-        val spd = if (isMetric) ride.maxSpeedKmh else ride.maxSpeedKmh * 0.621371f
+        val spd = kmhToDisplaySpeed(ride.maxSpeedKmh, unitSystem)
         String.format(Locale.US, "%.1f", spd)
     } else "0.0"
 
     val elevationGainValue = if (ride != null) {
-        val elev = if (isMetric) ride.elevationGainMeters else ride.elevationGainMeters * 3.28084f
+        val elev = metersToDisplayElevation(ride.elevationGainMeters, unitSystem)
         String.format(Locale.US, "%.0f", elev)
     } else "0"
 
