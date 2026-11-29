@@ -84,6 +84,58 @@ class SmartRideTitleTest {
         assertEquals("Mont Royal Loop", completed?.title)
     }
 
+    @Test
+    fun testSmartRideTitleReflectsRideDistanceElevationAndSpeedAccurately() {
+        val saturdayMorning = Calendar.getInstance().apply {
+            set(Calendar.YEAR, 2026)
+            set(Calendar.MONTH, Calendar.NOVEMBER)
+            set(Calendar.DAY_OF_MONTH, 28) // Saturday
+            set(Calendar.HOUR_OF_DAY, 8)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val epicTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 95_000.0,
+            durationSeconds = 12_000L,
+            elevationGainMeters = 450f,
+            avgSpeedKmh = 28.5f
+        )
+        org.junit.Assert.assertTrue(
+            "Expected epic/long ride title, got: $epicTitle",
+            epicTitle.contains("Epic") || epicTitle.contains("Long") ||
+                epicTitle.contains("Endurance") || epicTitle.contains("Big")
+        )
+
+        val hillyTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 40_000.0,
+            durationSeconds = 5_400L,
+            elevationGainMeters = 1_200f,
+            avgSpeedKmh = 22f
+        )
+        org.junit.Assert.assertTrue(
+            "Expected climbing/hilly title, got: $hillyTitle",
+            hillyTitle.contains("Climbing") || hillyTitle.contains("Hilly") ||
+                hillyTitle.contains("Mountain") || hillyTitle.contains("Elevation")
+        )
+
+        val shortTitle = deriveSmartRideTitle(
+            startTimeEpochMs = saturdayMorning,
+            distanceMeters = 6_000.0,
+            durationSeconds = 900L,
+            elevationGainMeters = 30f,
+            avgSpeedKmh = 24f
+        )
+        org.junit.Assert.assertTrue(
+            "Expected short/quick/easy/brief title, got: $shortTitle",
+            shortTitle.contains("Short") || shortTitle.contains("Quick") ||
+                shortTitle.contains("Easy") || shortTitle.contains("Brief")
+        )
+    }
+
     private fun epochForHour(hourOfDay: Int): Long {
         return Calendar.getInstance().apply {
             set(Calendar.YEAR, 2026)

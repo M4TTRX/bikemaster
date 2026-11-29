@@ -932,7 +932,13 @@ class DefaultRideRepository(
         }
 
         val startTime = rideStartTimeEpochMs ?: (effectiveEndTime - activeDuration * 1000L)
-        val rideTitle = _activeRoute.value?.name ?: deriveTimeOfDayRideTitle(startTime)
+        val rideTitle = _activeRoute.value?.name ?: deriveSmartRideTitle(
+            startTimeEpochMs = startTime,
+            distanceMeters = totalDist,
+            durationSeconds = activeDuration,
+            elevationGainMeters = elev,
+            avgSpeedKmh = avgSpd
+        )
         if (isSim && locationPointsBuffer.size < 2) {
             simulatedGpsTick++
             recordSimulatedLocationPoint(effectiveEndTime, simData)
@@ -1140,16 +1146,73 @@ private const val AFTERNOON_START_HOUR = 14
 private const val AFTERNOON_END_HOUR = 17
 private const val EVENING_START_HOUR = 18
 private const val EVENING_END_HOUR = 21
+private const val EPIC_DISTANCE_METERS = 80_000.0
+private const val EPIC_DURATION_SECONDS = 10_800L
+private const val CLIMBY_ELEVATION_METERS = 800f
+private const val FAST_AVG_SPEED_KMH = 30f
+private const val SHORT_DISTANCE_METERS = 15_000.0
+private const val SHORT_DURATION_SECONDS = 2400L
 
-internal fun deriveTimeOfDayRideTitle(startTimeEpochMs: Long): String {
+internal fun deriveTimeOfDayPeriod(startTimeEpochMs: Long): String {
     val hour = Calendar.getInstance().apply {
         timeInMillis = startTimeEpochMs
     }.get(Calendar.HOUR_OF_DAY)
     return when (hour) {
-        in MORNING_START_HOUR..MORNING_END_HOUR -> "Morning Ride"
-        in LUNCH_START_HOUR..LUNCH_END_HOUR -> "Lunch Ride"
-        in AFTERNOON_START_HOUR..AFTERNOON_END_HOUR -> "Afternoon Ride"
-        in EVENING_START_HOUR..EVENING_END_HOUR -> "Evening Ride"
-        else -> "Night Ride"
+        in MORNING_START_HOUR..MORNING_END_HOUR -> "Morning"
+        in LUNCH_START_HOUR..LUNCH_END_HOUR -> "Lunch"
+        in AFTERNOON_START_HOUR..AFTERNOON_END_HOUR -> "Afternoon"
+        in EVENING_START_HOUR..EVENING_END_HOUR -> "Evening"
+        else -> "Night"
     }
+}
+
+internal fun deriveTimeOfDayRideTitle(startTimeEpochMs: Long): String =
+    "${deriveTimeOfDayPeriod(startTimeEpochMs)} Ride"
+
+@Suppress("MagicNumber")
+internal fun deriveSmartRideTitle(
+    startTimeEpochMs: Long,
+    distanceMeters: Double,
+    durationSeconds: Long,
+    elevationGainMeters: Float,
+    avgSpeedKmh: Float
+): String {
+    val cal = Calendar.getInstance().apply { timeInMillis = startTimeEpochMs }
+    val timeOfDay = deriveTimeOfDayPeriod(startTimeEpochMs)
+    val dayName = cal.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.US) ?: "Weekend"
+
+    val candidates = when {
+        distanceMeters >= EPIC_DISTANCE_METERS || durationSeconds >= EPIC_DURATION_SECONDS -> listOf(
+            "Epic $dayName Ride",
+            "Long $dayName $timeOfDay Spin",
+            "Endurance $timeOfDay Ride",
+            "Big $dayName Loop"
+        )
+        elevationGainMeters >= CLIMBY_ELEVATION_METERS -> listOf(
+            "Climbing $dayName Ride",
+            "Hilly $timeOfDay Session",
+            "$dayName Mountain Spin",
+            "Elevation $timeOfDay Ride"
+        )
+        avgSpeedKmh >= FAST_AVG_SPEED_KMH && distanceMeters >= SHORT_DISTANCE_METERS -> listOf(
+            "Fast $dayName $timeOfDay Ride",
+            "Tempo $timeOfDay Spin",
+            "Brisk $dayName Cruise"
+        )
+        distanceMeters < SHORT_DISTANCE_METERS && durationSeconds < SHORT_DURATION_SECONDS -> listOf(
+            "Short $timeOfDay Ride",
+            "Quick $dayName Spin",
+            "Easy $dayName $timeOfDay Roll",
+            "Brief $timeOfDay Loop"
+        )
+        else -> listOf(
+            "$dayName $timeOfDay Ride",
+            "Steady $timeOfDay Spin",
+            "$dayName $timeOfDay Cruise",
+            "$timeOfDay Road Spin"
+        )
+    }
+
+    val index = kotlin.random.Random(startTimeEpochMs).nextInt(candidates.size)
+    return candidates[index]
 }
