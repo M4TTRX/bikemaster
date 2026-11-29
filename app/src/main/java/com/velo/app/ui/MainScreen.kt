@@ -190,6 +190,18 @@ fun MainScreen(
         }
     }
 
+    val isRideActive = isRideNavigationLocked(rideStatus)
+    LaunchedEffect(isRideActive) {
+        if (isRideActive) {
+            isDashboardPairingDialogOpen = false
+            onDismissPastRideShare()
+            onClosePastRideDetail()
+            if (pagerState.currentPage != CockpitPage.DASHBOARD.ordinal) {
+                pagerState.scrollToPage(CockpitPage.DASHBOARD.ordinal)
+            }
+        }
+    }
+
     BackHandler(
         enabled = pastRideDetailState !is PastRideDetailState.Closed ||
             pagerState.currentPage != CockpitPage.DASHBOARD.ordinal
@@ -214,7 +226,7 @@ fun MainScreen(
 
     HorizontalPager(
         state = pagerState,
-        userScrollEnabled = previewRoute == null && pastRideDetailState is PastRideDetailState.Closed,
+        userScrollEnabled = !isRideActive && previewRoute == null && pastRideDetailState is PastRideDetailState.Closed,
         modifier = modifier
             .fillMaxSize()
             .background(mainBackgroundColor)
@@ -327,3 +339,6 @@ fun MainScreen(
         }
     }
 }
+
+internal fun isRideNavigationLocked(rideStatus: RideStatus): Boolean =
+    rideStatus == RideStatus.RECORDING || rideStatus == RideStatus.PAUSED
