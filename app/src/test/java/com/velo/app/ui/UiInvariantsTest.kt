@@ -23,7 +23,7 @@ class UiInvariantsTest {
 
     @Test
     fun zeroBorderPolicyInHandheldUi() {
-        val borderCallRegex = Regex("""(?:Modifier|\s|\.)\.border\s*\(""")
+        val borderCallRegex = Regex("""\.border\s*\(""")
         val violations = mutableListOf<String>()
 
         kotlinFilesUnder("app/src/main/java/com/velo/app/ui").forEach { file ->
@@ -85,7 +85,7 @@ class UiInvariantsTest {
             .filter { it.name !in allowedFiles }
             .forEach { file ->
                 file.readLines().forEachIndexed { index, line ->
-                    if (directRobotoFlexRegex.containsMatchIn(line)) {
+                    if (!line.trimStart().startsWith("//") && directRobotoFlexRegex.containsMatchIn(line)) {
                         violations += "${file.name}:${index + 1}: " +
                             "call getRobotoFlexFont() instead of Font(R.font.roboto_flex)"
                     }
