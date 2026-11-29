@@ -407,7 +407,7 @@ private fun LogbookHeroCluster(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "+$elevVal $elevUnit",
-                        color = Color(0xFF4ADE80),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 20.sp,
                         style = TextStyle(
                             fontFamily = getRobotoFlexFont(width = 80f, weight = 700),
@@ -542,8 +542,7 @@ private fun ExpressiveRideListCard(
             )
             CompactRideChip(
                 icon = Icons.Default.Terrain,
-                text = elevText,
-                tint = Color(0xFF4ADE80)
+                text = elevText
             )
         }
     }
@@ -556,8 +555,8 @@ private fun RouteSparklineBadge(
 ) {
     if (!hasGpsTrack || points.size < 2) return
 
-    val trackColor = MaterialTheme.colorScheme.primary
-    val endpointColor = Color(0xFF4ADE80)
+    val trackColor = MaterialTheme.colorScheme.onSurface
+    val endpointColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = Modifier

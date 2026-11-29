@@ -366,7 +366,7 @@ fun RideSummaryScreen(
                             label = "ELEV GAIN",
                             value = elevationGainValue,
                             unit = elevationUnit,
-                            accentColor = Color(0xFF4ADE80),
+                            accentColor = Color.White,
                             icon = Icons.Default.Terrain
                         )
 
@@ -376,7 +376,7 @@ fun RideSummaryScreen(
                             label = "AVG CADENCE",
                             value = cadText,
                             unit = if (ride?.avgCadenceRpm != null) "RPM" else "",
-                            accentColor = Color(0xFF2DD4BF)
+                            accentColor = Color.White
                         )
 
                         // Power
@@ -385,7 +385,7 @@ fun RideSummaryScreen(
                             label = "AVG POWER",
                             value = powText,
                             unit = if (ride?.avgPowerWatts != null) "W" else "",
-                            accentColor = Color(0xFFFACC15)
+                            accentColor = Color.White
                         )
                     }
 
@@ -402,7 +402,7 @@ fun RideSummaryScreen(
                             )
                             Text(
                                 text = "${ride.maxPowerWatts} W",
-                                color = Color(0xFFFACC15),
+                                color = Color.White,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
