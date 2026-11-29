@@ -9,6 +9,7 @@ package com.velo.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -151,8 +152,8 @@ fun SpeedDisplay(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMedium
                     )
-                ) + expandHorizontally(),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f) + shrinkHorizontally()
+                ) + expandHorizontally(clip = false),
+                exit = fadeOut() + scaleOut(targetScale = 0.8f) + shrinkHorizontally(clip = false)
             ) {
                 AnimatedDigit(
                     digit = hundredsDigit ?: lastHundredsDigit,
@@ -169,8 +170,8 @@ fun SpeedDisplay(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMedium
                     )
-                ) + expandHorizontally(),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f) + shrinkHorizontally()
+                ) + expandHorizontally(clip = false),
+                exit = fadeOut() + scaleOut(targetScale = 0.8f) + shrinkHorizontally(clip = false)
             ) {
                 AnimatedDigit(
                     digit = tensDigit ?: lastTensDigit,
@@ -244,7 +245,7 @@ private fun AnimatedDigit(
                         animationSpec = spring(stiffness = Spring.StiffnessMedium),
                         targetOffsetY = { -it / 2 }
                     ) + fadeOut() + scaleOut(targetScale = 0.82f)
-                )
+                ) using SizeTransform(clip = false)
             } else {
                 (slideInVertically(
                     animationSpec = spring(
@@ -263,7 +264,7 @@ private fun AnimatedDigit(
                         animationSpec = spring(stiffness = Spring.StiffnessMedium),
                         targetOffsetY = { it / 2 }
                     ) + fadeOut() + scaleOut(targetScale = 0.82f)
-                )
+                ) using SizeTransform(clip = false)
             }
         },
         contentAlignment = Alignment.Center,
@@ -276,7 +277,9 @@ private fun AnimatedDigit(
             fontSize = fontSize,
             fontFamily = BarlowCondensedSpeedFontFamily,
             lineHeight = fontSize,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 3.dp)
         )
     }
 }
