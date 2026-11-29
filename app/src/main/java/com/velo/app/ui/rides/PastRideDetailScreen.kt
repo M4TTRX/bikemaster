@@ -473,7 +473,7 @@ private fun PastRideDetailContent(
                             Icon(
                                 imageVector = Icons.Default.Terrain,
                                 contentDescription = null,
-                                tint = Color(0xFF4ADE80),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -481,7 +481,7 @@ private fun PastRideDetailContent(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "+$elevVal",
-                                color = Color(0xFF4ADE80),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 26.sp,
                                 style = TextStyle(
                                     fontFamily = getRobotoFlexFont(width = 72f, weight = 750),
@@ -500,7 +500,7 @@ private fun PastRideDetailContent(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "${route.climbs.size} climbs detected",
-                                color = Color(0xFFF97316),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -533,13 +533,13 @@ private fun PastRideDetailContent(
                         PerformanceCompactRow(
                             label = "Power",
                             value = ride.avgPowerWatts?.let { "${it}W" } ?: "--",
-                            accent = Color(0xFFFACC15)
+                            accent = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         PerformanceCompactRow(
                             label = "Cadence",
                             value = ride.avgCadenceRpm?.let { "$it rpm" } ?: "--",
-                            accent = Color(0xFF2DD4BF)
+                            accent = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         PerformanceCompactRow(
@@ -691,7 +691,7 @@ private fun TelemetryChartsCard(
 ) {
     val view = LocalView.current
     val isMetric = unitSystem == UnitSystem.METRIC
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val neutralLineColor = MaterialTheme.colorScheme.onSurface
 
     val elevationSamples = remember(route, ride.startTimeEpochMs, ride.durationSeconds, isMetric) {
         val pts = route?.points?.filter { it.elevationMeters != null }.orEmpty()
@@ -729,7 +729,7 @@ private fun TelemetryChartsCard(
         powerSamples,
         cadenceSamples,
         isMetric,
-        primaryColor
+        neutralLineColor
     ) {
         buildList {
             if (elevationSamples.size >= 2) {
@@ -737,7 +737,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "ELEVATION",
                         samples = elevationSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = if (isMetric) "m" else "ft",
                         decimals = 0
                     )
@@ -748,7 +748,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "SPEED",
                         samples = speedSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = if (isMetric) "km/h" else "mph",
                         decimals = 1
                     )
@@ -771,7 +771,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "POWER",
                         samples = powerSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = "W",
                         decimals = 0
                     )
@@ -782,7 +782,7 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "CADENCE",
                         samples = cadenceSamples,
-                        lineColor = primaryColor,
+                        lineColor = neutralLineColor,
                         unit = "rpm",
                         decimals = 0
                     )
