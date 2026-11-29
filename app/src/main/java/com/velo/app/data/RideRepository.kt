@@ -604,28 +604,7 @@ class DefaultRideRepository(
             } else {
                 val sim = simulator.telemetry.value
                 simulatedGpsTick++
-                val lat = if (sim.latitude != null && sim.longitude != null) {
-                    sim.latitude
-                } else {
-                    45.5017 + sin(simulatedGpsTick * 0.02) * 0.003
-                }
-                val lon = if (sim.latitude != null && sim.longitude != null) {
-                    sim.longitude
-                } else {
-                    -73.5673 + cos(simulatedGpsTick * 0.02) * 0.003
-                }
-                val alt = 25.0 + sin(simulatedGpsTick * 0.05) * 10.0
-                locationPointsBuffer.add(
-                    RecordedLocationPoint(
-                        timestampEpochMs = currentTimeMs,
-                        latitude = lat,
-                        longitude = lon,
-                        altitudeMeters = alt,
-                        horizontalAccuracyMeters = 5.0f,
-                        verticalAccuracyMeters = 5.0f,
-                        speedMps = sim.speedKmh / 3.6f
-                    )
-                )
+                recordSimulatedLocationPoint(currentTimeMs, sim)
                 speedSamplesBuffer.add(TimedSample(currentTimeMs, sim.speedKmh))
                 cadenceSamplesBuffer.add(TimedSample(currentTimeMs, sim.cadenceRpm))
                 powerSamplesBuffer.add(TimedSample(currentTimeMs, sim.powerWatts))
@@ -814,6 +793,24 @@ class DefaultRideRepository(
                     isAutoPaused = false
                 )
             }
+            if (useSimulator) {
+                recordSimulatedLocationPoint(now, simulator.telemetry.value)
+            } else {
+                val preRide = _realTelemetry.value
+                if (preRide.latitude != null && preRide.longitude != null) {
+                    locationPointsBuffer.add(
+                        RecordedLocationPoint(
+                            timestampEpochMs = now,
+                            latitude = preRide.latitude,
+                            longitude = preRide.longitude,
+                            altitudeMeters = null,
+                            horizontalAccuracyMeters = null,
+                            verticalAccuracyMeters = null,
+                            speedMps = null
+                        )
+                    )
+                }
+            }
             Log.i(TAG, "Ride started at $now (simulator: $useSimulator)")
         }
         startOrResumeRecording(useSimulator)
@@ -936,6 +933,10 @@ class DefaultRideRepository(
 
         val startTime = rideStartTimeEpochMs ?: (effectiveEndTime - activeDuration * 1000L)
         val rideTitle = _activeRoute.value?.name ?: deriveTimeOfDayRideTitle(startTime)
+        if (isSim && locationPointsBuffer.size < 2) {
+            simulatedGpsTick++
+            recordSimulatedLocationPoint(effectiveEndTime, simData)
+        }
 
         val completed = CompletedRide(
             title = rideTitle,
@@ -1098,6 +1099,32 @@ class DefaultRideRepository(
         } else {
             bleSensorManager.connectDevice(address, address)
         }
+    }
+
+    @Suppress("MagicNumber")
+    private fun recordSimulatedLocationPoint(currentTimeMs: Long, sim: RideTelemetry) {
+        val lat = if (sim.latitude != null && sim.longitude != null) {
+            sim.latitude
+        } else {
+            45.5017 + sin(simulatedGpsTick * 0.02) * 0.003
+        }
+        val lon = if (sim.latitude != null && sim.longitude != null) {
+            sim.longitude
+        } else {
+            -73.5673 + cos(simulatedGpsTick * 0.02) * 0.003
+        }
+        val alt = 25.0 + sin(simulatedGpsTick * 0.05) * 10.0
+        locationPointsBuffer.add(
+            RecordedLocationPoint(
+                timestampEpochMs = currentTimeMs,
+                latitude = lat,
+                longitude = lon,
+                altitudeMeters = alt,
+                horizontalAccuracyMeters = 5.0f,
+                verticalAccuracyMeters = 5.0f,
+                speedMps = sim.speedKmh / 3.6f
+            )
+        )
     }
 
     override fun installWearOsCompanion() {
