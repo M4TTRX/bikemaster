@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -61,6 +60,12 @@ import java.util.Locale
 private const val MAX_RENDER_POINTS = 160
 private const val DEFAULT_CHART_HEIGHT_DP = 168
 
+data class ChartZoneBand(
+    val minValue: Float?,
+    val maxValue: Float?,
+    val color: Color
+)
+
 @Composable
 fun RideTelemetryChartCanvas(
     samples: List<TimedSample<Float>>,
@@ -69,7 +74,8 @@ fun RideTelemetryChartCanvas(
     modifier: Modifier = Modifier,
     decimals: Int = 1,
     chartHeight: Dp = DEFAULT_CHART_HEIGHT_DP.dp,
-    expandChart: Boolean = false
+    expandChart: Boolean = false,
+    horizontalBands: List<ChartZoneBand> = emptyList()
 ) {
     if (samples.size < 2) {
         Box(
@@ -184,6 +190,29 @@ fun RideTelemetryChartCanvas(
                     return h - padY - (norm * usableH)
                 }
 
+                horizontalBands.forEach { band ->
+                    val bandLow = (band.minValue ?: minValue).coerceIn(minValue, maxValue)
+                    val bandHigh = (band.maxValue ?: maxValue).coerceIn(minValue, maxValue)
+                    if (bandHigh > bandLow) {
+                        val topY = yFor(bandHigh)
+                        val bottomY = yFor(bandLow)
+                        drawRect(
+                            color = band.color.copy(alpha = 0.16f),
+                            topLeft = Offset(0f, topY),
+                            size = Size(w, (bottomY - topY).coerceAtLeast(0f))
+                        )
+                        if (band.minValue != null && band.minValue > minValue && band.minValue < maxValue) {
+                            val thresholdY = yFor(band.minValue)
+                            drawLine(
+                                color = band.color.copy(alpha = 0.55f),
+                                start = Offset(0f, thresholdY),
+                                end = Offset(w, thresholdY),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                    }
+                }
+
                 val strokePath = Path()
                 val fillPath = Path()
 
@@ -260,7 +289,6 @@ fun RideTelemetryChartCanvas(
             ChartStatPill(
                 label = "AVG",
                 value = formatChartValue(avgValue, decimals, unit),
-                accentColor = lineColor,
                 modifier = Modifier.weight(1f)
             )
             ChartStatPill(
@@ -360,45 +388,6 @@ private fun downsampleTimedSamples(
     }
 }
 
-@Composable
-fun HeartRateZoneLegendRow(modifier: Modifier = Modifier) {
-    val z1Label = "<=${HeartRateZone.WARMUP_MAX_BPM}"
-    val z2Label = "${HeartRateZone.WARMUP_MAX_BPM + 1}–${HeartRateZone.AEROBIC_MAX_BPM}"
-    val z3Label = "${HeartRateZone.AEROBIC_MAX_BPM + 1}–${HeartRateZone.CARDIO_MAX_BPM}"
-    val z4Label = "${HeartRateZone.CARDIO_MAX_BPM + 1}+"
-    val zones = listOf(
-        Triple("Z1 ${HeartRateZone.WARMUP.title}", z1Label, Color(0xFF38BDF8)),
-        Triple("Z2 ${HeartRateZone.AEROBIC.title}", z2Label, Color(0xFF22C55E)),
-        Triple("Z3 ${HeartRateZone.CARDIO.title}", z3Label, Color(0xFFF97316)),
-        Triple("Z4 ${HeartRateZone.PEAK.title}", z4Label, Color(0xFFEF4444))
-    )
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        zones.forEach { (name, range, color) ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                )
-                Text(
-                    text = "$name ($range)",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    fontFamily = getRobotoFlexFont(width = 92f, weight = 550)
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FullScreenChartDialog(
@@ -407,7 +396,7 @@ fun FullScreenChartDialog(
     lineColor: Color,
     unit: String,
     decimals: Int,
-    showHrZonesLegend: Boolean,
+    horizontalBands: List<ChartZoneBand> = emptyList(),
     onDismiss: () -> Unit
 ) {
     val view = LocalView.current
@@ -461,15 +450,26 @@ fun FullScreenChartDialog(
                 unit = unit,
                 decimals = decimals,
                 expandChart = true,
+                horizontalBands = horizontalBands,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             )
-
-            if (showHrZonesLegend) {
-                Spacer(modifier = Modifier.height(12.dp))
-                HeartRateZoneLegendRow()
-            }
         }
     }
 }
+
+fun heartRateZoneBands(): List<ChartZoneBand> = listOf(
+    ChartZoneBand(null, HeartRateZone.WARMUP_MAX_BPM.toFloat(), Color(0xFF38BDF8)),
+    ChartZoneBand(
+        HeartRateZone.WARMUP_MAX_BPM.toFloat(),
+        HeartRateZone.AEROBIC_MAX_BPM.toFloat(),
+        Color(0xFF22C55E)
+    ),
+    ChartZoneBand(
+        HeartRateZone.AEROBIC_MAX_BPM.toFloat(),
+        HeartRateZone.CARDIO_MAX_BPM.toFloat(),
+        Color(0xFFF97316)
+    ),
+    ChartZoneBand(HeartRateZone.CARDIO_MAX_BPM.toFloat(), null, Color(0xFFEF4444))
+)
