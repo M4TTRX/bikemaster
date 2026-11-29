@@ -1,4 +1,11 @@
-@file:Suppress("MagicNumber", "LongMethod", "FunctionNaming", "LongParameterList", "CyclomaticComplexMethod")
+@file:Suppress(
+    "MagicNumber",
+    "LongMethod",
+    "FunctionNaming",
+    "LongParameterList",
+    "CyclomaticComplexMethod",
+    "TooManyFunctions"
+)
 
 package com.velo.app.ui.rides
 
@@ -26,8 +33,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.AlertDialog
@@ -43,7 +52,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,17 +67,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.velo.app.model.CompletedRide
 import com.velo.app.model.HeartRateZone
 import com.velo.app.model.TimedSample
 import com.velo.app.model.UnitSystem
 import com.velo.app.model.gpx.GpxRoute
-import com.velo.app.ui.components.SingleSelectButtonGroup
-import com.velo.app.ui.map.VeloMapLibreCanvas
-import com.velo.app.ui.navigation.ElevationProfileCanvas
 import com.velo.app.model.kmhToDisplaySpeed
 import com.velo.app.model.metersToDisplayDistance
 import com.velo.app.model.metersToDisplayElevation
+import com.velo.app.ui.map.VeloMapLibreCanvas
+import com.velo.app.ui.map.VeloMapLibreCanvas
+>>>>>>> c00ee83 (feat(rides): show all telemetry graphs with scrubbing, HR zone legend, and fullscreen)
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import com.velo.app.viewmodel.PastRideDetailState
@@ -77,13 +87,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class TelemetryStreamTab(val title: String) {
-    ELEVATION("Elev"),
-    SPEED("Speed"),
-    HEART_RATE("HR"),
-    POWER("Power"),
-    CADENCE("Cad")
-}
+private data class TelemetryStreamChartConfig(
+    val title: String,
+    val samples: List<TimedSample<Float>>,
+    val lineColor: Color,
+    val unit: String,
+    val decimals: Int,
+    val showHrZonesLegend: Boolean = false
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -169,6 +180,15 @@ private fun PastRideDetailContent(
     val view = LocalView.current
     val scrollState = rememberScrollState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var isMapFullScreen by remember { mutableStateOf(false) }
+
+    if (isMapFullScreen && route != null) {
+        FullScreenMapDialog(
+            route = route,
+            title = ride.title,
+            onDismiss = { isMapFullScreen = false }
+        )
+    }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val dialogContainer = if (isDark) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainer
@@ -248,12 +268,14 @@ private fun PastRideDetailContent(
                     .fillMaxWidth()
                     .height(300.dp)
             ) {
-                VeloMapLibreCanvas(
-                    route = route,
-                    isOverviewMode = true,
-                    showVignettes = true,
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (!isMapFullScreen) {
+                    VeloMapLibreCanvas(
+                        route = route,
+                        isOverviewMode = true,
+                        showVignettes = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
                 DetailOverlayTopBar(
                     onBackClick = onBackClick,
@@ -265,6 +287,28 @@ private fun PastRideDetailContent(
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 )
+
+                FilledTonalIconButton(
+                    onClick = {
+                        view.performAppClickHaptic()
+                        isMapFullScreen = true
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(14.dp)
+                        .size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInFull,
+                        contentDescription = "Open map full screen",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         } else {
             DetailOverlayTopBar(
@@ -640,36 +684,128 @@ private fun DetailOverlayTopBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TelemetryChartsCard(
     ride: CompletedRide,
     route: GpxRoute?,
     unitSystem: UnitSystem
 ) {
+    val view = LocalView.current
     val isMetric = unitSystem == UnitSystem.METRIC
-    val hasElevation = route != null && route.points.any { it.elevationMeters != null } && route.points.size >= 2
-    val hasSpeed = ride.speedSamples.size >= 2
-    val hasHr = ride.heartRateSamples.size >= 2
-    val hasPower = ride.powerSamples.size >= 2
-    val hasCadence = ride.cadenceSamples.size >= 2
+    val primaryColor = MaterialTheme.colorScheme.primary
 
-    val availableTabs = remember(hasElevation, hasSpeed, hasHr, hasPower, hasCadence) {
+    val elevationSamples = remember(route, ride.startTimeEpochMs, ride.durationSeconds, isMetric) {
+        val pts = route?.points?.filter { it.elevationMeters != null }.orEmpty()
+        if (pts.size < 2) {
+            emptyList()
+        } else {
+            val totalMs = (ride.durationSeconds * 1000L).coerceAtLeast(1L)
+            pts.mapIndexed { idx, pt ->
+                val frac = idx.toFloat() / (pts.size - 1).coerceAtLeast(1)
+                val ts = ride.startTimeEpochMs + (totalMs * frac).toLong()
+                val rawElev = (pt.elevationMeters ?: 0.0).toFloat()
+                TimedSample(ts, metersToDisplayElevation(rawElev, unitSystem))
+            }
+        }
+    }
+    val speedSamples = remember(ride.speedSamples, unitSystem) {
+        ride.speedSamples.map {
+            TimedSample(it.timestampEpochMs, kmhToDisplaySpeed(it.value, unitSystem))
+        }
+    }
+    val hrSamples = remember(ride.heartRateSamples) {
+        ride.heartRateSamples.map { TimedSample(it.timestampEpochMs, it.value.toFloat()) }
+    }
+    val powerSamples = remember(ride.powerSamples) {
+        ride.powerSamples.map { TimedSample(it.timestampEpochMs, it.value.toFloat()) }
+    }
+    val cadenceSamples = remember(ride.cadenceSamples) {
+        ride.cadenceSamples.map { TimedSample(it.timestampEpochMs, it.value.toFloat()) }
+    }
+
+    val charts = remember(
+        elevationSamples,
+        speedSamples,
+        hrSamples,
+        powerSamples,
+        cadenceSamples,
+        isMetric,
+        primaryColor
+    ) {
         buildList {
-            if (hasElevation) add(TelemetryStreamTab.ELEVATION)
-            if (hasSpeed) add(TelemetryStreamTab.SPEED)
-            if (hasHr) add(TelemetryStreamTab.HEART_RATE)
-            if (hasPower) add(TelemetryStreamTab.POWER)
-            if (hasCadence) add(TelemetryStreamTab.CADENCE)
+            if (elevationSamples.size >= 2) {
+                add(
+                    TelemetryStreamChartConfig(
+                        title = "ELEVATION",
+                        samples = elevationSamples,
+                        lineColor = primaryColor,
+                        unit = if (isMetric) "m" else "ft",
+                        decimals = 0
+                    )
+                )
+            }
+            if (speedSamples.size >= 2) {
+                add(
+                    TelemetryStreamChartConfig(
+                        title = "SPEED",
+                        samples = speedSamples,
+                        lineColor = primaryColor,
+                        unit = if (isMetric) "km/h" else "mph",
+                        decimals = 1
+                    )
+                )
+            }
+            if (hrSamples.size >= 2) {
+                add(
+                    TelemetryStreamChartConfig(
+                        title = "HEART RATE",
+                        samples = hrSamples,
+                        lineColor = Color(0xFFEF4444),
+                        unit = "bpm",
+                        decimals = 0,
+                        showHrZonesLegend = true
+                    )
+                )
+            }
+            if (powerSamples.size >= 2) {
+                add(
+                    TelemetryStreamChartConfig(
+                        title = "POWER",
+                        samples = powerSamples,
+                        lineColor = primaryColor,
+                        unit = "W",
+                        decimals = 0
+                    )
+                )
+            }
+            if (cadenceSamples.size >= 2) {
+                add(
+                    TelemetryStreamChartConfig(
+                        title = "CADENCE",
+                        samples = cadenceSamples,
+                        lineColor = primaryColor,
+                        unit = "rpm",
+                        decimals = 0
+                    )
+                )
+            }
         }
     }
 
-    if (availableTabs.isEmpty()) return
+    if (charts.isEmpty()) return
 
-    var selectedTab by remember(availableTabs) { mutableStateOf(availableTabs.first()) }
-    LaunchedEffect(availableTabs) {
-        if (selectedTab !in availableTabs) {
-            selectedTab = availableTabs.first()
-        }
+    var fullScreenChart by remember { mutableStateOf<TelemetryStreamChartConfig?>(null) }
+    fullScreenChart?.let { activeChart ->
+        FullScreenChartDialog(
+            title = activeChart.title,
+            samples = activeChart.samples,
+            lineColor = activeChart.lineColor,
+            unit = activeChart.unit,
+            decimals = activeChart.decimals,
+            showHrZonesLegend = activeChart.showHrZonesLegend,
+            onDismiss = { fullScreenChart = null }
+        )
     }
 
     Column(
@@ -677,7 +813,8 @@ private fun TelemetryChartsCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(18.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text(
             text = "TELEMETRY STREAMS",
@@ -687,102 +824,117 @@ private fun TelemetryChartsCard(
             fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
         )
 
-        if (availableTabs.size > 1) {
-            Spacer(modifier = Modifier.height(10.dp))
-            SingleSelectButtonGroup(
-                options = availableTabs,
-                selectedOption = selectedTab,
-                onOptionSelected = { selectedTab = it },
-                fontSize = 14.sp,
-                labelProvider = { it.title }
-            )
+        charts.forEach { chart ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = chart.title,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.5.sp,
+                        fontFamily = getRobotoFlexFont(width = 92f, weight = 750)
+                    )
+                    FilledTonalIconButton(
+                        onClick = {
+                            view.performAppClickHaptic()
+                            fullScreenChart = chart
+                        },
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.OpenInFull,
+                            contentDescription = "Open ${chart.title} full screen",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                RideTelemetryChartCanvas(
+                    samples = chart.samples,
+                    lineColor = chart.lineColor,
+                    unit = chart.unit,
+                    decimals = chart.decimals
+                )
+
+                if (chart.showHrZonesLegend) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HeartRateZoneLegendRow()
+                }
+            }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        when (selectedTab) {
-            TelemetryStreamTab.ELEVATION -> {
-                val safeRoute = route
-                if (safeRoute != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(116.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(8.dp)
-                    ) {
-                        ElevationProfileCanvas(
-                            points = safeRoute.points,
-                            climbs = safeRoute.climbs,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Blue = Profile",
-                            color = Color(0xFF38BDF8),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Orange = Climbs",
-                            color = Color(0xFFF97316),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-            TelemetryStreamTab.SPEED -> {
-                val converted = remember(ride.speedSamples, isMetric) {
-                    ride.speedSamples.map {
-                        TimedSample(it.timestampEpochMs, kmhToDisplaySpeed(it.value, unitSystem))
-                    }
-                }
-                RideTelemetryChartCanvas(
-                    samples = converted,
-                    lineColor = MaterialTheme.colorScheme.primary,
-                    unit = if (isMetric) "km/h" else "mph",
-                    decimals = 1
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FullScreenMapDialog(
+    route: GpxRoute,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val view = LocalView.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        ) {
+            VeloMapLibreCanvas(
+                route = route,
+                isOverviewMode = true,
+                showVignettes = false,
+                modifier = Modifier.fillMaxSize()
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontFamily = getRobotoFlexFont(width = 90f, weight = 700),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
                 )
-            }
-            TelemetryStreamTab.HEART_RATE -> {
-                val converted = remember(ride.heartRateSamples) {
-                    ride.heartRateSamples.map { TimedSample(it.timestampEpochMs, it.value.toFloat()) }
+                FilledTonalIconButton(
+                    onClick = {
+                        view.performAppClickHaptic()
+                        onDismiss()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close full screen map"
+                    )
                 }
-                RideTelemetryChartCanvas(
-                    samples = converted,
-                    lineColor = Color(0xFFEF4444),
-                    unit = "bpm",
-                    decimals = 0
-                )
-            }
-            TelemetryStreamTab.POWER -> {
-                val converted = remember(ride.powerSamples) {
-                    ride.powerSamples.map { TimedSample(it.timestampEpochMs, it.value.toFloat()) }
-                }
-                RideTelemetryChartCanvas(
-                    samples = converted,
-                    lineColor = Color(0xFFFACC15),
-                    unit = "W",
-                    decimals = 0
-                )
-            }
-            TelemetryStreamTab.CADENCE -> {
-                val converted = remember(ride.cadenceSamples) {
-                    ride.cadenceSamples.map { TimedSample(it.timestampEpochMs, it.value.toFloat()) }
-                }
-                RideTelemetryChartCanvas(
-                    samples = converted,
-                    lineColor = Color(0xFF2DD4BF),
-                    unit = "rpm",
-                    decimals = 0
-                )
             }
         }
     }
