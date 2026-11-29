@@ -91,7 +91,7 @@ private data class TelemetryStreamChartConfig(
     val lineColor: Color,
     val unit: String,
     val decimals: Int,
-    val showHrZonesLegend: Boolean = false
+    val horizontalBands: List<ChartZoneBand> = emptyList()
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -759,10 +759,10 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "HEART RATE",
                         samples = hrSamples,
-                        lineColor = Color(0xFFEF4444),
+                        lineColor = neutralLineColor,
                         unit = "bpm",
                         decimals = 0,
-                        showHrZonesLegend = true
+                        horizontalBands = heartRateZoneBands()
                     )
                 )
             }
@@ -801,7 +801,7 @@ private fun TelemetryChartsCard(
             lineColor = activeChart.lineColor,
             unit = activeChart.unit,
             decimals = activeChart.decimals,
-            showHrZonesLegend = activeChart.showHrZonesLegend,
+            horizontalBands = activeChart.horizontalBands,
             onDismiss = { fullScreenChart = null }
         )
     }
@@ -862,13 +862,9 @@ private fun TelemetryChartsCard(
                     samples = chart.samples,
                     lineColor = chart.lineColor,
                     unit = chart.unit,
-                    decimals = chart.decimals
+                    decimals = chart.decimals,
+                    horizontalBands = chart.horizontalBands
                 )
-
-                if (chart.showHrZonesLegend) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HeartRateZoneLegendRow()
-                }
             }
         }
     }
