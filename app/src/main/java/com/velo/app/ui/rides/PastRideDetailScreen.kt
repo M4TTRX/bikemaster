@@ -227,7 +227,12 @@ private fun PastRideDetailContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
+                TextButton(
+                    onClick = {
+                        view.performAppClickHaptic()
+                        showDeleteConfirm = false
+                    }
+                ) {
                     Text("Cancel")
                 }
             }
@@ -363,7 +368,7 @@ private fun PastRideDetailContent(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Share Ride / Strava",
+                    text = "Share",
                     fontSize = 16.sp,
                     fontFamily = getRobotoFlexFont(width = 95f, weight = 750)
                 )
@@ -437,6 +442,9 @@ private fun PastRideDetailContent(
                     }
                 }
 
+                val hasPerformanceData = ride.avgPowerWatts != null ||
+                    ride.avgCadenceRpm != null ||
+                    ride.avgHeartRateBpm != null
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -452,7 +460,7 @@ private fun PastRideDetailContent(
                                     topStart = 8.dp,
                                     topEnd = 8.dp,
                                     bottomStart = 28.dp,
-                                    bottomEnd = 8.dp
+                                    bottomEnd = if (hasPerformanceData) 8.dp else 28.dp
                                 )
                             )
                             .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -507,46 +515,54 @@ private fun PastRideDetailContent(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(
-                                RoundedCornerShape(
-                                    topStart = 8.dp,
-                                    topEnd = 8.dp,
-                                    bottomStart = 8.dp,
-                                    bottomEnd = 28.dp
+                    if (hasPerformanceData) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 8.dp,
+                                        topEnd = 8.dp,
+                                        bottomStart = 8.dp,
+                                        bottomEnd = 28.dp
+                                    )
                                 )
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Text(
+                                text = "PERFORMANCE",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 14.sp,
+                                letterSpacing = 0.4.sp,
+                                fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
                             )
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Text(
-                            text = "PERFORMANCE",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
-                            letterSpacing = 0.4.sp,
-                            fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        PerformanceCompactRow(
-                            label = "Power",
-                            value = ride.avgPowerWatts?.let { "${it}W" } ?: "--",
-                            accent = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        PerformanceCompactRow(
-                            label = "Cadence",
-                            value = ride.avgCadenceRpm?.let { "$it rpm" } ?: "--",
-                            accent = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        PerformanceCompactRow(
-                            label = "Heart",
-                            value = ride.avgHeartRateBpm?.let { "$it bpm" } ?: "--",
-                            accent = Color(0xFFEF4444)
-                        )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            ride.avgPowerWatts?.let { watts ->
+                                PerformanceCompactRow(
+                                    label = "Power",
+                                    value = "${watts}W",
+                                    accent = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            ride.avgCadenceRpm?.let { cad ->
+                                PerformanceCompactRow(
+                                    label = "Cadence",
+                                    value = "$cad rpm",
+                                    accent = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            ride.avgHeartRateBpm?.let { hr ->
+                                PerformanceCompactRow(
+                                    label = "Heart",
+                                    value = "$hr bpm",
+                                    accent = Color(0xFFEF4444)
+                                )
+                            }
+                        }
                     }
                 }
             }

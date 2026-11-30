@@ -206,8 +206,7 @@ class MainActivity : ComponentActivity() {
                     onClosePastRideDetail = { viewModel.onClosePastRideDetail() },
                     onDeletePastRide = { viewModel.onDeletePastRide(it) },
                     onOpenPastRideShare = { viewModel.onOpenPastRideShare(it) },
-                    onDismissPastRideShare = { viewModel.onDismissPastRideShare() },
-                    onSyncPastRideToHealthConnect = { viewModel.onSyncPastRideToHealthConnect(it) }
+                    onDismissPastRideShare = { viewModel.onDismissPastRideShare() }
                 )
             }
         }
