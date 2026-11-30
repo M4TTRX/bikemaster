@@ -370,23 +370,25 @@ fun RideSummaryScreen(
                             icon = Icons.Default.Terrain
                         )
 
-                        // Cadence
-                        val cadText = ride?.avgCadenceRpm?.let { "$it" } ?: "--"
-                        SummaryMetricItem(
-                            label = "AVG CADENCE",
-                            value = cadText,
-                            unit = if (ride?.avgCadenceRpm != null) "RPM" else "",
-                            accentColor = Color.White
-                        )
+                        // Cadence (only when sensor data was recorded)
+                        ride?.avgCadenceRpm?.let { cad ->
+                            SummaryMetricItem(
+                                label = "AVG CADENCE",
+                                value = "$cad",
+                                unit = "RPM",
+                                accentColor = Color.White
+                            )
+                        }
 
-                        // Power
-                        val powText = ride?.avgPowerWatts?.let { "$it" } ?: "--"
-                        SummaryMetricItem(
-                            label = "AVG POWER",
-                            value = powText,
-                            unit = if (ride?.avgPowerWatts != null) "W" else "",
-                            accentColor = Color.White
-                        )
+                        // Power (only when sensor data was recorded)
+                        ride?.avgPowerWatts?.let { watts ->
+                            SummaryMetricItem(
+                                label = "AVG POWER",
+                                value = "$watts",
+                                unit = "W",
+                                accentColor = Color.White
+                            )
+                        }
                     }
 
                     if (ride?.maxPowerWatts != null && ride.maxPowerWatts > 0) {

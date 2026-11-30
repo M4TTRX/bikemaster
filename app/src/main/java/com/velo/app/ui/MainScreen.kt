@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.health.connect.client.PermissionController
 import com.velo.app.data.PairedBleDevice
 import com.velo.app.data.SettingsRepository
@@ -40,7 +41,7 @@ import com.velo.app.model.gpx.RouteNavigationState
 import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.ui.dashboard.RideDashboardScreen
 import com.velo.app.ui.rides.PastRidesPage
-import com.velo.app.ui.rides.RideShareBottomSheet
+import com.velo.app.ui.rides.RideShareLauncher
 import com.velo.app.ui.settings.SensorPairingDialog
 import com.velo.app.ui.settings.SettingsScreen
 import com.velo.app.ui.summary.HealthConnectInviteDialog
@@ -129,8 +130,7 @@ fun MainScreen(
     onClosePastRideDetail: () -> Unit = {},
     onDeletePastRide: (String) -> Unit = {},
     onOpenPastRideShare: (String) -> Unit = {},
-    onDismissPastRideShare: () -> Unit = {},
-    onSyncPastRideToHealthConnect: (CompletedRide) -> Unit = {}
+    onDismissPastRideShare: () -> Unit = {}
 ) {
     val pagerState = rememberPagerState(
         initialPage = CockpitPage.DASHBOARD.ordinal,
@@ -172,13 +172,17 @@ fun MainScreen(
         )
     }
 
-    if (pastRideShareState !is PastRideShareState.Closed) {
-        RideShareBottomSheet(
-            shareState = pastRideShareState,
-            unitSystem = unitSystem,
-            onDismiss = onDismissPastRideShare,
-            onSyncHealthConnect = onSyncPastRideToHealthConnect
-        )
+    val context = LocalContext.current
+    LaunchedEffect(pastRideShareState) {
+        if (pastRideShareState is PastRideShareState.Ready) {
+            RideShareLauncher.shareActivityFile(
+                context = context,
+                shareFile = pastRideShareState.payload.shareFile,
+                ride = pastRideShareState.payload.ride,
+                unitSystem = unitSystem
+            )
+            onDismissPastRideShare()
+        }
     }
 
     LaunchedEffect(previewRoute) {

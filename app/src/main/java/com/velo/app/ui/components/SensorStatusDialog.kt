@@ -148,131 +148,148 @@ fun SensorStatusDialog(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Sensor Items List
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        // 1. GPS Sensor Card
-                        item {
-                            SensorListItemCard(
-                                icon = Icons.Default.LocationOn,
-                                title = "GPS Location",
-                                subtitle = if (telemetry.isGpsActive) {
-                                    "Connected · 3D Satellite Fix"
-                                } else {
-                                    "Searching for satellites..."
-                                },
-                                isActive = telemetry.isGpsActive,
-                                activeStatusText = "Active",
-                                inactiveStatusText = "Standby"
+                    val isCscConnected = telemetry.isBleCadenceConnected || telemetry.isBleSpeedConnected
+                    val hasAnyConnectedSensor = telemetry.isGpsActive ||
+                        telemetry.isHeartRateConnected ||
+                        isCscConnected ||
+                        telemetry.isBlePowerConnected ||
+                        isWearOsConnected
+
+                    // Sensor Items List (connected sensors only)
+                    if (!hasAnyConnectedSensor) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xFF202328))
+                                .padding(horizontal = 16.dp, vertical = 18.dp)
+                        ) {
+                            Text(
+                                text = "You have no sensors connected",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontFamily = getRobotoFlexFont(width = 92f, weight = 650)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Add a Bluetooth sensor or wait for a GPS fix.",
+                                color = Color(0xFFA3A3A3),
+                                fontSize = 14.sp,
+                                fontFamily = getRobotoFlexFont(width = 90f, weight = 400)
                             )
                         }
-
-                        // 2. Heart Rate Sensor Card
-                        item {
-                            val hrmName = pairedDevices.firstOrNull {
-                                it.detectedCapabilities.contains(SensorDataType.HEART_RATE) ||
-                                    it.enabledDataTypes.contains(SensorDataType.HEART_RATE)
-                            }?.name
-                            val title = hrmName ?: "Heart Rate"
-                            val subtitle = if (telemetry.isHeartRateConnected) {
-                                if (telemetry.heartRateBpm > 0) {
-                                    "Connected · ${telemetry.heartRateBpm} BPM"
-                                } else {
-                                    "Connected · Ready"
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 380.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (telemetry.isGpsActive) {
+                                item {
+                                    SensorListItemCard(
+                                        icon = Icons.Default.LocationOn,
+                                        title = "GPS Location",
+                                        subtitle = "Connected · 3D Satellite Fix",
+                                        isActive = true,
+                                        activeStatusText = "Active",
+                                        inactiveStatusText = "Standby"
+                                    )
                                 }
-                            } else {
-                                "Disconnected"
                             }
-                            SensorListItemCard(
-                                icon = Icons.Default.Favorite,
-                                title = title,
-                                subtitle = subtitle,
-                                isActive = telemetry.isHeartRateConnected,
-                                activeStatusText = "Active",
-                                inactiveStatusText = "Off"
-                            )
-                        }
 
-                        // 3. Speed & Cadence Sensor Card
-                        item {
-                            val cscName = pairedDevices.firstOrNull {
-                                it.detectedCapabilities.contains(SensorDataType.CADENCE) ||
-                                    it.detectedCapabilities.contains(SensorDataType.SPEED) ||
-                                    it.enabledDataTypes.contains(SensorDataType.CADENCE) ||
-                                    it.enabledDataTypes.contains(SensorDataType.SPEED)
-                            }?.name
-                            val title = cscName ?: "Speed & Cadence"
-                            val isCscActive = telemetry.isBleCadenceConnected || telemetry.isBleSpeedConnected
-                            val subtitle = when {
-                                telemetry.isBleCadenceConnected && telemetry.isBleSpeedConnected ->
-                                    "Connected · ${telemetry.cadenceRpm} RPM · Speed Sensor"
-                                telemetry.isBleCadenceConnected ->
-                                    "Connected · ${telemetry.cadenceRpm} RPM"
-                                telemetry.isBleSpeedConnected ->
-                                    "Connected · Wheel Speed"
-                                else ->
-                                    "Disconnected"
+                            if (telemetry.isHeartRateConnected) {
+                                item {
+                                    val hrmName = pairedDevices.firstOrNull {
+                                        it.detectedCapabilities.contains(SensorDataType.HEART_RATE) ||
+                                            it.enabledDataTypes.contains(SensorDataType.HEART_RATE)
+                                    }?.name
+                                    val title = hrmName ?: "Heart Rate"
+                                    val subtitle = if (telemetry.heartRateBpm > 0) {
+                                        "Connected · ${telemetry.heartRateBpm} BPM"
+                                    } else {
+                                        "Connected · Ready"
+                                    }
+                                    SensorListItemCard(
+                                        icon = Icons.Default.Favorite,
+                                        title = title,
+                                        subtitle = subtitle,
+                                        isActive = true,
+                                        activeStatusText = "Active",
+                                        inactiveStatusText = "Off"
+                                    )
+                                }
                             }
-                            SensorListItemCard(
-                                icon = Icons.AutoMirrored.Filled.DirectionsBike,
-                                title = title,
-                                subtitle = subtitle,
-                                isActive = isCscActive,
-                                activeStatusText = "Active",
-                                inactiveStatusText = "Off"
-                            )
-                        }
 
-                        // 4. Power Meter Sensor Card
-                        item {
-                            val powerName = pairedDevices.firstOrNull {
-                                it.detectedCapabilities.contains(SensorDataType.POWER) ||
-                                    it.enabledDataTypes.contains(SensorDataType.POWER)
-                            }?.name
-                            val title = powerName ?: "Power Meter"
-                            val subtitle = if (telemetry.isBlePowerConnected) {
-                                "Connected · ${telemetry.powerWatts} W"
-                            } else {
-                                "Disconnected"
+                            if (isCscConnected) {
+                                item {
+                                    val cscName = pairedDevices.firstOrNull {
+                                        it.detectedCapabilities.contains(SensorDataType.CADENCE) ||
+                                            it.detectedCapabilities.contains(SensorDataType.SPEED) ||
+                                            it.enabledDataTypes.contains(SensorDataType.CADENCE) ||
+                                            it.enabledDataTypes.contains(SensorDataType.SPEED)
+                                    }?.name
+                                    val title = cscName ?: "Speed & Cadence"
+                                    val subtitle = when {
+                                        telemetry.isBleCadenceConnected && telemetry.isBleSpeedConnected ->
+                                            "Connected · ${telemetry.cadenceRpm} RPM · Speed Sensor"
+                                        telemetry.isBleCadenceConnected ->
+                                            "Connected · ${telemetry.cadenceRpm} RPM"
+                                        else ->
+                                            "Connected · Wheel Speed"
+                                    }
+                                    SensorListItemCard(
+                                        icon = Icons.AutoMirrored.Filled.DirectionsBike,
+                                        title = title,
+                                        subtitle = subtitle,
+                                        isActive = true,
+                                        activeStatusText = "Active",
+                                        inactiveStatusText = "Off"
+                                    )
+                                }
                             }
-                            SensorListItemCard(
-                                icon = Icons.Default.Bolt,
-                                title = title,
-                                subtitle = subtitle,
-                                isActive = telemetry.isBlePowerConnected,
-                                activeStatusText = "Active",
-                                inactiveStatusText = "Off"
-                            )
-                        }
 
-                        // 5. Wear OS Companion Card (if connected or optical HR streaming)
-                        if (isWearOsConnected) {
-                            item {
-                                SensorListItemCard(
-                                    icon = Icons.Default.Watch,
-                                    title = "Wear OS Watch",
-                                    subtitle = "Connected · Optical HR streaming",
-                                    isActive = true,
-                                    activeStatusText = "Active",
-                                    inactiveStatusText = "Off"
-                                )
+                            if (telemetry.isBlePowerConnected) {
+                                item {
+                                    val powerName = pairedDevices.firstOrNull {
+                                        it.detectedCapabilities.contains(SensorDataType.POWER) ||
+                                            it.enabledDataTypes.contains(SensorDataType.POWER)
+                                    }?.name
+                                    val title = powerName ?: "Power Meter"
+                                    SensorListItemCard(
+                                        icon = Icons.Default.Bolt,
+                                        title = title,
+                                        subtitle = "Connected · ${telemetry.powerWatts} W",
+                                        isActive = true,
+                                        activeStatusText = "Active",
+                                        inactiveStatusText = "Off"
+                                    )
+                                }
+                            }
+
+                            if (isWearOsConnected) {
+                                item {
+                                    SensorListItemCard(
+                                        icon = Icons.Default.Watch,
+                                        title = "Wear OS Watch",
+                                        subtitle = "Connected · Optical HR streaming",
+                                        isActive = true,
+                                        activeStatusText = "Active",
+                                        inactiveStatusText = "Off"
+                                    )
+                                }
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Bottom Action Row (Stock Android style: [Add sensors]  [Done])
+                    // Bottom Action Row (prominent Add sensors when none connected)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // "Add sensors" Action Button
                         val addInteractionSource = remember { MutableInteractionSource() }
                         val isAddPressed by addInteractionSource.collectIsPressedAsState()
                         val addScale by animateFloatAsState(
@@ -284,11 +301,15 @@ fun SensorStatusDialog(
                             label = "addSensorsScale"
                         )
 
+                        val addBg = if (!hasAnyConnectedSensor) Color(0xFFE2E2E6) else Color(0xFF272A30)
+                        val addFg = if (!hasAnyConnectedSensor) Color(0xFF141416) else Color.White
+
                         Box(
                             modifier = Modifier
+                                .then(if (!hasAnyConnectedSensor) Modifier.weight(1f) else Modifier)
                                 .scale(addScale)
                                 .clip(CircleShape)
-                                .background(Color(0xFF272A30))
+                                .background(addBg)
                                 .clickable(
                                     interactionSource = addInteractionSource,
                                     indication = null
@@ -301,7 +322,10 @@ fun SensorStatusDialog(
                                         onAddSensorsClick()
                                     }
                                 }
-                                .padding(horizontal = 18.dp, vertical = 11.dp),
+                                .padding(
+                                    horizontal = if (!hasAnyConnectedSensor) 20.dp else 18.dp,
+                                    vertical = if (!hasAnyConnectedSensor) 13.dp else 11.dp
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
@@ -311,17 +335,24 @@ fun SensorStatusDialog(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = "Add sensors",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = addFg,
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Add sensors",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontFamily = getRobotoFlexFont(width = 90f, weight = 600)
+                                    color = addFg,
+                                    fontSize = if (!hasAnyConnectedSensor) 15.sp else 14.sp,
+                                    fontFamily = getRobotoFlexFont(
+                                        width = 90f,
+                                        weight = if (!hasAnyConnectedSensor) 700 else 600
+                                    )
                                 )
                             }
+                        }
+
+                        if (hasAnyConnectedSensor) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
 
                         // "Done" Action Button
@@ -336,11 +367,14 @@ fun SensorStatusDialog(
                             label = "doneButtonScale"
                         )
 
+                        val doneBg = if (!hasAnyConnectedSensor) Color(0xFF272A30) else Color(0xFFE2E2E6)
+                        val doneFg = if (!hasAnyConnectedSensor) Color.White else Color(0xFF141416)
+
                         Box(
                             modifier = Modifier
                                 .scale(doneScale)
                                 .clip(CircleShape)
-                                .background(Color(0xFFE2E2E6))
+                                .background(doneBg)
                                 .clickable(
                                     interactionSource = doneInteractionSource,
                                     indication = null
@@ -352,7 +386,7 @@ fun SensorStatusDialog(
                         ) {
                             Text(
                                 text = "Done",
-                                color = Color(0xFF141416),
+                                color = doneFg,
                                 fontSize = 14.sp,
                                 fontFamily = getRobotoFlexFont(width = 90f, weight = 700)
                             )

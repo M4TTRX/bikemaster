@@ -55,6 +55,7 @@ import com.velo.app.model.HeartRateZone
 import com.velo.app.model.TimedSample
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
+import com.velo.app.ui.util.performAppTickHaptic
 import java.util.Locale
 
 private const val MAX_RENDER_POINTS = 160
@@ -107,6 +108,7 @@ fun RideTelemetryChartCanvas(
     val timeSpan = (endTs - startTs).coerceAtLeast(1L).toFloat()
     val guideColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+    val view = LocalView.current
 
     var scrubIndex by remember(downsampled) { mutableStateOf<Int?>(null) }
     val scrubbedSample = scrubIndex?.let { downsampled.getOrNull(it) }
@@ -152,7 +154,9 @@ fun RideTelemetryChartCanvas(
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val initialFraction = (down.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            scrubIndex = findClosestSampleIndex(downsampled, initialFraction)
+                            val initialIdx = findClosestSampleIndex(downsampled, initialFraction)
+                            scrubIndex = initialIdx
+                            view.performAppTickHaptic()
                             var active = true
                             while (active) {
                                 val event = awaitPointerEvent()
@@ -162,7 +166,11 @@ fun RideTelemetryChartCanvas(
                                 } else {
                                     change.consume()
                                     val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    scrubIndex = findClosestSampleIndex(downsampled, fraction)
+                                    val nextIdx = findClosestSampleIndex(downsampled, fraction)
+                                    if (nextIdx != scrubIndex) {
+                                        scrubIndex = nextIdx
+                                        view.performAppTickHaptic()
+                                    }
                                 }
                             }
                             scrubIndex = null

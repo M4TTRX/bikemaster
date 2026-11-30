@@ -679,7 +679,7 @@ private fun PastRidesEmptyState(
 
             Text(
                 text = "Finish a ride on the cockpit and save it to view route maps, " +
-                    "telemetry charts, and Strava exports here.",
+                    "telemetry charts, and GPX exports here.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 15.sp,
                 textAlign = TextAlign.Center,
