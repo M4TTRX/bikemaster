@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -86,7 +87,7 @@ fun TopConnectionPills(
             modifier = Modifier
                 .scale(scale)
                 .clip(CircleShape)
-                .background(Color(0xFF1E2125))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null
@@ -135,7 +136,7 @@ fun TopConnectionPills(
                     )
                     Text(
                         text = "Sensors",
-                        color = Color(0xFFC4C7C5),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 88f, weight = 600)
                     )
@@ -145,7 +146,7 @@ fun TopConnectionPills(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Show connected sensors",
-                    tint = Color(0xFF8E9196),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -166,13 +167,13 @@ private fun SensorPillIconBadge(
         modifier = modifier
             .size(28.dp)
             .clip(CircleShape)
-            .background(Color(0xFF2C3037)),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color(0xFFE2E2E6),
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(15.dp)
         )
     }

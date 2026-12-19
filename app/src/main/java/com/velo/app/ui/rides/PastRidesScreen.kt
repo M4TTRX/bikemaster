@@ -361,61 +361,64 @@ private fun LogbookHeroCluster(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 28.dp, bottomEnd = 8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Column {
-                    Text(
-                        text = "TIME RIDDEN",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        letterSpacing = 0.5.sp,
-                        fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = formatCompactDuration(totalDurationSeconds),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 20.sp,
-                        style = TextStyle(
-                            fontFamily = getRobotoFlexFont(width = 80f, weight = 700),
-                            fontFeatureSettings = "tnum"
-                        )
-                    )
-                }
-            }
+            LogbookStatTile(
+                label = "TIME RIDDEN",
+                value = formatCompactDuration(totalDurationSeconds),
+                shape = RoundedCornerShape(
+                    topStart = 8.dp,
+                    topEnd = 8.dp,
+                    bottomStart = 28.dp,
+                    bottomEnd = 8.dp
+                ),
+                modifier = Modifier.weight(1f)
+            )
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Column {
-                    Text(
-                        text = "ELEVATION GAIN",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        letterSpacing = 0.5.sp,
-                        fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "+$elevVal $elevUnit",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 20.sp,
-                        style = TextStyle(
-                            fontFamily = getRobotoFlexFont(width = 80f, weight = 700),
-                            fontFeatureSettings = "tnum"
-                        )
-                    )
-                }
-            }
+            LogbookStatTile(
+                label = "ELEVATION GAIN",
+                value = "+$elevVal $elevUnit",
+                shape = RoundedCornerShape(
+                    topStart = 8.dp,
+                    topEnd = 8.dp,
+                    bottomStart = 8.dp,
+                    bottomEnd = 28.dp
+                ),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LogbookStatTile(
+    label: String,
+    value: String,
+    shape: RoundedCornerShape,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Column {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                letterSpacing = 0.5.sp,
+                fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = value,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 20.sp,
+                style = TextStyle(
+                    fontFamily = getRobotoFlexFont(width = 80f, weight = 700),
+                    fontFeatureSettings = "tnum"
+                )
+            )
         }
     }
 }
@@ -556,7 +559,8 @@ private fun RouteSparklineBadge(
     if (!hasGpsTrack || points.size < 2) return
 
     val trackColor = MaterialTheme.colorScheme.onSurface
-    val endpointColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val startPointColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val endPointColor = MaterialTheme.colorScheme.primary
 
     Box(
         modifier = Modifier
@@ -585,12 +589,12 @@ private fun RouteSparklineBadge(
                 )
             )
             drawCircle(
-                color = endpointColor,
+                color = startPointColor,
                 radius = 2.5.dp.toPx(),
                 center = Offset(points.first().x * w, points.first().y * h)
             )
             drawCircle(
-                color = Color.White,
+                color = endPointColor,
                 radius = 2.5.dp.toPx(),
                 center = Offset(points.last().x * w, points.last().y * h)
             )

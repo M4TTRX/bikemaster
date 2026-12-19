@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
+import com.velo.shared.WearProtocol
 import com.velo.wear.MainActivity
 import com.velo.wear.data.WatchRideStatus
 
@@ -17,8 +18,8 @@ class WearOsDataListenerService : WearableListenerService() {
 
     companion object {
         private const val TAG = "WearOsDataListener"
-        const val PATH_RIDE_STATUS = "/velo/status"
-        const val PATH_OPEN_COMPANION = "/velo/open_companion"
+        const val PATH_RIDE_STATUS = WearProtocol.PATH_RIDE_STATUS
+        const val PATH_OPEN_COMPANION = WearProtocol.PATH_OPEN_COMPANION
         private const val CHANNEL_ID = "velo_companion_launch"
         const val NOTIFICATION_ID = 2001
 

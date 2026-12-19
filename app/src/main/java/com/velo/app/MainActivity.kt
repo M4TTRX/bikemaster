@@ -15,6 +15,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -23,12 +25,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velo.app.data.komoot.KomootUrlParser
 import com.velo.app.model.ThemeMode
 import com.velo.app.ui.MainScreen
+import com.velo.app.ui.settings.PrivacyRationaleDialog
 import com.velo.app.ui.theme.VeloTheme
 import com.velo.app.viewmodel.RideViewModel
 
 class MainActivity : ComponentActivity() {
 
+    private companion object {
+        const val ACTION_SHOW_PERMISSIONS_RATIONALE = "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+        const val ACTION_VIEW_PERMISSION_USAGE = "android.intent.action.VIEW_PERMISSION_USAGE"
+    }
+
     private val viewModel: RideViewModel by viewModels()
+    private var showPrivacyRationale by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -37,6 +46,13 @@ class MainActivity : ComponentActivity() {
         val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (!fineGranted && !coarseGranted) {
             viewModel.reportError("Location permission is needed to record GPS rides.")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val btConnectGranted = permissions[Manifest.permission.BLUETOOTH_CONNECT] == true
+            val btScanGranted = permissions[Manifest.permission.BLUETOOTH_SCAN] == true
+            if (btConnectGranted || btScanGranted) {
+                viewModel.reconnectPairedSensors()
+            }
         }
     }
 
@@ -59,7 +75,9 @@ class MainActivity : ComponentActivity() {
                 add(Manifest.permission.BLUETOOTH_CONNECT)
             }
         }
-        permissionLauncher.launch(permissionsToRequest.toTypedArray())
+        if (!showPrivacyRationale) {
+            permissionLauncher.launch(permissionsToRequest.toTypedArray())
+        }
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -82,6 +100,8 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             viewModel.refreshHealthConnectStatus()
+                            viewModel.refreshPastRides()
+                            viewModel.reconnectPairedSensors()
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -103,6 +123,7 @@ class MainActivity : ComponentActivity() {
                 val isAutoPauseEnabled by viewModel.isAutoPauseEnabled.collectAsStateWithLifecycle()
                 val discoveredSensors by viewModel.discoveredSensors.collectAsStateWithLifecycle()
                 val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
+                val connectedBleDeviceAddresses by viewModel.connectedBleDeviceAddresses.collectAsStateWithLifecycle()
                 val isWearOsCompanionInstalled by viewModel.isWearOsCompanionInstalled.collectAsStateWithLifecycle()
                 val isWearOsConnected by viewModel.isWearOsConnected.collectAsStateWithLifecycle()
                 val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
@@ -154,10 +175,12 @@ class MainActivity : ComponentActivity() {
                     isEmulator = viewModel.isEmulator,
                     discoveredSensors = discoveredSensors,
                     isScanning = isScanning,
+                    connectedBleDeviceAddresses = connectedBleDeviceAddresses,
                     isWearOsCompanionInstalled = isWearOsCompanionInstalled,
                     isWearOsConnected = isWearOsConnected,
                     onInstallWearOsCompanion = { viewModel.onInstallWearOsCompanion() },
                     onStartScan = { viewModel.startSensorScan() },
+                    onStopScan = { viewModel.stopSensorScan() },
                     onPairSensor = { viewModel.pairSensor(it) },
                     onUnpairSensor = { viewModel.unpairSensor(it) },
                     onUpdateSensorTypes = { address, types -> viewModel.updateSensorEnabledTypes(address, types) },
@@ -206,8 +229,16 @@ class MainActivity : ComponentActivity() {
                     onClosePastRideDetail = { viewModel.onClosePastRideDetail() },
                     onDeletePastRide = { viewModel.onDeletePastRide(it) },
                     onOpenPastRideShare = { viewModel.onOpenPastRideShare(it) },
-                    onDismissPastRideShare = { viewModel.onDismissPastRideShare() }
+                    onDismissPastRideShare = { viewModel.onDismissPastRideShare() },
+                    onSyncPastRideToHealthConnect = { viewModel.onSyncPastRideToHealthConnect(it) },
+                    onRefreshPastRides = { viewModel.refreshPastRides() }
                 )
+
+                if (showPrivacyRationale) {
+                    PrivacyRationaleDialog(
+                        onDismiss = { showPrivacyRationale = false }
+                    )
+                }
             }
         }
     }
@@ -224,6 +255,8 @@ class MainActivity : ComponentActivity() {
         when (incomingIntent.action) {
             Intent.ACTION_SEND -> handleSendIntent(incomingIntent)
             Intent.ACTION_VIEW -> handleViewIntent(incomingIntent)
+            ACTION_SHOW_PERMISSIONS_RATIONALE,
+            ACTION_VIEW_PERMISSION_USAGE -> showPrivacyRationale = true
         }
         incomingIntent.action = null
     }

@@ -3,6 +3,14 @@
 package com.velo.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -15,12 +23,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,12 +39,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.model.UnitSystem
 import com.velo.app.model.gpx.DynamicTopRowState
 import com.velo.app.model.metersToDisplayDistance
+import com.velo.app.ui.theme.YuzuStatGradDarkHigh
+import com.velo.app.ui.theme.YuzuStatGradDarkLow
+import com.velo.app.ui.theme.YuzuStatGradLightHigh
+import com.velo.app.ui.theme.YuzuStatGradLightLow
+import com.velo.app.ui.theme.YuzuStatGradLightMid
 import com.velo.app.ui.theme.getRobotoFlexFont
 import java.util.Locale
 
@@ -333,12 +351,12 @@ private fun MetricSlotView(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Text(
             text = label,
-            color = Color(0xFFA3A3A3),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
             fontFamily = getRobotoFlexFont(width = 88f, weight = 600),
             letterSpacing = 0.6.sp
@@ -346,16 +364,19 @@ private fun MetricSlotView(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = value,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontSize = 44.sp,
                 fontFamily = getRobotoFlexFont(width = 65f, weight = 700),
-                lineHeight = 44.sp
+                lineHeight = 44.sp,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontFeatureSettings = "tnum"
+                )
             )
             if (unit.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = unit,
-                    color = Color(0xFFA3A3A3),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 15.sp,
                     fontFamily = getRobotoFlexFont(width = 100f, weight = 500),
                     modifier = Modifier.padding(bottom = 6.dp)

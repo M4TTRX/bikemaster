@@ -3,12 +3,12 @@ id: "038"
 title: Add LICENSE, CHANGELOG and privacy note
 type: docs
 priority: P2
-status: todo
+status: done
 area: repo
 effort: S
 audit_ref: [D5]
 depends_on: []
-assignee:
+assignee: agent
 ---
 
 # 038 — Add LICENSE, CHANGELOG and privacy note
@@ -29,8 +29,13 @@ The repository is missing standard open-source governance and release files:
    - Location, BLE, and heart rate telemetry are processed strictly on-device.
    - Zero telemetry data is transmitted to remote third-party servers.
 
+## Resolution
+- Verified existing `LICENSE` (Apache 2.0) in repo root.
+- Created `CHANGELOG.md` (Keep a Changelog format, initialized for `1.0.0`).
+- Created `PRIVACY.md` accurately disclosing on-device processing plus optional OpenFreeMap tile requests, Komoot URL imports, Health Connect sync, and manual Strava browser handoff.
+
 ## Acceptance criteria
-- [ ] `LICENSE`, `CHANGELOG.md`, and `PRIVACY.md` exist in repo root.
+- [x] `LICENSE`, `CHANGELOG.md`, and `PRIVACY.md` exist in repo root.
 
 ## Out of scope
 Formal legal privacy policy for Google Play Console web hosting.

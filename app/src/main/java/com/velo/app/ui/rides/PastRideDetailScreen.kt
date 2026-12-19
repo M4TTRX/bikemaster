@@ -78,6 +78,18 @@ import com.velo.app.model.kmhToDisplaySpeed
 import com.velo.app.model.metersToDisplayDistance
 import com.velo.app.model.metersToDisplayElevation
 import com.velo.app.ui.map.VeloMapLibreCanvas
+import com.velo.app.ui.theme.DarkErrorContainer
+import com.velo.app.ui.theme.DarkOnErrorContainer
+import com.velo.app.ui.theme.DarkPrimary
+import com.velo.app.ui.theme.DarkSurfaceContainer
+import com.velo.app.ui.theme.HrZone1Warmup
+import com.velo.app.ui.theme.HrZone1WarmupLight
+import com.velo.app.ui.theme.HrZone2Aerobic
+import com.velo.app.ui.theme.HrZone2AerobicLight
+import com.velo.app.ui.theme.HrZone3Cardio
+import com.velo.app.ui.theme.HrZone3CardioLight
+import com.velo.app.ui.theme.HrZone4Peak
+import com.velo.app.ui.theme.HrZone4PeakLight
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import com.velo.app.viewmodel.PastRideDetailState
@@ -119,6 +131,7 @@ fun PastRideDetailScreen(
             }
         }
         is PastRideDetailState.Error -> {
+            val view = LocalView.current
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -142,7 +155,10 @@ fun PastRideDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     FilledTonalButton(
-                        onClick = onBackClick,
+                        onClick = {
+                            view.performAppClickHaptic()
+                            onBackClick()
+                        },
                         shapes = ButtonDefaults.shapes()
                     ) {
                         Text("Back to Rides")
@@ -164,7 +180,6 @@ fun PastRideDetailScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PastRideDetailContent(
     ride: CompletedRide,
@@ -175,7 +190,6 @@ private fun PastRideDetailContent(
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val view = LocalView.current
     val scrollState = rememberScrollState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var isMapFullScreen by remember { mutableStateOf(false) }
@@ -188,74 +202,15 @@ private fun PastRideDetailContent(
         )
     }
 
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val dialogContainer = if (isDark) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainer
-
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            containerColor = dialogContainer,
-            tonalElevation = 0.dp,
-            shape = RoundedCornerShape(28.dp),
-            title = {
-                Text(
-                    text = "Delete ride?",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontFamily = getRobotoFlexFont(width = 90f, weight = 750)
-                )
+        DeleteRideConfirmationDialog(
+            rideTitle = ride.title,
+            onConfirm = {
+                showDeleteConfirm = false
+                onDeleteClick()
             },
-            text = {
-                Text(
-                    text = "This removes \"${ride.title}\" and its saved GPX/TCX files from Velo.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        view.performAppClickHaptic()
-                        showDeleteConfirm = false
-                        onDeleteClick()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        view.performAppClickHaptic()
-                        showDeleteConfirm = false
-                    }
-                ) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showDeleteConfirm = false }
         )
-    }
-
-    val isMetric = unitSystem == UnitSystem.METRIC
-    val distUnit = if (isMetric) "KM" else "MI"
-    val speedUnit = if (isMetric) "KM/H" else "MPH"
-    val elevUnit = if (isMetric) "M" else "FT"
-
-    val distVal = metersToDisplayDistance(ride.distanceMeters, unitSystem)
-    val distStr = String.format(Locale.US, "%.2f", distStrValue(distVal))
-    val avgSpdVal = kmhToDisplaySpeed(ride.avgSpeedKmh, unitSystem)
-    val maxSpdVal = kmhToDisplaySpeed(ride.maxSpeedKmh, unitSystem)
-    val elevVal = metersToDisplayElevation(ride.elevationGainMeters, unitSystem).toInt()
-
-    val dateTimeSpan = remember(ride.startTimeEpochMs, ride.endTimeEpochMs) {
-        val dateFmt = SimpleDateFormat("EEEE, MMM d", Locale.getDefault())
-        val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
-        val start = Date(ride.startTimeEpochMs)
-        val end = Date(ride.endTimeEpochMs)
-        "${dateFmt.format(start)} • ${timeFmt.format(start)} – ${timeFmt.format(end)}"
     }
 
     Column(
@@ -265,307 +220,34 @@ private fun PastRideDetailContent(
             .navigationBarsPadding()
             .verticalScroll(scrollState)
     ) {
-        if (route != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(300.dp)
-            ) {
-                if (!isMapFullScreen) {
-                    VeloMapLibreCanvas(
-                        route = route,
-                        isOverviewMode = true,
-                        showVignettes = true,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                DetailOverlayTopBar(
-                    onBackClick = onBackClick,
-                    onShareClick = onShareClick,
-                    onDeleteRequest = { showDeleteConfirm = true },
-                    isOverlay = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                )
-
-                FilledTonalIconButton(
-                    onClick = {
-                        view.performAppClickHaptic()
-                        isMapFullScreen = true
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(14.dp)
-                        .size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.OpenInFull,
-                        contentDescription = "Open map full screen",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        } else {
-            DetailOverlayTopBar(
-                onBackClick = onBackClick,
-                onShareClick = onShareClick,
-                onDeleteRequest = { showDeleteConfirm = true },
-                isOverlay = false,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            )
-        }
+        RideDetailTopSection(
+            route = route,
+            isMapFullScreen = isMapFullScreen,
+            onBackClick = onBackClick,
+            onShareClick = onShareClick,
+            onDeleteRequest = { showDeleteConfirm = true },
+            onOpenFullScreenMap = { isMapFullScreen = true }
+        )
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         ) {
-            Text(
-                text = ride.title,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 28.sp,
-                fontFamily = getRobotoFlexFont(width = 88f, weight = 800),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+            RideTitleAndShareSection(
+                title = ride.title,
+                startTimeEpochMs = ride.startTimeEpochMs,
+                endTimeEpochMs = ride.endTimeEpochMs,
+                onShareClick = onShareClick
             )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = dateTimeSpan,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 15.sp,
-                fontFamily = getRobotoFlexFont(width = 96f, weight = 450)
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Button(
-                onClick = {
-                    view.performAppClickHaptic()
-                    onShareClick()
-                },
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = null,
-                    modifier = Modifier.size(19.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Share",
-                    fontSize = 16.sp,
-                    fontFamily = getRobotoFlexFont(width = 95f, weight = 750)
-                )
-            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = 28.dp,
-                                topEnd = 28.dp,
-                                bottomStart = 8.dp,
-                                bottomEnd = 8.dp
-                            )
-                        )
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
-                ) {
-                    Text(
-                        text = "DISTANCE",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        letterSpacing = 0.6.sp,
-                        fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
-                    )
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = distStr,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 44.sp,
-                            style = TextStyle(
-                                fontFamily = getRobotoFlexFont(width = 60f, weight = 750),
-                                fontFeatureSettings = "tnum"
-                            )
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = distUnit,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 16.sp,
-                            fontFamily = getRobotoFlexFont(width = 95f, weight = 700),
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        BentoStatItem(
-                            label = "DURATION",
-                            value = formatClockDuration(ride.durationSeconds),
-                            unit = ""
-                        )
-                        BentoStatItem(
-                            label = "AVG SPEED",
-                            value = String.format(Locale.US, "%.1f", avgSpdVal),
-                            unit = speedUnit
-                        )
-                        BentoStatItem(
-                            label = "MAX SPEED",
-                            value = String.format(Locale.US, "%.1f", maxSpdVal),
-                            unit = speedUnit
-                        )
-                    }
-                }
-
-                val hasPerformanceData = ride.avgPowerWatts != null ||
-                    ride.avgCadenceRpm != null ||
-                    ride.avgHeartRateBpm != null
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(
-                                RoundedCornerShape(
-                                    topStart = 8.dp,
-                                    topEnd = 8.dp,
-                                    bottomStart = 28.dp,
-                                    bottomEnd = if (hasPerformanceData) 8.dp else 28.dp
-                                )
-                            )
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "ELEVATION",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 14.sp,
-                                letterSpacing = 0.4.sp,
-                                fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
-                            )
-                            Icon(
-                                imageVector = Icons.Default.Terrain,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                text = "+$elevVal",
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 26.sp,
-                                style = TextStyle(
-                                    fontFamily = getRobotoFlexFont(width = 72f, weight = 750),
-                                    fontFeatureSettings = "tnum"
-                                )
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = elevUnit,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(bottom = 3.dp)
-                            )
-                        }
-                        if (route != null && route.climbs.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "${route.climbs.size} climbs detected",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    if (hasPerformanceData) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(
-                                    RoundedCornerShape(
-                                        topStart = 8.dp,
-                                        topEnd = 8.dp,
-                                        bottomStart = 8.dp,
-                                        bottomEnd = 28.dp
-                                    )
-                                )
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                        ) {
-                            Text(
-                                text = "PERFORMANCE",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 14.sp,
-                                letterSpacing = 0.4.sp,
-                                fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            ride.avgPowerWatts?.let { watts ->
-                                PerformanceCompactRow(
-                                    label = "Power",
-                                    value = "${watts}W",
-                                    accent = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-                            ride.avgCadenceRpm?.let { cad ->
-                                PerformanceCompactRow(
-                                    label = "Cadence",
-                                    value = "$cad rpm",
-                                    accent = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-                            ride.avgHeartRateBpm?.let { hr ->
-                                PerformanceCompactRow(
-                                    label = "Heart",
-                                    value = "$hr bpm",
-                                    accent = Color(0xFFEF4444)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            RideHeroStatsBento(
+                ride = ride,
+                route = route,
+                unitSystem = unitSystem
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -589,6 +271,436 @@ private fun PastRideDetailContent(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+private fun DeleteRideConfirmationDialog(
+    rideTitle: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val view = LocalView.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = "Delete ride?",
+                color = MaterialTheme.colorScheme.onSurface,
+                fontFamily = getRobotoFlexFont(width = 90f, weight = 750)
+            )
+        },
+        text = {
+            Text(
+                text = "This removes \"$rideTitle\" and its saved GPX/TCX files from Velo.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    view.performAppClickHaptic()
+                    onConfirm()
+                },
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+            ) {
+                Text("Delete")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                view.performAppClickHaptic()
+                onDismiss()
+            }) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RideDetailTopSection(
+    route: GpxRoute?,
+    isMapFullScreen: Boolean,
+    onBackClick: () -> Unit,
+    onShareClick: () -> Unit,
+    onDeleteRequest: () -> Unit,
+    onOpenFullScreenMap: () -> Unit
+) {
+    val view = LocalView.current
+    if (route != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+        ) {
+            if (!isMapFullScreen) {
+                VeloMapLibreCanvas(
+                    route = route,
+                    isOverviewMode = true,
+                    showVignettes = true,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            DetailOverlayTopBar(
+                onBackClick = onBackClick,
+                onShareClick = onShareClick,
+                onDeleteRequest = onDeleteRequest,
+                isOverlay = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+
+            FilledTonalIconButton(
+                onClick = {
+                    view.performAppClickHaptic()
+                    onOpenFullScreenMap()
+                },
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(14.dp)
+                    .size(44.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.OpenInFull,
+                    contentDescription = "Open map full screen",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    } else {
+        DetailOverlayTopBar(
+            onBackClick = onBackClick,
+            onShareClick = onShareClick,
+            onDeleteRequest = onDeleteRequest,
+            isOverlay = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RideTitleAndShareSection(
+    title: String,
+    startTimeEpochMs: Long,
+    endTimeEpochMs: Long,
+    onShareClick: () -> Unit
+) {
+    val view = LocalView.current
+    val dateTimeSpan = remember(startTimeEpochMs, endTimeEpochMs) {
+        val dateFmt = SimpleDateFormat("EEEE, MMM d", Locale.getDefault())
+        val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+        val start = Date(startTimeEpochMs)
+        val end = Date(endTimeEpochMs)
+        "${dateFmt.format(start)} • ${timeFmt.format(start)} – ${timeFmt.format(end)}"
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontSize = 28.sp,
+            fontFamily = getRobotoFlexFont(width = 88f, weight = 800),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = dateTimeSpan,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 15.sp,
+            fontFamily = getRobotoFlexFont(width = 96f, weight = 450)
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Button(
+            onClick = {
+                view.performAppClickHaptic()
+                onShareClick()
+            },
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Share,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Share Ride / Strava",
+                fontSize = 16.sp,
+                fontFamily = getRobotoFlexFont(width = 95f, weight = 750)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RideHeroStatsBento(
+    ride: CompletedRide,
+    route: GpxRoute?,
+    unitSystem: UnitSystem
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        RideDistanceHeroCard(
+            ride = ride,
+            unitSystem = unitSystem
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            RideElevationBentoCard(
+                elevationGainMeters = ride.elevationGainMeters,
+                climbCount = route?.climbs?.size ?: 0,
+                unitSystem = unitSystem,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+
+            RidePerformanceBentoCard(
+                ride = ride,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+    }
+}
+
+@Composable
+private fun RideDistanceHeroCard(
+    ride: CompletedRide,
+    unitSystem: UnitSystem
+) {
+    val isMetric = unitSystem == UnitSystem.METRIC
+    val distUnit = if (isMetric) "KM" else "MI"
+    val speedUnit = if (isMetric) "KM/H" else "MPH"
+
+    val distVal = metersToDisplayDistance(ride.distanceMeters, unitSystem)
+    val distStr = String.format(Locale.US, "%.2f", distStrValue(distVal))
+    val avgSpdVal = kmhToDisplaySpeed(ride.avgSpeedKmh, unitSystem)
+    val maxSpdVal = kmhToDisplaySpeed(ride.maxSpeedKmh, unitSystem)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(
+                RoundedCornerShape(
+                    topStart = 28.dp,
+                    topEnd = 28.dp,
+                    bottomStart = 8.dp,
+                    bottomEnd = 8.dp
+                )
+            )
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
+    ) {
+        Text(
+            text = "DISTANCE",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 14.sp,
+            letterSpacing = 0.6.sp,
+            fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
+        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = distStr,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 44.sp,
+                style = TextStyle(
+                    fontFamily = getRobotoFlexFont(width = 60f, weight = 750),
+                    fontFeatureSettings = "tnum"
+                )
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = distUnit,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 16.sp,
+                fontFamily = getRobotoFlexFont(width = 95f, weight = 700),
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            BentoStatItem(
+                label = "DURATION",
+                value = formatClockDuration(ride.durationSeconds),
+                unit = ""
+            )
+            BentoStatItem(
+                label = "AVG SPEED",
+                value = String.format(Locale.US, "%.1f", avgSpdVal),
+                unit = speedUnit
+            )
+            BentoStatItem(
+                label = "MAX SPEED",
+                value = String.format(Locale.US, "%.1f", maxSpdVal),
+                unit = speedUnit
+            )
+        }
+    }
+}
+
+@Composable
+private fun RideElevationBentoCard(
+    elevationGainMeters: Float,
+    climbCount: Int,
+    unitSystem: UnitSystem,
+    modifier: Modifier = Modifier
+) {
+    val elevUnit = if (unitSystem == UnitSystem.METRIC) "M" else "FT"
+    val elevVal = metersToDisplayElevation(elevationGainMeters, unitSystem).toInt()
+
+    Column(
+        modifier = modifier
+            .clip(
+                RoundedCornerShape(
+                    topStart = 8.dp,
+                    topEnd = 8.dp,
+                    bottomStart = 28.dp,
+                    bottomEnd = 8.dp
+                )
+            )
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "ELEVATION",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                letterSpacing = 0.4.sp,
+                fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
+            )
+            Icon(
+                imageVector = Icons.Default.Terrain,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "+$elevVal",
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 26.sp,
+                style = TextStyle(
+                    fontFamily = getRobotoFlexFont(width = 72f, weight = 750),
+                    fontFeatureSettings = "tnum"
+                )
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = elevUnit,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(bottom = 3.dp)
+            )
+        }
+        if (climbCount > 0) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "$climbCount climbs detected",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                style = TextStyle(
+                    fontFamily = getRobotoFlexFont(width = 92f, weight = 600),
+                    fontFeatureSettings = "tnum"
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun RidePerformanceBentoCard(
+    ride: CompletedRide,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(
+                RoundedCornerShape(
+                    topStart = 8.dp,
+                    topEnd = 8.dp,
+                    bottomStart = 8.dp,
+                    bottomEnd = 28.dp
+                )
+            )
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = "PERFORMANCE",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 14.sp,
+            letterSpacing = 0.4.sp,
+            fontFamily = getRobotoFlexFont(width = 88f, weight = 700)
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        PerformanceCompactRow(
+            label = "Power",
+            value = ride.avgPowerWatts?.let { "${it}W" } ?: "--",
+            accent = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        PerformanceCompactRow(
+            label = "Cadence",
+            value = ride.avgCadenceRpm?.let { "$it rpm" } ?: "--",
+            accent = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val heartAccentColor = if (isDark) HrZone4Peak else HrZone4PeakLight
+        PerformanceCompactRow(
+            label = "Heart",
+            value = ride.avgHeartRateBpm?.let { "$it bpm" } ?: "--",
+            accent = heartAccentColor
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 private fun DetailOverlayTopBar(
     onBackClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -597,8 +709,9 @@ private fun DetailOverlayTopBar(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
-    val pillBg = if (isOverlay) Color(0xFF1E2125) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val pillBg = if (isOverlay) DarkSurfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     val pillTint = if (isOverlay) Color.White else MaterialTheme.colorScheme.onSurface
+    val shareContentColor = if (isOverlay) DarkPrimary else MaterialTheme.colorScheme.primary
 
     Row(
         modifier = modifier,
@@ -665,7 +778,7 @@ private fun DetailOverlayTopBar(
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = pillBg,
-                    contentColor = MaterialTheme.colorScheme.primary
+                    contentColor = shareContentColor
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
@@ -683,8 +796,8 @@ private fun DetailOverlayTopBar(
                 },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = if (isOverlay) Color(0xFF3A1D1D) else MaterialTheme.colorScheme.errorContainer,
-                    contentColor = if (isOverlay) Color(0xFFFFDAD6) else MaterialTheme.colorScheme.onErrorContainer
+                    containerColor = if (isOverlay) DarkErrorContainer else MaterialTheme.colorScheme.errorContainer,
+                    contentColor = if (isOverlay) DarkOnErrorContainer else MaterialTheme.colorScheme.onErrorContainer
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
@@ -879,6 +992,7 @@ private fun TelemetryChartsCard(
                     lineColor = chart.lineColor,
                     unit = chart.unit,
                     decimals = chart.decimals,
+                    seriesTitle = chart.title,
                     horizontalBands = chart.horizontalBands
                 )
             }
@@ -952,6 +1066,11 @@ private fun FullScreenMapDialog(
 
 @Composable
 private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val z1Color = if (isDark) HrZone1Warmup else HrZone1WarmupLight
+    val z2Color = if (isDark) HrZone2Aerobic else HrZone2AerobicLight
+    val z3Color = if (isDark) HrZone3Cardio else HrZone3CardioLight
+    val z4Color = if (isDark) HrZone4Peak else HrZone4PeakLight
     val totalZoneSeconds = ride.heartRateZoneDurationsSeconds.values.sum().coerceAtLeast(1L)
     val warmupSecs = ride.heartRateZoneDurationsSeconds[HeartRateZone.WARMUP] ?: 0L
     val aerobicSecs = ride.heartRateZoneDurationsSeconds[HeartRateZone.AEROBIC] ?: 0L
@@ -982,7 +1101,7 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                     Icon(
                         imageVector = Icons.Default.Favorite,
                         contentDescription = null,
-                        tint = Color(0xFFEF4444),
+                        tint = z4Color,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -990,7 +1109,10 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                         text = "Avg $avgHr bpm",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(
+                            fontFamily = getRobotoFlexFont(width = 92f, weight = 600),
+                            fontFeatureSettings = "tnum"
+                        ),
                         maxLines = 1
                     )
                     ride.maxHeartRateBpm?.let { maxHr ->
@@ -998,6 +1120,10 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                             text = " • Max $maxHr",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
+                            style = TextStyle(
+                                fontFamily = getRobotoFlexFont(width = 92f, weight = 500),
+                                fontFeatureSettings = "tnum"
+                            ),
                             maxLines = 1
                         )
                     }
@@ -1019,7 +1145,7 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                     modifier = Modifier
                         .weight(warmupSecs.toFloat() / totalZoneSeconds)
                         .fillMaxSize()
-                        .background(Color(0xFF38BDF8))
+                        .background(z1Color)
                 )
             }
             if (aerobicSecs > 0L) {
@@ -1027,7 +1153,7 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                     modifier = Modifier
                         .weight(aerobicSecs.toFloat() / totalZoneSeconds)
                         .fillMaxSize()
-                        .background(Color(0xFF22C55E))
+                        .background(z2Color)
                 )
             }
             if (cardioSecs > 0L) {
@@ -1035,7 +1161,7 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                     modifier = Modifier
                         .weight(cardioSecs.toFloat() / totalZoneSeconds)
                         .fillMaxSize()
-                        .background(Color(0xFFF97316))
+                        .background(z3Color)
                 )
             }
             if (peakSecs > 0L) {
@@ -1043,20 +1169,20 @@ private fun HeartRateZonesBreakdownCard(ride: CompletedRide) {
                     modifier = Modifier
                         .weight(peakSecs.toFloat() / totalZoneSeconds)
                         .fillMaxSize()
-                        .background(Color(0xFFEF4444))
+                        .background(z4Color)
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        ZoneRow("Zone 1: Warmup", Color(0xFF38BDF8), warmupSecs, totalZoneSeconds)
+        ZoneRow("Zone 1: Warmup", z1Color, warmupSecs, totalZoneSeconds)
         Spacer(modifier = Modifier.height(6.dp))
-        ZoneRow("Zone 2: Aerobic", Color(0xFF22C55E), aerobicSecs, totalZoneSeconds)
+        ZoneRow("Zone 2: Aerobic", z2Color, aerobicSecs, totalZoneSeconds)
         Spacer(modifier = Modifier.height(6.dp))
-        ZoneRow("Zone 3: Cardio", Color(0xFFF97316), cardioSecs, totalZoneSeconds)
+        ZoneRow("Zone 3: Cardio", z3Color, cardioSecs, totalZoneSeconds)
         Spacer(modifier = Modifier.height(6.dp))
-        ZoneRow("Zone 4: Peak", Color(0xFFEF4444), peakSecs, totalZoneSeconds)
+        ZoneRow("Zone 4: Peak", z4Color, peakSecs, totalZoneSeconds)
     }
 }
 

@@ -3,6 +3,7 @@ package com.velo.app.sensors
 import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Node
+import com.velo.shared.WearTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -422,5 +423,29 @@ class WearOsManagerTest {
 
         assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(251).array()))
         assertNull(WearOsManager.parseAndValidateHeartRate(ByteBuffer.allocate(4).putInt(5000).array()))
+    }
+
+    @Test
+    fun testSendTelemetry_cachesLatestSnapshotAndConstantsMatch() {
+        assertEquals("/velo/telemetry", WearOsManager.PATH_TELEMETRY)
+        val manager = WearOsManager(scope = testScope)
+        assertEquals(WearTelemetry(), manager.lastSentTelemetry)
+
+        val snapshot = WearTelemetry(
+            speedKmh = 32.4f,
+            distanceMeters = 24_800.0,
+            elapsedTimeSeconds = 4_365L,
+            heartRateBpm = 148,
+            isImperial = true
+        )
+        manager.sendTelemetry(snapshot)
+        assertEquals(snapshot, manager.lastSentTelemetry)
+
+        manager.onMessageReceived(createStatusRequestMessage())
+        assertTrue(manager.isConnected.value)
+        assertTrue(manager.isCompanionInstalled.value)
+        assertEquals(snapshot, manager.lastSentTelemetry)
+
+        manager.close()
     }
 }

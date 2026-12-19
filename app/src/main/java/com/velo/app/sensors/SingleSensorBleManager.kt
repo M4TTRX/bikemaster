@@ -12,12 +12,6 @@ import com.velo.app.model.SensorDataType
 import com.velo.app.sensors.parser.CscMeasurementParser
 import com.velo.app.sensors.parser.CyclingPowerMeasurementParser
 import com.velo.app.sensors.parser.HrmMeasurementParser
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import no.nordicsemi.android.ble.BleManager
 import no.nordicsemi.android.ble.observer.ConnectionObserver
 import java.util.UUID
@@ -31,11 +25,11 @@ private const val TAG = "SingleSensorBleManager"
  * - **Parsers ([cscParser], [powerParser])**: Guarded by [parserLock]. GATT notification callbacks
  *   executing on Nordic BLE threads, timeout runnables executing on [Looper.getMainLooper], and lifecycle
  *   resets all acquire [parserLock] before reading or mutating parser state.
- * - **Reconnection State ([reconnectJob])**: Guarded by [reconnectLock] across connection attempts,
- *   disconnections, and explicit closures.
  * - **Hardware & Lifecycle State**: [isManualDisconnect], [currentDevice], [capabilitiesResolved],
  *   [cscCharacteristic], [hrmCharacteristic], [powerCharacteristic], and [wheelCircumferenceMm] are
  *   marked `@Volatile` for immediate cross-thread visibility.
+ * - **Reconnection**: Handled centrally by [BleSensorManager] via targeted BLE scanning so random
+ *   static address types are resolved from live advertisements instead of blind direct retries.
  */
 @Suppress("LongParameterList")
 class SingleSensorBleManager(
@@ -56,7 +50,6 @@ class SingleSensorBleManager(
 ) : BleManager(context) {
 
     private val parserLock = Any()
-    private val reconnectLock = Any()
 
     @Volatile
     var wheelCircumferenceMm: Int = wheelCircumferenceMm
@@ -74,6 +67,9 @@ class SingleSensorBleManager(
         const val SPEED_TIMEOUT_MS = 5000L
         const val CADENCE_TIMEOUT_MS = 4500L
         const val POWER_TIMEOUT_MS = 4500L
+        const val CONNECT_TIMEOUT_MS = 10_000L
+        const val CONNECT_RETRY_COUNT = 2
+        const val CONNECT_RETRY_DELAY_MS = 500
 
         val CSC_SERVICE_UUID: UUID = UUID.fromString("00001816-0000-1000-8000-00805f9b34fb")
         val CSC_MEASUREMENT_UUID: UUID = UUID.fromString("00002A5B-0000-1000-8000-00805f9b34fb")
@@ -102,9 +98,6 @@ class SingleSensorBleManager(
     var currentDevice: BluetoothDevice? = null
         private set
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var reconnectJob: Job? = null
-
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private val cadenceTimeoutRunnable = Runnable {
         synchronized(parserLock) {
@@ -130,16 +123,12 @@ class SingleSensorBleManager(
             override fun onDeviceConnected(device: BluetoothDevice) {}
 
             override fun onDeviceFailedToConnect(device: BluetoothDevice, reason: Int) {
+                Log.w(TAG, "Device ${device.address} failed to connect (reason=$reason)")
                 clearTimeouts()
                 onConnectionStateChange(false)
-                scheduleReconnect(device)
             }
 
             override fun onDeviceReady(device: BluetoothDevice) {
-                synchronized(reconnectLock) {
-                    reconnectJob?.cancel()
-                    reconnectJob = null
-                }
                 onConnectionStateChange(true)
             }
 
@@ -157,7 +146,6 @@ class SingleSensorBleManager(
                 onPowerUpdate(0)
                 onHeartRateUpdate(0)
                 onConnectionStateChange(false)
-                scheduleReconnect(device)
             }
         })
     }
@@ -165,38 +153,20 @@ class SingleSensorBleManager(
     fun startConnection(device: BluetoothDevice) {
         currentDevice = device
         isManualDisconnect = false
-        synchronized(reconnectLock) {
-            reconnectJob?.cancel()
-            reconnectJob = null
-        }
         connect(device)
             .useAutoConnect(false)
-            .retry(3, 500)
-            .enqueue()
-    }
-
-    private fun scheduleReconnect(device: BluetoothDevice) {
-        if (isManualDisconnect) return
-        synchronized(reconnectLock) {
-            reconnectJob?.cancel()
-            reconnectJob = scope.launch {
-                delay(2500L)
-                if (!isManualDisconnect && !isConnected) {
-                    connect(device)
-                        .useAutoConnect(false)
-                        .retry(2, 500)
-                        .enqueue()
-                }
+            .timeout(CONNECT_TIMEOUT_MS)
+            .retry(CONNECT_RETRY_COUNT, CONNECT_RETRY_DELAY_MS)
+            .fail { _, status ->
+                Log.w(TAG, "Failed to connect to ${device.address} (status=$status)")
+                clearTimeouts()
+                onConnectionStateChange(false)
             }
-        }
+            .enqueue()
     }
 
     fun closeClient() {
         isManualDisconnect = true
-        synchronized(reconnectLock) {
-            reconnectJob?.cancel()
-            reconnectJob = null
-        }
         clearTimeouts()
         try {
             disconnect().enqueue()

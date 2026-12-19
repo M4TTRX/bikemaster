@@ -10,6 +10,8 @@ import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.NodeClient
 import com.google.android.gms.wearable.Wearable
+import com.velo.shared.WearProtocol
+import com.velo.shared.WearTelemetry
 import com.velo.wear.data.WatchRideStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +25,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.Closeable
-import java.nio.ByteBuffer
 
 class WearCopilotManager internal constructor(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
@@ -34,9 +35,10 @@ class WearCopilotManager internal constructor(
 
     companion object {
         private const val TAG = "WearCopilotManager"
-        const val PATH_HEART_RATE = "/velo/heart_rate"
-        const val PATH_RIDE_STATUS = "/velo/status"
-        const val PATH_STATUS_REQUEST = "/velo/status_request"
+        const val PATH_HEART_RATE = WearProtocol.PATH_HEART_RATE
+        const val PATH_RIDE_STATUS = WearProtocol.PATH_RIDE_STATUS
+        const val PATH_STATUS_REQUEST = WearProtocol.PATH_STATUS_REQUEST
+        const val PATH_TELEMETRY = WearProtocol.PATH_TELEMETRY
         const val POLLING_INTERVAL_MS = 3000L
     }
 
@@ -55,6 +57,12 @@ class WearCopilotManager internal constructor(
 
     private val _status = MutableStateFlow(WatchRideStatus.NOT_CONNECTED)
     val status: StateFlow<WatchRideStatus> = _status.asStateFlow()
+
+    private val _telemetry = MutableStateFlow(WearTelemetry())
+    val telemetry: StateFlow<WearTelemetry> = _telemetry.asStateFlow()
+
+    private val _localHeartRateBpm = MutableStateFlow(0)
+    val localHeartRateBpm: StateFlow<Int> = _localHeartRateBpm.asStateFlow()
 
     private var isListening = false
     private var isSensorRegistered = false
@@ -111,6 +119,7 @@ class WearCopilotManager internal constructor(
         messageClient?.removeListener(this)
         sensorManager?.unregisterListener(this)
         isSensorRegistered = false
+        _localHeartRateBpm.value = 0
         pollingJob?.cancel()
         pollingJob = null
     }
@@ -139,7 +148,7 @@ class WearCopilotManager internal constructor(
                     _status.value = WatchRideStatus.CONNECTED
                 }
                 // Connected to phone, request current ride status
-                val bytes = byteArrayOf(1)
+                val bytes = byteArrayOf(WearProtocol.COMMAND_FLAG_BYTE)
                 for (node in nodes) {
                     mc.sendMessage(node.id, PATH_STATUS_REQUEST, bytes)
                 }
@@ -150,17 +159,28 @@ class WearCopilotManager internal constructor(
     }
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
-        if (messageEvent.path == PATH_RIDE_STATUS) {
-            val statusString = String(messageEvent.data, Charsets.UTF_8)
-            updateStatusFromString(statusString)
-            Log.d(TAG, "Received ride status: $statusString -> ${_status.value}")
+        when (messageEvent.path) {
+            PATH_RIDE_STATUS -> {
+                val statusString = String(messageEvent.data, Charsets.UTF_8)
+                updateStatusFromString(statusString)
+                Log.d(TAG, "Received ride status: $statusString -> ${_status.value}")
+            }
+            PATH_TELEMETRY -> {
+                val decoded = WearProtocol.decodeTelemetry(messageEvent.data)
+                if (decoded != null) {
+                    _telemetry.value = decoded
+                } else {
+                    Log.w(TAG, "Rejected malformed telemetry payload (size=${messageEvent.data.size})")
+                }
+            }
         }
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type == Sensor.TYPE_HEART_RATE && event.values.isNotEmpty()) {
             val bpm = event.values[0].toInt()
-            if (bpm > 0) {
+            if (bpm in WearProtocol.MIN_HEART_RATE_BPM..WearProtocol.MAX_HEART_RATE_BPM) {
+                _localHeartRateBpm.value = bpm
                 broadcastHeartRate(bpm)
             }
         }
@@ -169,12 +189,14 @@ class WearCopilotManager internal constructor(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     private fun broadcastHeartRate(bpm: Int) {
-        val nc = nodeClient ?: return
-        val mc = messageClient ?: return
-        val bytes = ByteBuffer.allocate(4).putInt(bpm).array()
-        nc.connectedNodes.addOnSuccessListener { nodes ->
-            for (node in nodes) {
-                mc.sendMessage(node.id, PATH_HEART_RATE, bytes)
+        val nc = nodeClient
+        val mc = messageClient
+        if (bpm in WearProtocol.MIN_HEART_RATE_BPM..WearProtocol.MAX_HEART_RATE_BPM && nc != null && mc != null) {
+            val bytes = WearProtocol.encodeHeartRate(bpm)
+            nc.connectedNodes.addOnSuccessListener { nodes ->
+                for (node in nodes) {
+                    mc.sendMessage(node.id, PATH_HEART_RATE, bytes)
+                }
             }
         }
     }

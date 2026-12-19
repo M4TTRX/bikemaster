@@ -32,8 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -154,10 +152,8 @@ private fun RowScope.ButtonGroupItem(
         label = "ButtonGroupItemScale"
     )
 
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    // High-contrast unselected styling against pure black (#000000) and cards (#1E2125 / #141416)
-    val unselectedBgColor = if (isDark) Color(0xFF383C44) else Color(0xFFD6DBE2)
-    val unselectedContentColor = if (isDark) Color(0xFFF1F3F7) else Color(0xFF1B1E22)
+    val unselectedBgColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val unselectedContentColor = MaterialTheme.colorScheme.onSurface
 
     val bgColor by animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.primary else unselectedBgColor,

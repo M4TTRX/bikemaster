@@ -8,7 +8,8 @@
     public protected *;
 }
 
-# Keep models and members annotated with @androidx.annotation.Keep for DataStore / serialization
+# Keep shared contract and models annotated with @androidx.annotation.Keep for DataStore / serialization
+-keep class com.velo.shared.** { *; }
 -keep @androidx.annotation.Keep class * { *; }
 -keepclassmembers class * {
     @androidx.annotation.Keep *;

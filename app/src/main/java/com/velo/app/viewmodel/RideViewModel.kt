@@ -244,6 +244,7 @@ class RideViewModel @JvmOverloads constructor(
     val telemetry: StateFlow<RideTelemetry> = rideRepository.telemetry
     val discoveredSensors: StateFlow<List<DiscoveredSensor>> = rideRepository.discoveredSensors
     val isScanning: StateFlow<Boolean> = rideRepository.isScanning
+    val connectedBleDeviceAddresses: StateFlow<Set<String>> = rideRepository.connectedBleDeviceAddresses
     val isWearOsCompanionInstalled: StateFlow<Boolean> = rideRepository.isWearOsCompanionInstalled
     val isWearOsConnected: StateFlow<Boolean> = rideRepository.isWearOsConnected
     val errorMessage: StateFlow<String?> = rideRepository.errorMessage
@@ -328,6 +329,10 @@ class RideViewModel @JvmOverloads constructor(
 
     fun disconnectSensor(address: String) {
         rideRepository.disconnectSensor(address)
+    }
+
+    fun reconnectPairedSensors() {
+        rideRepository.reconnectPairedSensors()
     }
 
     fun onTileConfigured(slotIndex: Int, metricType: MetricType, sourceId: String?) {
@@ -481,6 +486,12 @@ class RideViewModel @JvmOverloads constructor(
                 val errorMsg = result.exceptionOrNull()?.localizedMessage ?: "Failed to upload to Health Connect"
                 _saveRideState.value = SaveRideState.Error(errorMsg)
             }
+        }
+    }
+
+    fun refreshPastRides() {
+        viewModelScope.launch(Dispatchers.IO) {
+            rideStorageManager.refreshRides()
         }
     }
 

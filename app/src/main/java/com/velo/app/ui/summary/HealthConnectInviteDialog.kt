@@ -31,12 +31,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velo.app.ui.theme.HrZone4Peak
+import com.velo.app.ui.theme.HrZone4PeakLight
+import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +51,8 @@ fun HealthConnectInviteDialog(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val heartColor = if (isDark) HrZone4Peak else HrZone4PeakLight
 
     BasicAlertDialog(
         onDismissRequest = onDismiss,
@@ -57,7 +62,7 @@ fun HealthConnectInviteDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF141416)) // Tonal DialogSurface, zero borders
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(24.dp)
         ) {
             Column(
@@ -69,13 +74,13 @@ fun HealthConnectInviteDialog(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF1E2125)),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Favorite,
                         contentDescription = "Health Connect",
-                        tint = Color(0xFFEF4444),
+                        tint = heartColor,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -84,9 +89,9 @@ fun HealthConnectInviteDialog(
 
                 Text(
                     text = "Connect Health Connect",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = getRobotoFlexFont(width = 90f, weight = 700),
                     textAlign = TextAlign.Center
                 )
 
@@ -95,7 +100,7 @@ fun HealthConnectInviteDialog(
                 Text(
                     text = "Enable the Health Connect connection to upload your cycling workout, " +
                         "GPS route, speed, heart rate, cadence, power, and elevation to your health ecosystem.",
-                    color = Color(0xFFA3A3A3),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     textAlign = TextAlign.Center
@@ -107,12 +112,12 @@ fun HealthConnectInviteDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(56.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF22C55E))
+                        .background(MaterialTheme.colorScheme.primary)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = Color.Black),
+                            indication = ripple(color = MaterialTheme.colorScheme.onPrimary),
                             onClick = {
                                 view.performAppClickHaptic()
                                 onConnectAndSave()
@@ -122,9 +127,9 @@ fun HealthConnectInviteDialog(
                 ) {
                     Text(
                         text = "Connect & Save",
-                        color = Color.Black,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
                     )
                 }
 
@@ -136,10 +141,10 @@ fun HealthConnectInviteDialog(
                         .fillMaxWidth()
                         .height(48.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF272A30))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = Color.White),
+                            indication = ripple(color = MaterialTheme.colorScheme.onSurface),
                             onClick = {
                                 view.performAppClickHaptic()
                                 onSaveLocallyOnly()
@@ -149,7 +154,7 @@ fun HealthConnectInviteDialog(
                 ) {
                     Text(
                         text = "Save Locally Only (GPX)",
-                        color = Color(0xFFE2E2E6),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -164,7 +169,7 @@ fun HealthConnectInviteDialog(
                 }) {
                     Text(
                         text = "Cancel",
-                        color = Color(0xFFA3A3A3),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
                 }

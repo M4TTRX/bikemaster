@@ -2,11 +2,21 @@ package com.velo.app.sensors
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.SensorDataType
@@ -16,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -30,6 +41,21 @@ private const val MAC_ADDRESS_LENGTH = 17
 private const val MAC_SEPARATOR_INTERVAL = 3
 private const val MAC_SEPARATOR_OFFSET = 2
 private const val MAC_SEPARATOR_CHAR = ':'
+private const val RECONNECT_SCAN_WINDOW_MS = 12_000L
+private const val RECONNECT_SCAN_POLL_MS = 1_000L
+private const val RECONNECT_SCAN_PAUSE_MS = 4_000L
+private const val RECONNECT_RETRY_PAUSE_MS = 5_000L
+private const val RECONNECT_DIRECT_FALLBACK_MS = 15_000L
+private const val RECONNECT_MIN_ATTEMPT_INTERVAL_MS = 8_000L
+
+private val DEFAULT_SENSOR_TYPES = setOf(
+    SensorDataType.SPEED,
+    SensorDataType.CADENCE,
+    SensorDataType.POWER,
+    SensorDataType.HEART_RATE
+)
+
+internal fun normalizeBluetoothAddress(address: String): String = address.trim().uppercase()
 
 /**
  * Validates whether a given string is a correctly formatted 17-character
@@ -45,6 +71,7 @@ fun isValidBluetoothMacAddress(address: String?): Boolean =
         }
     }
 
+@Suppress("TooManyFunctions")
 open class BleSensorManager(
     private val context: Context? = null,
     productionScanner: BleScanner? = null,
@@ -91,14 +118,39 @@ open class BleSensorManager(
     private val _isHeartRateConnected = MutableStateFlow(false)
     val isHeartRateConnected: StateFlow<Boolean> = _isHeartRateConnected.asStateFlow()
 
+    private val _connectedDeviceAddresses = MutableStateFlow<Set<String>>(emptySet())
+    val connectedDeviceAddresses: StateFlow<Set<String>> = _connectedDeviceAddresses.asStateFlow()
+
     private val _discoveredSensors = MutableStateFlow<List<DiscoveredSensor>>(emptyList())
     val discoveredSensors: StateFlow<List<DiscoveredSensor>> = _discoveredSensors.asStateFlow()
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
+    internal data class DesiredDevice(
+        val address: String,
+        val name: String,
+        val enabledDataTypes: Set<SensorDataType>
+    )
+
     private var currentWheelCircumferenceMm: Int = DEFAULT_WHEEL_CIRCUMFERENCE_MM
     private val activeClients = ConcurrentHashMap<String, SingleSensorBleManager>()
+    private val desiredDevices = ConcurrentHashMap<String, DesiredDevice>()
+    private val lastConnectAttemptMs = ConcurrentHashMap<String, Long>()
+    private val reconnectLock = Any()
+    private var reconnectMonitorJob: Job? = null
+    private var isBluetoothReceiverRegistered = false
+
+    private val bluetoothStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+            val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+            if (state == BluetoothAdapter.STATE_ON) {
+                Log.i(TAG, "Bluetooth adapter turned ON; retrying disconnected paired sensors")
+                retryDisconnectedDevices()
+            }
+        }
+    }
 
     var onCapabilitiesResolved: ((address: String, detected: Set<SensorDataType>, enabled: Set<SensorDataType>) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
@@ -106,6 +158,48 @@ open class BleSensorManager(
     init {
         this.productionScanner.onError = { errorMsg -> onError?.invoke(errorMsg) }
         this.mockScanner.onError = { errorMsg -> onError?.invoke(errorMsg) }
+        registerBluetoothStateReceiver()
+    }
+
+    @VisibleForTesting
+    internal val desiredDeviceAddresses: Set<String>
+        get() = desiredDevices.keys.toSet()
+
+    @VisibleForTesting
+    internal val isReconnectMonitoringActive: Boolean
+        get() = synchronized(reconnectLock) { reconnectMonitorJob?.isActive == true }
+
+    private fun registerBluetoothStateReceiver() {
+        val appContext = context?.applicationContext ?: return
+        if (isBluetoothReceiverRegistered) return
+        try {
+            val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+            ContextCompat.registerReceiver(
+                appContext,
+                bluetoothStateReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            isBluetoothReceiverRegistered = true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "SecurityException registering Bluetooth state receiver", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "IllegalArgumentException registering Bluetooth state receiver", e)
+        }
+    }
+
+    private fun hasPermission(permission: String): Boolean {
+        val ctx = context ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
+        } else if (permission == Manifest.permission.BLUETOOTH_SCAN) {
+            ContextCompat.checkSelfPermission(
+                ctx,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
     }
 
     fun setWheelCircumference(circumferenceMm: Int) {
@@ -116,7 +210,11 @@ open class BleSensorManager(
     }
 
     open fun updateSensorEnabledTypes(address: String, enabledTypes: Set<SensorDataType>) {
-        activeClients[address]?.let { client ->
+        val normAddress = normalizeBluetoothAddress(address)
+        desiredDevices[normAddress]?.let { existing ->
+            desiredDevices[normAddress] = existing.copy(enabledDataTypes = enabledTypes)
+        }
+        activeClients[normAddress]?.let { client ->
             client.enabledDataTypes = enabledTypes
             if (!enabledTypes.contains(SensorDataType.SPEED)) {
                 _speedFlow.value = 0f
@@ -135,6 +233,12 @@ open class BleSensorManager(
     }
 
     private fun updateConnectionFlags() {
+        val connectedAddresses = activeClients.entries
+            .filter { it.value.isConnected }
+            .map { it.key }
+            .toSet()
+        _connectedDeviceAddresses.value = connectedAddresses
+
         val hasSpeed = activeClients.values.any { it.isConnected && it.enabledDataTypes.contains(SensorDataType.SPEED) }
         val hasCadence = activeClients.values.any { it.isConnected && it.enabledDataTypes.contains(SensorDataType.CADENCE) }
         val hasPower = activeClients.values.any { it.isConnected && it.enabledDataTypes.contains(SensorDataType.POWER) }
@@ -144,10 +248,17 @@ open class BleSensorManager(
         _isCadenceConnected.value = hasCadence
         _isPowerConnected.value = hasPower
         _isHeartRateConnected.value = hasHr
+
+        if (desiredDevices.keys.any { it !in connectedAddresses }) {
+            ensureReconnectMonitoring()
+        } else {
+            stopReconnectMonitoring()
+        }
     }
 
     open fun startScanning(isMockEnabled: Boolean = false) {
         stopScanning()
+        stopReconnectMonitoring()
         _discoveredSensors.value = emptyList()
         _isScanning.value = true
 
@@ -164,6 +275,9 @@ open class BleSensorManager(
             launch {
                 scanner.isScanning.collect { scanning ->
                     _isScanning.value = scanning
+                    if (!scanning) {
+                        ensureReconnectMonitoring()
+                    }
                 }
             }
         }
@@ -179,11 +293,13 @@ open class BleSensorManager(
         productionScanner.stopScanning()
         mockScanner.stopScanning()
         _isScanning.value = false
+        ensureReconnectMonitoring()
     }
 
     private fun createSingleSensorClient(
         ctx: Context,
-        address: String,
+        normAddress: String,
+        originalAddress: String,
         effectiveEnabledTypes: Set<SensorDataType>
     ): SingleSensorBleManager {
         return SingleSensorBleManager(
@@ -191,12 +307,12 @@ open class BleSensorManager(
             wheelCircumferenceMm = currentWheelCircumferenceMm,
             enabledDataTypes = effectiveEnabledTypes,
             onCadenceUpdate = { rpm ->
-                if (activeClients[address]?.enabledDataTypes?.contains(SensorDataType.CADENCE) == true) {
+                if (activeClients[normAddress]?.enabledDataTypes?.contains(SensorDataType.CADENCE) == true) {
                     _cadenceFlow.value = rpm
                 }
             },
             onSpeedUpdate = { speedKmh, distDelta ->
-                if (activeClients[address]?.enabledDataTypes?.contains(SensorDataType.SPEED) == true) {
+                if (activeClients[normAddress]?.enabledDataTypes?.contains(SensorDataType.SPEED) == true) {
                     _speedFlow.value = speedKmh
                     _wheelSampleFlow.tryEmit(
                         WheelSample(
@@ -207,38 +323,61 @@ open class BleSensorManager(
                 }
             },
             onPowerUpdate = { watts ->
-                if (activeClients[address]?.enabledDataTypes?.contains(SensorDataType.POWER) == true) {
+                if (activeClients[normAddress]?.enabledDataTypes?.contains(SensorDataType.POWER) == true) {
                     _powerFlow.value = watts
                 }
             },
             onHeartRateUpdate = { hr ->
-                if (activeClients[address]?.enabledDataTypes?.contains(SensorDataType.HEART_RATE) == true) {
+                if (activeClients[normAddress]?.enabledDataTypes?.contains(SensorDataType.HEART_RATE) == true) {
                     _heartRateFlow.value = hr
                 }
             },
-            onConnectionStateChange = { _ ->
+            onConnectionStateChange = { connected ->
+                if (connected) {
+                    lastConnectAttemptMs.remove(normAddress)
+                }
                 updateConnectionFlags()
             },
             onDetectedCapabilities = { detected ->
-                val clientRef = activeClients[address]
+                val clientRef = activeClients[normAddress]
                 if (clientRef != null) {
                     clientRef.enabledDataTypes = detected
-                    onCapabilitiesResolved?.invoke(address, detected, detected)
+                    desiredDevices[normAddress]?.let { desired ->
+                        desiredDevices[normAddress] = desired.copy(enabledDataTypes = detected)
+                    }
+                    onCapabilitiesResolved?.invoke(originalAddress, detected, detected)
                 }
                 updateConnectionFlags()
             }
         )
     }
 
+    private fun connectDiscoveredDevice(device: BluetoothDevice, desired: DesiredDevice) {
+        val ctx = context ?: return
+        val normAddress = normalizeBluetoothAddress(device.address)
+        activeClients[normAddress]?.let { existingClient ->
+            if (existingClient.isConnected) {
+                existingClient.enabledDataTypes = desired.enabledDataTypes
+                updateConnectionFlags()
+                return
+            }
+            existingClient.closeClient()
+            activeClients.remove(normAddress)
+        }
+        val client = createSingleSensorClient(
+            ctx = ctx,
+            normAddress = normAddress,
+            originalAddress = desired.address,
+            effectiveEnabledTypes = desired.enabledDataTypes
+        )
+        activeClients[normAddress] = client
+        client.startConnection(device)
+    }
+
     open fun connectDevice(
         address: String,
         name: String,
-        enabledDataTypes: Set<SensorDataType> = setOf(
-            SensorDataType.SPEED,
-            SensorDataType.CADENCE,
-            SensorDataType.POWER,
-            SensorDataType.HEART_RATE
-        )
+        enabledDataTypes: Set<SensorDataType> = DEFAULT_SENSOR_TYPES
     ) {
         val adapter = bluetoothAdapter
         val ctx = context
@@ -246,9 +385,6 @@ open class BleSensorManager(
             !isValidBluetoothMacAddress(address) -> "Invalid Bluetooth MAC address: $address"
             adapter == null -> "Bluetooth not supported on this device"
             ctx == null -> "Context unavailable"
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) !=
-                PackageManager.PERMISSION_GRANTED -> "Bluetooth connect permission required"
             else -> null
         }
         if (validationError != null) {
@@ -257,47 +393,261 @@ open class BleSensorManager(
             return
         }
 
-        val effectiveTypes = enabledDataTypes.ifEmpty {
-            setOf(
-                SensorDataType.SPEED,
-                SensorDataType.CADENCE,
-                SensorDataType.POWER,
-                SensorDataType.HEART_RATE
-            )
-        }
+        val normAddress = normalizeBluetoothAddress(address)
+        val effectiveTypes = enabledDataTypes.ifEmpty { DEFAULT_SENSOR_TYPES }
+        val desired = DesiredDevice(address.trim(), name, effectiveTypes)
+        desiredDevices[normAddress] = desired
 
-        activeClients[address]?.let { existingClient ->
-            if (existingClient.isConnected) {
-                existingClient.enabledDataTypes = effectiveTypes
-                updateConnectionFlags()
-                return
+        val hasConnectPermission = hasPermission(Manifest.permission.BLUETOOTH_CONNECT)
+        when {
+            !hasConnectPermission -> {
+                Log.w(TAG, "Bluetooth connect permission missing; deferring connection to $normAddress")
+                onError?.invoke("Bluetooth connect permission required")
             }
-            existingClient.closeClient()
-            activeClients.remove(address)
+            !adapter!!.isEnabled -> {
+                Log.w(TAG, "Bluetooth adapter is disabled; deferring connection to $normAddress")
+            }
+            else -> {
+                startConnectionForDesiredDevice(adapter, ctx!!, normAddress, desired)
+                ensureReconnectMonitoring(immediateLowLatency = true)
+            }
         }
+    }
+
+    private fun startConnectionForDesiredDevice(
+        adapter: BluetoothAdapter,
+        ctx: Context,
+        normAddress: String,
+        desired: DesiredDevice
+    ) {
+        val existingClient = activeClients[normAddress]
+        if (existingClient?.isConnected == true) {
+            existingClient.enabledDataTypes = desired.enabledDataTypes
+            updateConnectionFlags()
+            return
+        }
+        existingClient?.closeClient()
+        activeClients.remove(normAddress)
 
         try {
-            val device = adapter!!.getRemoteDevice(address)
-            val client = createSingleSensorClient(ctx!!, address, effectiveTypes)
-            activeClients[address] = client
+            val device = adapter.getRemoteDevice(normAddress)
+            lastConnectAttemptMs[normAddress] = System.currentTimeMillis()
+            val client = createSingleSensorClient(ctx, normAddress, desired.address, desired.enabledDataTypes)
+            activeClients[normAddress] = client
             client.startConnection(device)
         } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Invalid Bluetooth MAC address '$address': ${e.message}", e)
-            onError?.invoke("Invalid Bluetooth MAC address: $address")
+            Log.e(TAG, "Invalid Bluetooth MAC address '${desired.address}': ${e.message}", e)
+            onError?.invoke("Invalid Bluetooth MAC address: ${desired.address}")
+        }
+    }
+
+    open fun retryDisconnectedDevices() {
+        val missing = desiredDevices.keys - _connectedDeviceAddresses.value
+        if (missing.isEmpty()) return
+
+        for (normAddress in missing) {
+            lastConnectAttemptMs.remove(normAddress)
+        }
+
+        val adapter = bluetoothAdapter
+        if (adapter?.isEnabled == true && hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
+            attemptDirectConnectForMissing(adapter, missing)
+        }
+        ensureReconnectMonitoring(immediateLowLatency = true)
+    }
+
+    private fun attemptDirectConnectForMissing(adapter: BluetoothAdapter, missing: Set<String>) {
+        val now = System.currentTimeMillis()
+        for (normAddress in missing) {
+            val desired = desiredDevices[normAddress]
+            val existing = activeClients[normAddress]
+            val lastAttempt = lastConnectAttemptMs[normAddress] ?: 0L
+            val shouldAttempt = desired != null &&
+                existing?.isConnected != true &&
+                now - lastAttempt >= RECONNECT_MIN_ATTEMPT_INTERVAL_MS
+            if (shouldAttempt) {
+                try {
+                    val device = adapter.getRemoteDevice(normAddress)
+                    lastConnectAttemptMs[normAddress] = now
+                    connectDiscoveredDevice(device, desired!!)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Invalid MAC address during reconnect for $normAddress", e)
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "SecurityException during direct reconnect for $normAddress", e)
+                }
+            }
+        }
+    }
+
+    private fun stopReconnectMonitoring() {
+        synchronized(reconnectLock) {
+            reconnectMonitorJob?.cancel()
+            reconnectMonitorJob = null
+        }
+    }
+
+    private fun ensureReconnectMonitoring(immediateLowLatency: Boolean = false) {
+        synchronized(reconnectLock) {
+            val hasMissing = desiredDevices.keys.any { it !in _connectedDeviceAddresses.value }
+            if (!hasMissing || _isScanning.value) {
+                reconnectMonitorJob?.cancel()
+                reconnectMonitorJob = null
+                return
+            }
+            if (reconnectMonitorJob?.isActive != true || immediateLowLatency) {
+                reconnectMonitorJob?.cancel()
+                reconnectMonitorJob = scope.launch {
+                    runReconnectMonitorLoop(immediateLowLatency)
+                }
+            }
+        }
+    }
+
+    private suspend fun runReconnectMonitorLoop(initialLowLatency: Boolean) {
+        var useLowLatency = initialLowLatency
+        var currentMissing = desiredDevices.keys - _connectedDeviceAddresses.value
+        while (currentMissing.isNotEmpty() && !_isScanning.value) {
+            useLowLatency = performReconnectStep(currentMissing, useLowLatency)
+            currentMissing = desiredDevices.keys - _connectedDeviceAddresses.value
+        }
+    }
+
+    private suspend fun performReconnectStep(
+        currentMissing: Set<String>,
+        useLowLatency: Boolean
+    ): Boolean {
+        val adapter = bluetoothAdapter
+        val hasConnect = hasPermission(Manifest.permission.BLUETOOTH_CONNECT)
+        val hasScan = hasPermission(Manifest.permission.BLUETOOTH_SCAN)
+        val scanner = if (adapter?.isEnabled == true && hasConnect && hasScan) {
+            adapter.bluetoothLeScanner
+        } else {
+            null
+        }
+        return when {
+            adapter?.isEnabled != true || !hasConnect -> {
+                delay(RECONNECT_RETRY_PAUSE_MS)
+                useLowLatency
+            }
+            scanner != null -> {
+                runTargetedReconnectScanCycle(scanner, currentMissing, useLowLatency)
+                if (desiredDevices.keys.any { it !in _connectedDeviceAddresses.value }) {
+                    delay(RECONNECT_SCAN_PAUSE_MS)
+                }
+                false
+            }
+            else -> {
+                attemptDirectConnectForMissing(adapter, currentMissing)
+                delay(RECONNECT_DIRECT_FALLBACK_MS)
+                useLowLatency
+            }
+        }
+    }
+
+    private suspend fun runTargetedReconnectScanCycle(
+        scanner: BluetoothLeScanner,
+        targetAddresses: Set<String>,
+        useLowLatency: Boolean
+    ) {
+        val filters = targetAddresses.mapNotNull { addr ->
+            try {
+                ScanFilter.Builder().setDeviceAddress(addr).build()
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Ignoring invalid reconnect scan filter address $addr", e)
+                null
+            }
+        }
+        if (filters.isEmpty()) return
+
+        val scanMode = if (useLowLatency) {
+            ScanSettings.SCAN_MODE_LOW_LATENCY
+        } else {
+            ScanSettings.SCAN_MODE_BALANCED
+        }
+        val settings = ScanSettings.Builder()
+            .setScanMode(scanMode)
+            .build()
+
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                handleReconnectScanResult(result.device)
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                Log.w(TAG, "Targeted reconnect scan failed with error code $errorCode")
+            }
+        }
+
+        val started = try {
+            scanner.startScan(filters, settings, callback)
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "SecurityException starting targeted reconnect scan", e)
+            false
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "IllegalStateException starting targeted reconnect scan", e)
+            false
+        }
+        if (!started) return
+
+        try {
+            var elapsedMs = 0L
+            while (elapsedMs < RECONNECT_SCAN_WINDOW_MS && !_isScanning.value) {
+                if (desiredDevices.keys.none { it !in _connectedDeviceAddresses.value }) {
+                    break
+                }
+                delay(RECONNECT_SCAN_POLL_MS)
+                elapsedMs += RECONNECT_SCAN_POLL_MS
+            }
+        } finally {
+            stopReconnectScan(scanner, callback)
+        }
+    }
+
+    private fun handleReconnectScanResult(device: BluetoothDevice) {
+        val normAddress = normalizeBluetoothAddress(device.address)
+        val desired = desiredDevices[normAddress]
+        val now = System.currentTimeMillis()
+        val lastAttempt = lastConnectAttemptMs[normAddress] ?: 0L
+        val shouldConnect = desired != null &&
+            normAddress !in _connectedDeviceAddresses.value &&
+            now - lastAttempt >= RECONNECT_MIN_ATTEMPT_INTERVAL_MS
+        if (shouldConnect) {
+            lastConnectAttemptMs[normAddress] = now
+            Log.i(TAG, "Targeted scan spotted paired sensor $normAddress; initiating connect")
+            connectDiscoveredDevice(device, desired!!)
+        }
+    }
+
+    private fun stopReconnectScan(scanner: BluetoothLeScanner, callback: ScanCallback) {
+        if (!hasPermission(Manifest.permission.BLUETOOTH_SCAN)) return
+        try {
+            scanner.stopScan(callback)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "SecurityException stopping targeted reconnect scan", e)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "IllegalStateException stopping targeted reconnect scan", e)
         }
     }
 
     open fun disconnectDevice(address: String) {
-        activeClients.remove(address)?.let { client ->
+        val normAddress = normalizeBluetoothAddress(address)
+        desiredDevices.remove(normAddress)
+        lastConnectAttemptMs.remove(normAddress)
+        activeClients.remove(normAddress)?.let { client ->
             client.closeClient()
-            updateConnectionFlags()
         }
+        updateConnectionFlags()
     }
 
     fun disconnectAll() {
+        desiredDevices.clear()
+        lastConnectAttemptMs.clear()
+        stopReconnectMonitoring()
         stopScanning()
         activeClients.values.forEach { it.closeClient() }
         activeClients.clear()
+        _connectedDeviceAddresses.value = emptySet()
         _isCadenceConnected.value = false
         _isSpeedConnected.value = false
         _isPowerConnected.value = false

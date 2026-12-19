@@ -66,8 +66,8 @@ fun RideShareBottomSheet(
     val context = LocalContext.current
     val view = LocalView.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val sheetContainer = if (isDark) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainer
+    val sheetContainer = MaterialTheme.colorScheme.surfaceContainer
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -195,7 +195,7 @@ fun RideShareBottomSheet(
                                     bottomStart = 24.dp,
                                     bottomEnd = 24.dp
                                 ),
-                                iconContainerColor = Color(0xFF3E2212),
+                                iconContainerColor = if (isDark) Color(0xFF3E2212) else Color(0xFFFFEDE4),
                                 iconTint = Color(0xFFFC4C02)
                             ),
                             onClick = {

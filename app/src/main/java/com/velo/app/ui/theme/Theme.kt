@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.R
+import kotlin.math.roundToInt
 
 val DarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
@@ -91,23 +92,49 @@ val BarlowCondensedSpeedFontFamily = FontFamily(
     Font(R.font.barlow_condensed_bold_italic)
 )
 
-private val fontCache = java.util.concurrent.ConcurrentHashMap<Pair<Float, Int>, FontFamily>()
+private data class RobotoFlexKey(
+    val width: Int,
+    val weight: Int,
+    val uppercaseHeight: Int
+)
+
+private const val MIN_ROBO_WIDTH = 25
+private const val MAX_ROBO_WIDTH = 151
+private const val MIN_ROBO_WEIGHT = 100
+private const val MAX_ROBO_WEIGHT = 1000
+private const val MIN_ROBO_YTUC = 528
+private const val MAX_ROBO_YTUC = 760
+
+private val fontCache = java.util.concurrent.ConcurrentHashMap<RobotoFlexKey, FontFamily>()
 
 /**
  * Helper to dynamically create and cache a Roboto Flex font style with continuous variable axes:
- * - wdth: width axis (25 to 151)
+ * - wdth: width axis (25 to 151, quantized to integer steps)
  * - wght: weight axis (100 to 1000)
+ * - YTUC: uppercase height axis (528 to 760, quantized to integer steps)
  */
 @OptIn(ExperimentalTextApi::class)
-fun getRobotoFlexFont(width: Float = 100f, weight: Int = 400): FontFamily {
-    val key = Pair(width, weight)
+fun getRobotoFlexFont(
+    width: Float = 100f,
+    weight: Int = 400,
+    uppercaseHeight: Float = 712f
+): FontFamily {
+    val quantizedWidth = width.roundToInt().coerceIn(MIN_ROBO_WIDTH, MAX_ROBO_WIDTH)
+    val clampedWeight = weight.coerceIn(MIN_ROBO_WEIGHT, MAX_ROBO_WEIGHT)
+    val quantizedYtuc = uppercaseHeight.roundToInt().coerceIn(MIN_ROBO_YTUC, MAX_ROBO_YTUC)
+    val key = RobotoFlexKey(
+        width = quantizedWidth,
+        weight = clampedWeight,
+        uppercaseHeight = quantizedYtuc
+    )
     return fontCache.computeIfAbsent(key) {
         FontFamily(
             Font(
                 resId = R.font.roboto_flex,
                 variationSettings = FontVariation.Settings(
-                    FontVariation.width(width),
-                    FontVariation.weight(weight)
+                    FontVariation.width(quantizedWidth.toFloat()),
+                    FontVariation.weight(clampedWeight),
+                    FontVariation.Setting("YTUC", quantizedYtuc.toFloat())
                 )
             )
         )
@@ -189,7 +216,7 @@ private val OledPitchBlack = Color(0xFF000000)
 @Composable
 fun VeloTheme(
     darkTheme: Boolean = true,
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {

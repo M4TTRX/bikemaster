@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
@@ -69,6 +68,7 @@ import com.velo.app.model.SpeedSource
 import com.velo.app.model.ThemeMode
 import com.velo.app.model.UnitSystem
 import com.velo.app.sensors.DiscoveredSensor
+import com.velo.app.sensors.normalizeBluetoothAddress
 import com.velo.app.ui.components.SingleSelectButtonGroup
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
@@ -112,7 +112,9 @@ fun SettingsScreen(
     isWearOsConnected: Boolean = false,
     onInstallWearOsCompanion: () -> Unit = {},
     onStartScan: () -> Unit,
+    onStopScan: () -> Unit = {},
     onPairSensor: (DiscoveredSensor) -> Unit,
+    connectedBleDeviceAddresses: Set<String> = emptySet(),
     isCadenceConnected: Boolean,
     isSpeedConnected: Boolean,
     isHeartRateConnected: Boolean,
@@ -137,6 +139,9 @@ fun SettingsScreen(
     val view = LocalView.current
     val scrollState = rememberScrollState()
     var isPairingDialogOpen by remember { mutableStateOf(false) }
+    val normalizedConnectedAddresses = remember(connectedBleDeviceAddresses) {
+        connectedBleDeviceAddresses.map { normalizeBluetoothAddress(it) }.toSet()
+    }
 
     if (isPairingDialogOpen) {
         SensorPairingDialog(
@@ -146,7 +151,10 @@ fun SettingsScreen(
                 onPairSensor(sensor)
                 isPairingDialogOpen = false
             },
-            onDismiss = { isPairingDialogOpen = false }
+            onDismiss = {
+                onStopScan()
+                isPairingDialogOpen = false
+            }
         )
     }
 
@@ -429,6 +437,8 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val isDeviceConnected =
+                                normalizeBluetoothAddress(device.address) in normalizedConnectedAddresses
                             val icon = when {
                                 device.detectedCapabilities.contains(SensorDataType.POWER) -> Icons.Default.Bolt
                                 device.detectedCapabilities.contains(SensorDataType.HEART_RATE) -> Icons.Default.Favorite
@@ -447,7 +457,11 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = if (isDeviceConnected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -463,8 +477,16 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = device.address,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = if (isDeviceConnected) {
+                                        "Connected • ${device.address}"
+                                    } else {
+                                        "Disconnected • ${device.address}"
+                                    },
+                                    color = if (isDeviceConnected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     fontSize = 14.sp,
                                     fontFamily = getRobotoFlexFont(width = 90f, weight = 400)
                                 )
@@ -578,39 +600,13 @@ fun SettingsScreen(
             }
 
             // 2C. Bottom full-width Add Sensor button (Same primary color as selected button group item)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .height(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable {
-                        view.performAppClickHaptic()
-                        onStartScan()
-                        isPairingDialogOpen = true
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Add Sensor",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 15.sp,
-                        fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
-                    )
-                }
-            }
+            AddSensorButton(
+                onClick = {
+                    onStartScan()
+                    isPairingDialogOpen = true
+                },
+                modifier = Modifier.padding(16.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
