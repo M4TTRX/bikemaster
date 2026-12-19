@@ -95,6 +95,12 @@ private const val BUTTON_ZOOM_STEP = 1.6f
 private const val Y_AXIS_TICK_COUNT = 5
 private const val X_AXIS_TICK_COUNT = 4
 
+data class ChartZoneBand(
+    val minValue: Float?,
+    val maxValue: Float?,
+    val color: Color
+)
+
 @Composable
 fun RideTelemetryChartCanvas(
     samples: List<TimedSample<Float>>,
@@ -107,7 +113,8 @@ fun RideTelemetryChartCanvas(
     seriesTitle: String = "",
     showGrid: Boolean = false,
     showLegend: Boolean = false,
-    zoomEnabled: Boolean = false
+    zoomEnabled: Boolean = false,
+    horizontalBands: List<ChartZoneBand> = emptyList()
 ) {
     if (samples.size < 2) {
         Box(
@@ -455,6 +462,29 @@ fun RideTelemetryChartCanvas(
                             return h - padY - (norm * usableH)
                         }
 
+                        horizontalBands.forEach { band ->
+                            val bandLow = (band.minValue ?: minValue).coerceIn(minValue, maxValue)
+                            val bandHigh = (band.maxValue ?: maxValue).coerceIn(minValue, maxValue)
+                            if (bandHigh > bandLow) {
+                                val topY = yFor(bandHigh)
+                                val bottomY = yFor(bandLow)
+                                drawRect(
+                                    color = band.color.copy(alpha = 0.16f),
+                                    topLeft = Offset(0f, topY),
+                                    size = androidx.compose.ui.geometry.Size(w, (bottomY - topY).coerceAtLeast(0f))
+                                )
+                                if (band.minValue != null && band.minValue > minValue && band.minValue < maxValue) {
+                                    val thresholdY = yFor(band.minValue)
+                                    drawLine(
+                                        color = band.color.copy(alpha = 0.55f),
+                                        start = Offset(0f, thresholdY),
+                                        end = Offset(w, thresholdY),
+                                        strokeWidth = 1.dp.toPx()
+                                    )
+                                }
+                            }
+                        }
+
                         if (showGrid) {
                             val avgY = yFor(avgValue)
                             drawLine(
@@ -613,7 +643,6 @@ fun RideTelemetryChartCanvas(
             ChartStatPill(
                 label = "${prefix}AVG",
                 value = formatChartValue(avgValue, decimals, unit),
-                accentColor = lineColor,
                 modifier = Modifier.weight(1f)
             )
             ChartStatPill(
@@ -954,7 +983,7 @@ fun FullScreenChartDialog(
     lineColor: Color,
     unit: String,
     decimals: Int,
-    showHrZonesLegend: Boolean,
+    horizontalBands: List<ChartZoneBand> = emptyList(),
     onDismiss: () -> Unit
 ) {
     val view = LocalView.current
@@ -1012,15 +1041,26 @@ fun FullScreenChartDialog(
                 showGrid = true,
                 showLegend = true,
                 zoomEnabled = true,
+                horizontalBands = horizontalBands,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             )
-
-            if (showHrZonesLegend) {
-                Spacer(modifier = Modifier.height(12.dp))
-                HeartRateZoneLegendRow()
-            }
         }
     }
 }
+
+fun heartRateZoneBands(): List<ChartZoneBand> = listOf(
+    ChartZoneBand(null, HeartRateZone.WARMUP_MAX_BPM.toFloat(), Color(0xFF38BDF8)),
+    ChartZoneBand(
+        HeartRateZone.WARMUP_MAX_BPM.toFloat(),
+        HeartRateZone.AEROBIC_MAX_BPM.toFloat(),
+        Color(0xFF22C55E)
+    ),
+    ChartZoneBand(
+        HeartRateZone.AEROBIC_MAX_BPM.toFloat(),
+        HeartRateZone.CARDIO_MAX_BPM.toFloat(),
+        Color(0xFFF97316)
+    ),
+    ChartZoneBand(HeartRateZone.CARDIO_MAX_BPM.toFloat(), null, Color(0xFFEF4444))
+)

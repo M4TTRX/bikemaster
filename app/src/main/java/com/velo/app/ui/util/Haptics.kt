@@ -45,3 +45,16 @@ fun View.performChartScrubHaptic() {
         )
     }
 }
+
+/**
+ * Subtle tick haptic for continuous scrubbing across telemetry chart samples.
+ */
+fun View.performAppTickHaptic() {
+    val performed = performHapticFeedback(
+        HapticFeedbackConstants.CLOCK_TICK,
+        HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+    )
+    if (!performed) {
+        performAppClickHaptic()
+    }
+}

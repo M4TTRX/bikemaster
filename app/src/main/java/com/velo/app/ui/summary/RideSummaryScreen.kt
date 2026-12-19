@@ -390,23 +390,25 @@ fun RideSummaryScreen(
                             icon = Icons.Default.Terrain
                         )
 
-                        // Cadence
-                        val cadText = ride?.avgCadenceRpm?.let { "$it" } ?: "--"
-                        SummaryMetricItem(
-                            label = "AVG CADENCE",
-                            value = cadText,
-                            unit = if (ride?.avgCadenceRpm != null) "RPM" else "",
-                            accentColor = MaterialTheme.colorScheme.onSurface
-                        )
+                        // Cadence (only when sensor data was recorded)
+                        ride?.avgCadenceRpm?.let { cad ->
+                            SummaryMetricItem(
+                                label = "AVG CADENCE",
+                                value = "$cad",
+                                unit = "RPM",
+                                accentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
 
-                        // Power
-                        val powText = ride?.avgPowerWatts?.let { "$it" } ?: "--"
-                        SummaryMetricItem(
-                            label = "AVG POWER",
-                            value = powText,
-                            unit = if (ride?.avgPowerWatts != null) "W" else "",
-                            accentColor = MaterialTheme.colorScheme.onSurface
-                        )
+                        // Power (only when sensor data was recorded)
+                        ride?.avgPowerWatts?.let { watts ->
+                            SummaryMetricItem(
+                                label = "AVG POWER",
+                                value = "$watts",
+                                unit = "W",
+                                accentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
 
                     if (ride?.maxPowerWatts != null && ride.maxPowerWatts > 0) {

@@ -103,7 +103,7 @@ private data class TelemetryStreamChartConfig(
     val lineColor: Color,
     val unit: String,
     val decimals: Int,
-    val showHrZonesLegend: Boolean = false
+    val horizontalBands: List<ChartZoneBand> = emptyList()
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -821,8 +821,6 @@ private fun TelemetryChartsCard(
     val view = LocalView.current
     val isMetric = unitSystem == UnitSystem.METRIC
     val neutralLineColor = MaterialTheme.colorScheme.onSurface
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val hrChartLineColor = if (isDark) HrZone4Peak else HrZone4PeakLight
 
     val elevationSamples = remember(route, ride.startTimeEpochMs, ride.durationSeconds, isMetric) {
         val pts = route?.points?.filter { it.elevationMeters != null }.orEmpty()
@@ -890,10 +888,10 @@ private fun TelemetryChartsCard(
                     TelemetryStreamChartConfig(
                         title = "HEART RATE",
                         samples = hrSamples,
-                        lineColor = hrChartLineColor,
+                        lineColor = neutralLineColor,
                         unit = "bpm",
                         decimals = 0,
-                        showHrZonesLegend = true
+                        horizontalBands = heartRateZoneBands()
                     )
                 )
             }
@@ -932,7 +930,7 @@ private fun TelemetryChartsCard(
             lineColor = activeChart.lineColor,
             unit = activeChart.unit,
             decimals = activeChart.decimals,
-            showHrZonesLegend = activeChart.showHrZonesLegend,
+            horizontalBands = activeChart.horizontalBands,
             onDismiss = { fullScreenChart = null }
         )
     }
@@ -994,13 +992,9 @@ private fun TelemetryChartsCard(
                     lineColor = chart.lineColor,
                     unit = chart.unit,
                     decimals = chart.decimals,
-                    seriesTitle = chart.title
+                    seriesTitle = chart.title,
+                    horizontalBands = chart.horizontalBands
                 )
-
-                if (chart.showHrZonesLegend) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HeartRateZoneLegendRow()
-                }
             }
         }
     }

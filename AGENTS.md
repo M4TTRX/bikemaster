@@ -29,7 +29,8 @@ velo/
 │   └── src/test/java/     # Wear OS unit tests
 ├── .agents/           # Agent skills and toolsets
 │   └── skills/
-│       └── compose-oled-ui/SKILL.md  # OLED & cockpit UI design guidelines
+│       ├── compose-oled-ui/SKILL.md  # OLED & cockpit UI design guidelines
+│       └── pr-visual-diff/SKILL.md   # Before/After emulator recording & PR comparison table workflow
 ├── config/            # Detekt static analysis configuration and baselines
 ├── docs/              # Architecture and protocol specifications (wear-protocol.md)
 ├── gradle/            # Gradle wrapper and version catalog (libs.versions.toml)
@@ -180,6 +181,7 @@ When designing, refactoring, or verifying bike computer UI and Wear OS screens, 
 
 👉 **[`DESIGN.md`](DESIGN.md)** — Core design system, color tokens, layout anatomies, and zero-border/unboxed OLED invariants.
 👉 **[`.agents/skills/compose-oled-ui/SKILL.md`](.agents/skills/compose-oled-ui/SKILL.md)** — Compose implementation patterns, variable font caching, and emulator verification.
+👉 **[`.agents/skills/pr-visual-diff/SKILL.md`](.agents/skills/pr-visual-diff/SKILL.md)** — Mandatory Before/After emulator video & GIF capture, visual verification, and PR comparison table workflow for UI/animation changes.
 👉 **[`docs/gpx-navigation-architecture.md`](docs/gpx-navigation-architecture.md)** — Authoritative GPX Map & Breadcrumb Navigation architecture, climb detection, and state transition choreography.
 👉 **[`docs/mocks/gpx-navigation-hud.html`](docs/mocks/gpx-navigation-hud.html)** — Interactive OLED cockpit mock showing No-Map vs Map states and live spring transition choreography.
 
