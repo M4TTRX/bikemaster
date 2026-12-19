@@ -19,50 +19,75 @@ These invariants are non-negotiable across all screens, components, and platform
 
 ---
 
-## 2. Color System & Design Tokens
+## 2. Color System & Design Tokens (Yuzu Electric · Material You)
+
+The visual identity uses a disciplined **single-hue Material You system** built around **Yuzu Electric** — high-energy sunlit citrus-lime paired with cool carbon-slate tonal surfaces (never muddy olive, never rainbow clutter). It adapts cleanly across **Dark OLED Mode** and **Light Daylight Mode**.
+
+### Brand & Primary Accent Tokens (Dark OLED vs. Light Yuzu Paper)
+
+| Role | Dark OLED Mode | Light Yuzu Paper Mode | Usage Rule |
+| :--- | :--- | :--- | :--- |
+| **`Primary` (Solid Action Button)** | `#ECFF38` (Yuzu Electric) | `#111600` (Ink Black) | **Always solid — NEVER apply gradients to buttons.** Dark mode leans on bright Yuzu (`#ECFF38`) with ink text (`#111600`); Light mode pairs **Yuzu Paper (`#F7FCE0`)** with crisp **Ink Black (`#111600`)** buttons and Yuzu Electric (`#ECFF38`) labels. |
+| **`OnPrimary`** | `#111600` (Ink Black) | `#ECFF38` (Yuzu Electric) | Primary button labels and icons. |
+| **`PrimaryContainer`** | `#263008` | `#ECF5C4` | Hero summary cards, active status chips, and Material You tonal containers. |
+| **`OnPrimaryContainer`** | `#EEFF8A` | `#111600` | Text and icons inside primary containers. |
+| **`Secondary` / Live Indicator** | `#8DFF00` (Yuzu Green) | `#3C7A00` (Deep Yuzu) | Active route icon tints, live indicators, and secondary semantic accents. |
+| **`PauseContainer` (Soft Pause)** | `#16191D` (`#8E959E` on) | `#EDF4CE` (`#5D6644` on) | Extra soft, low-distraction Pause pill while actively recording. |
+
+### Telemetry, Stats & App Icon Gradient Rule (Yuzu Green → Yuzu Yellow)
+
+Gradients are **reserved for data visualization and the brand App Icon** — stat bars, climb/route progress tracks, elevation profiles, weekly charts, and the launcher icon background — and **never** used on in-app UI buttons or navigation chrome.
+
+- **Direction**: Always flows from the **darker green stop into the lighter Yuzu stop** (`left → right` for progress/routes, `bottom → top` for bar charts, `135deg` diagonal for the App Icon) to communicate rising effort and momentum.
+- **Dark Mode & App Icon Gradient**: `#8DFF00` → `#ECFF38`
+- **Light Mode Stat Gradient**: `#266B00` → `#58B800` → `#9EE600`
 
 ### Base & Tonal Surfaces (Layered Contrast)
 
 ```text
-Canvas (#000000) ──> Surface (#111418) ──> Containers (#1E2125) ──> Interactive (#272A30)
+Dark:  Canvas (#000000) ──> Surface (#111316) ──> Containers (#1C2024) ──> Interactive (#272B30)
+Light: Canvas (#F7FCE0) ──> Surface (#F7FCE0) ──> Containers (#ECF5C4) ──> Interactive (#E2ECC0)
 ```
 
-| Token | Hex Value | Role & Usage |
-| :--- | :--- | :--- |
-| `CanvasBase` | `#000000` | Pure pitch-black root background for the active cockpit and Wear OS screen. |
-| `SurfaceBase` | `#111418` | Deep foundation tone for settings screen canvas and background panels. |
-| `DialogSurface` | `#141416` | OLED modal dialog and bottom sheet surface (high contrast against black). |
-| `SurfaceContainer` | `#1E2125` | Tonal pill backgrounds, settings cards, and secondary groupings. |
-| `SurfaceContainerHigh` | `#272A30` / `#282B30` | Active button controls, highlighted toggles, and modal action pills. |
-| `BadgeContainer` | `#2C3037` | Circular icon badges inside status pills and sensor list cards. |
+| Token | Dark Hex | Light Hex | Role & Usage |
+| :--- | :--- | :--- | :--- |
+| `CanvasBase` | `#000000` | `#F7FCE0` | Pure pitch-black `#000000` root background for the dark OLED cockpit and Wear OS; warm **Yuzu Paper (`#F7FCE0`)** for light mode. |
+| `SurfaceBase` | `#111316` | `#F7FCE0` | Cool carbon-slate foundation for dark settings/panels; Yuzu Paper foundation for light mode. |
+| `DialogSurface` | `#141619` | `#F7FCE0` | Modal dialog and bottom sheet surface (zero borders). |
+| `SurfaceContainer` | `#1C2024` | `#ECF5C4` | Tonal pill backgrounds, settings cards, and secondary groupings. |
+| `SurfaceContainerHigh` | `#272B30` | `#E2ECC0` | Secondary controls, highlighted toggles, and modal action pills. |
+| `BadgeContainer` | `#2C3037` | `#E2ECC0` | Circular icon badges inside status pills and sensor list cards. |
 
 ### Typography & Text Hierarchy
 
-| Token | Hex Value | Role & Usage |
-| :--- | :--- | :--- |
-| `OnSurface` | `#FFFFFF` / `#E2E2E6` | Primary speed digits, metric values, and headline labels. |
-| `OnSurfaceVariant` | `#A3A3A3` / `#C2C7CF` | Metric category titles, unit labels (`KM/H`, `RPM`, `W`), subtitles. |
-| `TextDisabled` | `#75787E` | Disconnected state labels and inactive sensor metadata. |
-| `GlyphMuted` | `#8E9196` | Chevron triggers, trailing affordances, and subtle icons. |
-
-### Physiological Biometric Zones (Heart Rate)
-
-| Zone | Spectrum Hue | Hex Value | Physiological Range |
+| Token | Dark Hex | Light Hex | Role & Usage |
 | :--- | :--- | :--- | :--- |
-| **Inactive / Standby** | Muted Charcoal | `#444444` | Disconnected HRM or 0 BPM |
-| **Zone 1: Warmup** | Sky Blue | `#38BDF8` | $< 115\text{ BPM}$ (Active recovery) |
-| **Zone 2: Aerobic** | Emerald Green | `#22C55E` | $115\text{–}139\text{ BPM}$ (Endurance tempo) |
-| **Zone 3: Cardio** | Vibrant Orange | `#F97316` | $140\text{–}164\text{ BPM}$ (Lactate threshold) |
-| **Zone 4: Peak** | Crimson Red | `#EF4444` | $165+\text{ BPM}$ (Max effort / anaerobic) |
+| `OnSurface` | `#FFFFFF` | `#111600` | Primary speed digits, metric values, and headline labels. |
+| `OnSurfaceVariant` | `#979EA6` | `#5D6644` | Metric category titles, unit labels (`KM/H`, `RPM`, `W`), subtitles. |
+| `TextDisabled` | `#6E747C` | `#8F968C` | Disconnected state labels and inactive sensor metadata. |
+| `GlyphMuted` | `#8E9196` | `#5D6644` | Chevron triggers, trailing affordances, and subtle icons. |
 
-### Functional Telemetry Accents
+### Physiological Biometric Zones (Yuzu Spectrum + Crimson Peak)
 
-| Accent | Hex Value | Application |
-| :--- | :--- | :--- |
-| `PowerGold` | `#FACC15` | Cycling power wattage (`W`) and FTP target indicators. |
-| `CadenceTeal` | `#2DD4BF` | Pedaling cadence (`RPM`) metrics. |
-| `ActiveGreen` | `#4ADE80` | Connected sensor badges and live GPS status dots. |
-| `FinishCrimson` | `#5A1D1D` | Finish ride button container (`#FFDAD6` on-color). |
+To avoid cluttered multi-color "car dashboard" visuals, biometric intensity stays within slate & Yuzu Electric and shifts cleanly to **Crimson Scarlet** at Zone 4 Peak:
+
+| Zone | Dark Hex | Light Hex | Physiological Range |
+| :--- | :--- | :--- | :--- |
+| **Inactive / Standby** | `#2D3238` | `#DCE5BC` | Disconnected HRM or 0 BPM |
+| **Zone 1: Warmup** | `#8E99A2` | `#707A52` | $< 115\text{ BPM}$ (Active recovery) |
+| **Zone 2: Aerobic** | `#8DFF00` | `#3B8A00` | $115\text{–}139\text{ BPM}$ (Endurance tempo) |
+| **Zone 3: Cardio** | `#ECFF38` | `#111600` | $140\text{–}164\text{ BPM}$ (Lactate threshold) |
+| **Zone 4: Peak** | `#FF2E54` | `#D9143B` | $165+\text{ BPM}$ (Max effort / anaerobic alert) |
+
+### Functional Semantic Accents
+
+| Accent | Dark Hex | Light Hex | Application |
+| :--- | :--- | :--- | :--- |
+| `ActiveLive` | `#ECFF38` | `#3C7A00` | Connected sensor badges, active route dot, and live GPS status. |
+| `StatGradientLow` | `#8DFF00` | `#266B00` | Base/start stop for stat bars, elevation profiles, and route progress. |
+| `StatGradientMid` | `#BDFF1C` | `#58B800` | Midpoint stop for rising effort and progress tracks. |
+| `StatGradientHigh` | `#ECFF38` | `#9EE600` | Peak/leading-edge stop for stat bars and active climb segments. |
+| `FinishCrimson` | `#5A1D1D` (`#FFDAD6` on) | `#FADBD8` (`#7A1414` on) | Finish ride button container and off-course alerts. |
 
 ---
 
@@ -72,11 +97,19 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 
 ### Dynamic Stance Strategy (Colossal Hero Speed)
 
-| Digits Displayed | Width Axis (`wdth`) | Weight (`wght`) | Font Size | Optical Behavior |
-| :--- | :--- | :--- | :--- | :--- |
-| **Single-Digit** (e.g. `8.5`) | `75` (Wide) | `300` | `175.sp` | Expansive stance maximizes optical impact at low speeds. |
-| **Two-Digit** (e.g. `32.4`) | `38` (Condensed) | `300` | `170.sp` | Balances digit height with lateral screen margins. |
-| **Three-Digit** (e.g. `104.2`) | `26` (Ultra-Condensed) | `300` | `145.sp` | Prevents line-wrapping without sacrificing height. |
+The hero speed counter measures its actual container bounds via `BoxWithConstraints` and computes a continuous Roboto Flex stretch configuration (`computeSpeedStretchSpec`):
+
+- **Width Axis (`wdth`, `25`–`135`)**: Dynamically derived from `(availableWidthDp, fontSizeSp, totalGlyphUnits)` and spring-animated (`dampingRatio = 0.8f`, `StiffnessMediumLow`). Generous layouts with single-digit speeds (e.g. `8.5`) expand toward `135` to fill lateral space, while multi-digit speeds (`34.8`, `104.2`) or compact GPX map HUD slots compress smoothly toward `25` without clipping.
+- **Uppercase Height (`YTUC`, `760`)**: Fixed at Roboto Flex's maximum uppercase height (`760`) to maximize vertical optical reach without distorting horizontal stroke weight.
+- **Weight (`wght`, `650`–`700`)**: Architectural bold weight (`650` in full cockpit, `700` in compact map HUD).
+- **Adaptive Font Size**: Scales to container height (`120.sp`–`188.sp` in full cockpit after reserving `28.dp` for the unit label; `78.sp`–`98.sp` in compact map HUD).
+- **Cache Quantization**: Variable axis parameters (`width`, `weight`, `uppercaseHeight`) are integer-quantized before `ConcurrentHashMap` lookup in `getRobotoFlexFont` so animated transitions never allocate unbounded `FontFamily` instances.
+
+| Scenario | Width Axis (`wdth`) | Weight (`wght`) | `YTUC` | Font Size | Optical Behavior |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Single-Digit** (e.g. `8.5`, full cockpit) | Up to `135` (Wide) | `650` | `760` | `120.sp`–`188.sp` | Stretches horizontally across generous container width. |
+| **Two-Digit** (e.g. `34.8`, full cockpit) | ~`90`–`105` (Balanced) | `650` | `760` | `120.sp`–`188.sp` | Balances tall stature with crisp lateral margins. |
+| **Three-Digit** (e.g. `104.2`, or tight HUD) | Compresses down toward `25` | `650` / `700` | `760` | `78.sp`–`188.sp` | Ultra-tall architectural condensation without line-wrapping or clipping. |
 
 ### Tabular Formatting, Tracking & Accessibility Floor
 - **Minimum Accessible Font Floor (`14.sp`)**: Every text element across the handheld UI (`app/src/main/java/com/velo/app/ui/`) MUST be at least `14.sp` to maintain effortless outdoor readability at handlebar distance.
@@ -144,9 +177,9 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 - **Customization**: Long-pressing any slot triggers haptic feedback and opens the **Tile Customization Sheet**.
 
 ### 4.4 Bottom Action Controls (Zero Navigation)
-- **Idle State**: Full-width capsule (`height = 58.dp`, `#284863` container, text `"Start"`).
-- **Recording State**: Full-width capsule (`height = 58.dp`, `#3E4853` container, text `"Pause"`).
-- **Paused State**: Split row with crimson `"Finish"` (`#5A1D1D`) and slate `"Resume"` (`#3E4853`).
+- **Idle State**: Split row with tonal `"Load GPX"` (`#1C2024` dark / `#ECF5C4` light) and solid primary `"START RIDE"` (`#ECFF38` with `#111600` ink text in Dark Mode; `#111600` Ink Black with `#ECFF38` Yuzu text in Light Mode — **never gradients**).
+- **Recording State**: Extra-soft, low-distraction centered `"PAUSE"` pill (`#16191D` container / `#8E959E` content in Dark Mode; `#EDF4CE` container / `#5D6644` content in Light Mode).
+- **Paused State**: Split row with crimson `"Finish"` (`#5A1D1D` dark / `#FADBD8` light) and solid primary `"Resume"` (`#ECFF38` dark / `#111600` light).
 - **Zero Bottom Navigation**: Never render tabs or bottom navigation bars on the dashboard.
 
 ### 4.5 GPX Split-Screen Cockpit HUD & Navigation Architecture
@@ -182,9 +215,12 @@ Velo standardizes on Google Fonts' **Roboto Flex** continuous parametric variabl
 
 ## 6. Wear OS Companion (Copilot)
 
-- **Canvas**: Circular OLED black display (`#000000`, 390px $\times$ 390px baseline).
-- **Top Status Beacon**: Compact status dot showing phone link state (Green = connected, Amber = paused, Red = disconnected).
-- **Center Focus**: Giant clock time display (`54.sp`, Roboto Flex) and live optical heart rate streaming to the handheld cockpit over the Wearable Data Layer API.
+- **Canvas**: Circular OLED black display (`#000000`, `227dp × 227dp` round baseline), zero borders, zero cards.
+- **App Icon**: Adaptive Yuzu Electric gradient (`#F3FF6B → #ECFF38 → #CEFF24`) with `#111600` bold italic `B` glyph, plus matching legacy square and round mipmap PNGs.
+- **Typography**: Default Wear OS system font (`FontFamily.Default` / `MaterialTheme.typography`) with tabular figures (`tnum`) on numeric readouts.
+- **Top Heart Rate Zone Arc**: 4 curved rounded-cap arc segments hugging the top edge of the circular screen (`WARMUP` `#8E99A2`, `AEROBIC` `#8DFF00`, `CARDIO` `#ECFF38`, `PEAK` `#FF2E54`, inactive `#2D3238`), with live HR (`♥ BPM`) anchored directly underneath.
+- **3 Ride Metrics**: Hero current speed (`46.sp` white + `KM/H` or `MPH`), followed by an unboxed 2-column row for Distance (`DIST`) and Total Run Time (`TIME`) streamed via `/velo/telemetry`.
+- **Bottom Status Beacon**: Compact dot showing link/ride state (`#8DFF00` connected, `#F59E0B` paused with `PAUSED` label, `#FF2E54` disconnected with `NO PHONE` label).
 
 ---
 

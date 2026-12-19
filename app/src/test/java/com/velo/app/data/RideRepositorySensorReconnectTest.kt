@@ -46,6 +46,7 @@ class RideRepositorySensorReconnectTest {
         val connectedDevices = CopyOnWriteArrayList<ConnectedCall>()
         val disconnectedDevices = CopyOnWriteArrayList<String>()
         val updatedTypeDevices = CopyOnWriteArrayList<UpdatedTypeCall>()
+        var retryDisconnectedCalls = 0
 
         data class ConnectedCall(
             val address: String,
@@ -74,10 +75,15 @@ class RideRepositorySensorReconnectTest {
             updatedTypeDevices.add(UpdatedTypeCall(address, enabledTypes))
         }
 
+        override fun retryDisconnectedDevices() {
+            retryDisconnectedCalls++
+        }
+
         fun clearCalls() {
             connectedDevices.clear()
             disconnectedDevices.clear()
             updatedTypeDevices.clear()
+            retryDisconnectedCalls = 0
         }
     }
 
@@ -355,5 +361,36 @@ class RideRepositorySensorReconnectTest {
 
         repository.clearError()
         assertNull(repository.errorMessage.value)
+    }
+
+    @Test
+    fun testReconnectPairedSensorsSkipsUserDisconnectedAndRetriesManager() = runBlocking {
+        val deviceA = PairedBleDevice(
+            address = "AA:BB:CC:DD:EE:01",
+            name = "Sensor A",
+            detectedCapabilities = setOf(SensorDataType.SPEED),
+            enabledDataTypes = setOf(SensorDataType.SPEED)
+        )
+        val deviceB = PairedBleDevice(
+            address = "AA:BB:CC:DD:EE:02",
+            name = "Sensor B",
+            detectedCapabilities = setOf(SensorDataType.HEART_RATE),
+            enabledDataTypes = setOf(SensorDataType.HEART_RATE)
+        )
+        settingsRepository.savePairedDevice(deviceA)
+        settingsRepository.savePairedDevice(deviceB)
+
+        repository = createRepository()
+        delay(200)
+
+        repository.disconnectSensor("AA:BB:CC:DD:EE:01")
+        fakeBle.clearCalls()
+
+        repository.reconnectPairedSensors()
+
+        val reconnected = fakeBle.connectedDevices.map { it.address }
+        assertEquals(listOf("AA:BB:CC:DD:EE:02"), reconnected)
+        assertFalse(reconnected.contains("AA:BB:CC:DD:EE:01"))
+        assertEquals(1, fakeBle.retryDisconnectedCalls)
     }
 }

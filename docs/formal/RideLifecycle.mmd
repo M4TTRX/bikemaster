@@ -1,0 +1,22 @@
+---
+title: "Velo Ride Lifecycle State Machine"
+---
+stateDiagram-v2
+  s0: IDLE
+  s1: RECORDING
+  s2: FINISHED
+  s3: Manual Paused
+  s4: Auto-Paused
+  [*] --> s0
+  s0 --> s1: start ride
+  s1 --> s0: new ride
+  s1 --> s2: finish ride
+  s1 --> s3: tap pause
+  s1 --> s4: speed drops
+  s2 --> s0: new ride
+  s3 --> s0: new ride
+  s3 --> s1: tap resume
+  s3 --> s2: finish ride
+  s4 --> s0: new ride
+  s4 --> s1: rider moves or tap resume
+  s4 --> s2: finish ride

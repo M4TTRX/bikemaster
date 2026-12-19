@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -58,15 +59,20 @@ import androidx.compose.ui.unit.sp
 import com.velo.app.model.CompletedRide
 import com.velo.app.model.HeartRateZone
 import com.velo.app.model.UnitSystem
+import com.velo.app.ui.theme.HrZone1Warmup
+import com.velo.app.ui.theme.HrZone1WarmupLight
+import com.velo.app.ui.theme.HrZone2Aerobic
+import com.velo.app.ui.theme.HrZone2AerobicLight
+import com.velo.app.ui.theme.HrZone3Cardio
+import com.velo.app.ui.theme.HrZone3CardioLight
+import com.velo.app.ui.theme.HrZone4Peak
+import com.velo.app.ui.theme.HrZone4PeakLight
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import com.velo.app.viewmodel.SaveRideState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private val TextSecondary = Color(0xFFA3A3A3)
-private val TextPrimaryLight = Color(0xFFE2E2E6)
 
 @Composable
 fun RideSummaryScreen(
@@ -79,6 +85,14 @@ fun RideSummaryScreen(
 ) {
     val view = LocalView.current
     val scrollState = rememberScrollState()
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val surfaceCard = MaterialTheme.colorScheme.surfaceContainer
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val hrZone1Color = if (isDark) HrZone1Warmup else HrZone1WarmupLight
+    val hrZone2Color = if (isDark) HrZone2Aerobic else HrZone2AerobicLight
+    val hrZone3Color = if (isDark) HrZone3Cardio else HrZone3CardioLight
+    val hrZone4Color = if (isDark) HrZone4Peak else HrZone4PeakLight
 
     val isMetric = unitSystem == UnitSystem.METRIC
     val distanceUnit = if (isMetric) "KM" else "MI"
@@ -127,7 +141,7 @@ fun RideSummaryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF000000)) // True pitch-black OLED background
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 16.dp)
             .navigationBarsPadding(),
@@ -146,13 +160,13 @@ fun RideSummaryScreen(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1E2125)),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.DirectionsBike,
                     contentDescription = "Ride Complete",
-                    tint = Color(0xFF4ADE80),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -161,7 +175,7 @@ fun RideSummaryScreen(
 
             Text(
                 text = "Congrats!",
-                color = Color.White,
+                color = textPrimary,
                 fontSize = 28.sp,
                 fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
             )
@@ -170,7 +184,7 @@ fun RideSummaryScreen(
 
             Text(
                 text = formattedDate,
-                color = Color(0xFFA3A3A3),
+                color = textSecondary,
                 fontSize = 14.sp
             )
 
@@ -187,7 +201,7 @@ fun RideSummaryScreen(
                     is SaveRideState.Saving -> {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1E2125),
+                            color = surfaceCard,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp)
@@ -199,12 +213,12 @@ fun RideSummaryScreen(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
-                                    color = Color(0xFF38BDF8)
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = "Saving ride to Health Connect & GPX...",
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 14.sp
                                 )
                             }
@@ -214,7 +228,7 @@ fun RideSummaryScreen(
                     is SaveRideState.Success -> {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF14291B), // Tonal dark emerald container
+                            color = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp)
@@ -226,13 +240,13 @@ fun RideSummaryScreen(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = "Saved",
-                                    tint = Color(0xFF4ADE80),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = saveRideState.message,
-                                    color = Color(0xFF4ADE80),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp
                                 )
@@ -243,7 +257,7 @@ fun RideSummaryScreen(
                     is SaveRideState.Error -> {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF381515), // Tonal dark red container
+                            color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp)
@@ -255,13 +269,13 @@ fun RideSummaryScreen(
                                 Icon(
                                     imageVector = Icons.Default.Warning,
                                     contentDescription = "Error",
-                                    tint = Color(0xFFEF4444),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = saveRideState.message,
-                                    color = Color(0xFFEF4444),
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
                                     fontSize = 14.sp,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -276,7 +290,7 @@ fun RideSummaryScreen(
             // PRIMARY HERO STATS (Distance, Duration, Avg Speed, Max Speed)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF141416),
+                color = surfaceCard,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
@@ -289,7 +303,7 @@ fun RideSummaryScreen(
                         Column {
                             Text(
                                 text = "DISTANCE",
-                                color = Color(0xFFA3A3A3),
+                                color = textSecondary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.6.sp
@@ -297,14 +311,17 @@ fun RideSummaryScreen(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = distanceValue,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 42.sp,
-                                fontFamily = getRobotoFlexFont(width = 60f, weight = 700)
+                                fontFamily = getRobotoFlexFont(width = 60f, weight = 700),
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
                         }
                         Text(
                             text = distanceUnit,
-                            color = Color(0xFFA3A3A3),
+                            color = textSecondary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(bottom = 8.dp)
@@ -322,17 +339,20 @@ fun RideSummaryScreen(
                             label = "DURATION",
                             value = formattedDuration,
                             unit = "",
+                            accentColor = MaterialTheme.colorScheme.onSurface,
                             icon = Icons.Default.Timer
                         )
                         SummaryMetricItem(
                             label = "AVG SPEED",
                             value = avgSpeedValue,
-                            unit = speedUnit
+                            unit = speedUnit,
+                            accentColor = MaterialTheme.colorScheme.onSurface
                         )
                         SummaryMetricItem(
                             label = "MAX SPEED",
                             value = maxSpeedValue,
-                            unit = speedUnit
+                            unit = speedUnit,
+                            accentColor = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -343,13 +363,13 @@ fun RideSummaryScreen(
             // SECONDARY STATS (Cadence, Power, Elevation)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF141416),
+                color = surfaceCard,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
                         text = "PERFORMANCE & ELEVATION",
-                        color = Color(0xFFA3A3A3),
+                        color = textSecondary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp
@@ -366,7 +386,7 @@ fun RideSummaryScreen(
                             label = "ELEV GAIN",
                             value = elevationGainValue,
                             unit = elevationUnit,
-                            accentColor = Color.White,
+                            accentColor = MaterialTheme.colorScheme.onSurface,
                             icon = Icons.Default.Terrain
                         )
 
@@ -376,7 +396,7 @@ fun RideSummaryScreen(
                             label = "AVG CADENCE",
                             value = cadText,
                             unit = if (ride?.avgCadenceRpm != null) "RPM" else "",
-                            accentColor = Color.White
+                            accentColor = MaterialTheme.colorScheme.onSurface
                         )
 
                         // Power
@@ -385,7 +405,7 @@ fun RideSummaryScreen(
                             label = "AVG POWER",
                             value = powText,
                             unit = if (ride?.avgPowerWatts != null) "W" else "",
-                            accentColor = Color.White
+                            accentColor = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
@@ -397,14 +417,17 @@ fun RideSummaryScreen(
                         ) {
                             Text(
                                 text = "Peak Power",
-                                color = Color(0xFFA3A3A3),
+                                color = textSecondary,
                                 fontSize = 15.sp
                             )
                             Text(
                                 text = "${ride.maxPowerWatts} W",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
                         }
                     }
@@ -419,7 +442,7 @@ fun RideSummaryScreen(
             if (hasHrData) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF141416),
+                    color = surfaceCard,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
@@ -430,7 +453,7 @@ fun RideSummaryScreen(
                         ) {
                             Text(
                                 text = "HEART RATE ZONES",
-                                color = Color(0xFFA3A3A3),
+                                color = textSecondary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp
@@ -440,22 +463,28 @@ fun RideSummaryScreen(
                                     Icon(
                                         imageVector = Icons.Default.Favorite,
                                         contentDescription = null,
-                                        tint = Color(0xFFEF4444),
+                                        tint = hrZone4Color,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Avg ${ride.avgHeartRateBpm} bpm",
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
                                         maxLines = 1
                                     )
                                     if (ride.maxHeartRateBpm != null) {
                                         Text(
                                             text = " • Max ${ride.maxHeartRateBpm}",
-                                            color = Color(0xFFA3A3A3),
+                                            color = textSecondary,
                                             fontSize = 14.sp,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFeatureSettings = "tnum"
+                                            ),
                                             maxLines = 1
                                         )
                                     }
@@ -478,14 +507,14 @@ fun RideSummaryScreen(
                                 .fillMaxWidth()
                                 .height(10.dp)
                                 .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF272A30))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
                             if (warmupSecs > 0) {
                                 Box(
                                     modifier = Modifier
                                         .weight(warmupSecs.toFloat() / totalZoneSeconds)
                                         .fillMaxSize()
-                                        .background(Color(0xFF38BDF8))
+                                        .background(hrZone1Color)
                                 )
                             }
                             if (aerobicSecs > 0) {
@@ -493,7 +522,7 @@ fun RideSummaryScreen(
                                     modifier = Modifier
                                         .weight(aerobicSecs.toFloat() / totalZoneSeconds)
                                         .fillMaxSize()
-                                        .background(Color(0xFF22C55E))
+                                        .background(hrZone2Color)
                                 )
                             }
                             if (cardioSecs > 0) {
@@ -501,7 +530,7 @@ fun RideSummaryScreen(
                                     modifier = Modifier
                                         .weight(cardioSecs.toFloat() / totalZoneSeconds)
                                         .fillMaxSize()
-                                        .background(Color(0xFFF97316))
+                                        .background(hrZone3Color)
                                 )
                             }
                             if (peakSecs > 0) {
@@ -509,7 +538,7 @@ fun RideSummaryScreen(
                                     modifier = Modifier
                                         .weight(peakSecs.toFloat() / totalZoneSeconds)
                                         .fillMaxSize()
-                                        .background(Color(0xFFEF4444))
+                                        .background(hrZone4Color)
                                 )
                             }
                         }
@@ -519,28 +548,28 @@ fun RideSummaryScreen(
                         // Zone Breakdowns
                         ZoneDurationRow(
                             zoneName = "Zone 1: Warmup",
-                            color = Color(0xFF38BDF8),
+                            color = hrZone1Color,
                             seconds = warmupSecs,
                             totalSeconds = totalZoneSeconds
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         ZoneDurationRow(
                             zoneName = "Zone 2: Aerobic",
-                            color = Color(0xFF22C55E),
+                            color = hrZone2Color,
                             seconds = aerobicSecs,
                             totalSeconds = totalZoneSeconds
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         ZoneDurationRow(
                             zoneName = "Zone 3: Cardio",
-                            color = Color(0xFFF97316),
+                            color = hrZone3Color,
                             seconds = cardioSecs,
                             totalSeconds = totalZoneSeconds
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         ZoneDurationRow(
                             zoneName = "Zone 4: Peak",
-                            color = Color(0xFFEF4444),
+                            color = hrZone4Color,
                             seconds = peakSecs,
                             totalSeconds = totalZoneSeconds
                         )
@@ -564,10 +593,10 @@ fun RideSummaryScreen(
                     .weight(1f)
                     .height(58.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF272A30))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(color = Color.White),
+                        indication = ripple(color = MaterialTheme.colorScheme.onSurface),
                         onClick = {
                             view.performAppClickHaptic()
                             onNewTripClick()
@@ -582,13 +611,13 @@ fun RideSummaryScreen(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "New Trip",
-                        tint = Color(0xFFE2E2E6),
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "New Trip",
-                        color = Color(0xFFE2E2E6),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -600,15 +629,15 @@ fun RideSummaryScreen(
             val isSaving = saveRideState is SaveRideState.Saving
 
             val saveContainerColor = when {
-                isSaved -> Color(0xFF14291B)
-                isSaving -> Color(0xFF1E2125)
-                else -> Color(0xFF38BDF8) // High contrast Sky Blue primary button
+                isSaved -> MaterialTheme.colorScheme.primaryContainer
+                isSaving -> MaterialTheme.colorScheme.surfaceContainer
+                else -> MaterialTheme.colorScheme.primary
             }
 
             val saveTextColor = when {
-                isSaved -> Color(0xFF4ADE80)
-                isSaving -> Color(0xFFA3A3A3)
-                else -> Color.Black
+                isSaved -> MaterialTheme.colorScheme.onPrimaryContainer
+                isSaving -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.onPrimary
             }
 
             Box(
@@ -636,7 +665,7 @@ fun RideSummaryScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = Color(0xFF38BDF8)
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -685,7 +714,7 @@ private fun SummaryMetricItem(
     label: String,
     value: String,
     unit: String,
-    accentColor: Color = Color.White,
+    accentColor: Color = MaterialTheme.colorScheme.onSurface,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier
 ) {
@@ -695,14 +724,14 @@ private fun SummaryMetricItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color(0xFFA3A3A3),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(12.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
             Text(
                 text = label,
-                color = Color(0xFFA3A3A3),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
                 letterSpacing = 0.3.sp
@@ -714,13 +743,16 @@ private fun SummaryMetricItem(
                 text = value,
                 color = accentColor,
                 fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFeatureSettings = "tnum"
+                )
             )
             if (unit.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = unit,
-                    color = Color(0xFFA3A3A3),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -756,15 +788,18 @@ private fun ZoneDurationRow(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = zoneName,
-                color = TextPrimaryLight,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 15.sp
             )
         }
         Text(
             text = "$formattedTime ($percent%)",
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 15.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFeatureSettings = "tnum"
+            )
         )
     }
 }

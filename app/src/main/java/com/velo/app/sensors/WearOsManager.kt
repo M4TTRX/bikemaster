@@ -13,6 +13,9 @@ import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.NodeClient
 import com.google.android.gms.wearable.Wearable
+import com.velo.app.model.RideStatus
+import com.velo.shared.WearProtocol
+import com.velo.shared.WearTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,9 +27,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.Closeable
-import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
+@Suppress("TooManyFunctions")
 class WearOsManager internal constructor(
     private val context: Context? = null,
     private val messageClient: MessageClient? = null,
@@ -38,32 +41,22 @@ class WearOsManager internal constructor(
 
     companion object {
         private const val TAG = "WearOsManager"
-        const val CAPABILITY_WEAR_APP = "velo_wear_app"
-        const val PATH_HEART_RATE = "/velo/heart_rate"
-        const val PATH_RIDE_STATUS = "/velo/status"
-        const val PATH_STATUS_REQUEST = "/velo/status_request"
-        const val PATH_OPEN_COMPANION = "/velo/open_companion"
+        const val CAPABILITY_WEAR_APP = WearProtocol.CAPABILITY_WEAR_APP
+        const val PATH_HEART_RATE = WearProtocol.PATH_HEART_RATE
+        const val PATH_RIDE_STATUS = WearProtocol.PATH_RIDE_STATUS
+        const val PATH_STATUS_REQUEST = WearProtocol.PATH_STATUS_REQUEST
+        const val PATH_OPEN_COMPANION = WearProtocol.PATH_OPEN_COMPANION
+        const val PATH_TELEMETRY = WearProtocol.PATH_TELEMETRY
         const val DEFAULT_HEARTBEAT_TIMEOUT_MS = 5000L
-        private const val INT_BYTES = 4
-        private const val BYTE_ONE: Byte = 1
-        const val MIN_HEART_RATE_BPM = 25
-        const val MAX_HEART_RATE_BPM = 250
+        const val MIN_HEART_RATE_BPM = WearProtocol.MIN_HEART_RATE_BPM
+        const val MAX_HEART_RATE_BPM = WearProtocol.MAX_HEART_RATE_BPM
 
         internal fun parseAndValidateHeartRate(data: ByteArray?): Int? {
-            if (data == null || data.size != INT_BYTES) {
-                Log.w(TAG, "Rejected heart rate payload: invalid byte size ${data?.size} (expected $INT_BYTES)")
-                return null
+            val parsed = WearProtocol.decodeHeartRate(data)
+            if (parsed == null) {
+                Log.w(TAG, "Rejected heart rate payload (size=${data?.size})")
             }
-            val hr = ByteBuffer.wrap(data).int
-            return if (hr in MIN_HEART_RATE_BPM..MAX_HEART_RATE_BPM) {
-                hr
-            } else {
-                Log.w(
-                    TAG,
-                    "Rejected heart rate payload: $hr bpm out of valid range [$MIN_HEART_RATE_BPM..$MAX_HEART_RATE_BPM]"
-                )
-                null
-            }
+            return parsed
         }
     }
 
@@ -90,7 +83,10 @@ class WearOsManager internal constructor(
     val isCompanionInstalled: StateFlow<Boolean> = _isCompanionInstalled.asStateFlow()
 
     @Volatile
-    private var currentRideStatus: String = "IDLE"
+    private var currentRideStatus: RideStatus = RideStatus.IDLE
+
+    @Volatile
+    private var latestTelemetry: WearTelemetry = WearTelemetry()
 
     private val isListening = AtomicBoolean(false)
     private var heartbeatJob: Job? = null
@@ -107,6 +103,14 @@ class WearOsManager internal constructor(
     @get:VisibleForTesting
     internal val isHeartbeatActive: Boolean
         get() = synchronized(heartbeatLock) { heartbeatJob?.isActive == true }
+
+    @get:VisibleForTesting
+    internal val lastSentRideStatus: RideStatus
+        get() = currentRideStatus
+
+    @get:VisibleForTesting
+    internal val lastSentTelemetry: WearTelemetry
+        get() = latestTelemetry
 
     internal val capabilityListener: CapabilityClient.OnCapabilityChangedListener =
         CapabilityClient.OnCapabilityChangedListener { capabilityInfo ->
@@ -253,7 +257,7 @@ class WearOsManager internal constructor(
     }
 
     fun openCompanionApp() {
-        val bytes = byteArrayOf(BYTE_ONE)
+        val bytes = byteArrayOf(WearProtocol.COMMAND_FLAG_BYTE)
         nodeClient?.connectedNodes?.addOnSuccessListener { nodes ->
             Log.d(TAG, "openCompanionApp: sending OPEN_COMPANION to ${nodes.size} nodes")
             for (node in nodes) {
@@ -262,13 +266,24 @@ class WearOsManager internal constructor(
         }
     }
 
-    fun sendRideStatus(status: String) {
+    fun sendRideStatus(status: RideStatus) {
         currentRideStatus = status
-        val bytes = status.toByteArray(Charsets.UTF_8)
+        val bytes = WearProtocol.encodeRideStatus(status)
         nodeClient?.connectedNodes?.addOnSuccessListener { nodes ->
             Log.d(TAG, "sendRideStatus: sending status=$status to ${nodes.size} nodes")
             for (node in nodes) {
                 messageClient?.sendMessage(node.id, PATH_RIDE_STATUS, bytes)
+            }
+        }
+    }
+
+    fun sendTelemetry(telemetry: WearTelemetry) {
+        latestTelemetry = telemetry
+        if (!_isConnected.value) return
+        val bytes = WearProtocol.encodeTelemetry(telemetry)
+        nodeClient?.connectedNodes?.addOnSuccessListener { nodes ->
+            for (node in nodes) {
+                messageClient?.sendMessage(node.id, PATH_TELEMETRY, bytes)
             }
         }
     }
@@ -285,8 +300,10 @@ class WearOsManager internal constructor(
             PATH_STATUS_REQUEST -> {
                 _isConnected.value = true
                 _isCompanionInstalled.value = true
-                val bytes = currentRideStatus.toByteArray(Charsets.UTF_8)
-                messageClient?.sendMessage(messageEvent.sourceNodeId, PATH_RIDE_STATUS, bytes)
+                val statusBytes = WearProtocol.encodeRideStatus(currentRideStatus)
+                val telemetryBytes = WearProtocol.encodeTelemetry(latestTelemetry)
+                messageClient?.sendMessage(messageEvent.sourceNodeId, PATH_RIDE_STATUS, statusBytes)
+                messageClient?.sendMessage(messageEvent.sourceNodeId, PATH_TELEMETRY, telemetryBytes)
                 Log.d(TAG, "Received STATUS_REQUEST from ${messageEvent.sourceNodeId}, replied with $currentRideStatus")
             }
         }

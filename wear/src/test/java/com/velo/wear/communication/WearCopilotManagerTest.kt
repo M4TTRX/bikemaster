@@ -1,5 +1,7 @@
 package com.velo.wear.communication
 
+import com.velo.shared.WearProtocol
+import com.velo.shared.WearTelemetry
 import com.velo.wear.data.WatchRideStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,7 @@ class WearCopilotManagerTest {
         assertEquals("/velo/status_request", WearCopilotManager.PATH_STATUS_REQUEST)
         assertEquals("/velo/status", WearCopilotManager.PATH_RIDE_STATUS)
         assertEquals("/velo/heart_rate", WearCopilotManager.PATH_HEART_RATE)
+        assertEquals("/velo/telemetry", WearCopilotManager.PATH_TELEMETRY)
     }
 
     @Test
@@ -229,6 +232,46 @@ class WearCopilotManagerTest {
         }
         manager.onMessageReceived(dummyMessage)
         assertEquals(WatchRideStatus.PAUSED, manager.status.value)
+
+        manager.destroy()
+    }
+
+    @Test
+    fun testTelemetryMessage_updatesStateAndIgnoresMalformedPayloads() {
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val manager = WearCopilotManager(
+            scope = testScope,
+            messageClient = null,
+            nodeClient = null,
+            sensorManager = null
+        )
+
+        assertEquals(WearTelemetry(), manager.telemetry.value)
+
+        val expected = WearTelemetry(
+            speedKmh = 31.5f,
+            distanceMeters = 18_400.0,
+            elapsedTimeSeconds = 2_415L,
+            heartRateBpm = 152,
+            isImperial = false
+        )
+        val validMessage = object : com.google.android.gms.wearable.MessageEvent {
+            override fun getRequestId(): Int = 100
+            override fun getPath(): String = WearCopilotManager.PATH_TELEMETRY
+            override fun getData(): ByteArray = WearProtocol.encodeTelemetry(expected)
+            override fun getSourceNodeId(): String = "phone-node"
+        }
+        manager.onMessageReceived(validMessage)
+        assertEquals(expected, manager.telemetry.value)
+
+        val malformedMessage = object : com.google.android.gms.wearable.MessageEvent {
+            override fun getRequestId(): Int = 101
+            override fun getPath(): String = WearCopilotManager.PATH_TELEMETRY
+            override fun getData(): ByteArray = byteArrayOf(1, 2, 3)
+            override fun getSourceNodeId(): String = "phone-node"
+        }
+        manager.onMessageReceived(malformedMessage)
+        assertEquals(expected, manager.telemetry.value)
 
         manager.destroy()
     }

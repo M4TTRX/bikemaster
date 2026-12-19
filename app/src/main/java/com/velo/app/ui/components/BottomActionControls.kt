@@ -8,9 +8,14 @@
 package com.velo.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,13 +46,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.model.RideStatus
+import com.velo.app.ui.theme.DarkOnPauseContainer
+import com.velo.app.ui.theme.DarkPauseContainer
+import com.velo.app.ui.theme.LightOnPauseContainer
+import com.velo.app.ui.theme.LightPauseContainer
 import com.velo.app.ui.theme.getRobotoFlexFont
+import com.velo.app.ui.util.VeloMotionSpecs
 import com.velo.app.ui.util.performAppClickHaptic
+import com.velo.app.ui.util.springPressScale
 
 @Composable
 fun BottomActionControls(
@@ -62,23 +73,39 @@ fun BottomActionControls(
     onRemoveRouteClick: () -> Unit = {},
     onResetClick: () -> Unit = {}
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val primary = MaterialTheme.colorScheme.primary
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
     val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
-    val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
-    val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
+    val surfaceContainer = MaterialTheme.colorScheme.surfaceContainer
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val routeIconTint = MaterialTheme.colorScheme.secondary
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
+    val pauseContainer = if (isDark) DarkPauseContainer else LightPauseContainer
+    val onPauseContainer = if (isDark) DarkOnPauseContainer else LightOnPauseContainer
     val view = LocalView.current
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .animateContentSize(animationSpec = VeloMotionSpecs.layoutSpring()),
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
             targetState = rideStatus,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                (fadeIn(tween(170)) + scaleIn(
+                    initialScale = 0.90f,
+                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 440f)
+                )).togetherWith(
+                    fadeOut(tween(110)) + scaleOut(
+                        targetScale = 0.92f,
+                        animationSpec = tween(110)
+                    )
+                ) using SizeTransform(clip = false)
+            },
             label = "BottomActionControlsState"
         ) { status ->
             when (status) {
@@ -91,21 +118,33 @@ fun BottomActionControls(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Left Route Pill: morphs between Load GPX (#1E2125) and Remove (#3A1D1D)
+                        // Left Route Pill: morphs between Load GPX (surfaceContainer) and Remove (errorContainer)
                         AnimatedContent(
                             targetState = hasActiveRoute,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            transitionSpec = {
+                                (fadeIn(tween(170)) + scaleIn(
+                                    initialScale = 0.90f,
+                                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 440f)
+                                )).togetherWith(
+                                    fadeOut(tween(110)) + scaleOut(
+                                        targetScale = 0.92f,
+                                        animationSpec = tween(110)
+                                    )
+                                ) using SizeTransform(clip = false)
+                            },
                             label = "RoutePillAnimation"
                         ) { isRouteActive ->
                             if (!isRouteActive) {
+                                val loadInteraction = remember { MutableInteractionSource() }
                                 Box(
                                     modifier = Modifier
                                         .height(48.dp)
+                                        .springPressScale(loadInteraction)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF1E2125))
+                                        .background(surfaceContainer)
                                         .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(color = MaterialTheme.colorScheme.primary),
+                                            interactionSource = loadInteraction,
+                                            indication = ripple(color = primary),
                                             onClick = {
                                                 view.performAppClickHaptic()
                                                 onLoadRouteClick()
@@ -121,26 +160,28 @@ fun BottomActionControls(
                                         Icon(
                                             imageVector = Icons.Default.Map,
                                             contentDescription = "Load GPX",
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = routeIconTint,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
                                             text = "Load GPX",
-                                            color = Color(0xFFE2E2E6),
+                                            color = onSurface,
                                             fontSize = 15.sp,
                                             fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
                                         )
                                     }
                                 }
                             } else {
+                                val removeInteraction = remember { MutableInteractionSource() }
                                 Box(
                                     modifier = Modifier
                                         .height(48.dp)
+                                        .springPressScale(removeInteraction)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF3A1D1D))
+                                        .background(errorContainer)
                                         .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(color = Color(0xFFFFDAD6)),
+                                            interactionSource = removeInteraction,
+                                            indication = ripple(color = onErrorContainer),
                                             onClick = {
                                                 view.performAppClickHaptic()
                                                 onRemoveRouteClick()
@@ -156,12 +197,12 @@ fun BottomActionControls(
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = "Remove Route",
-                                            tint = Color(0xFFFFDAD6),
+                                            tint = onErrorContainer,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
                                             text = "Remove",
-                                            color = Color(0xFFFFDAD6),
+                                            color = onErrorContainer,
                                             fontSize = 15.sp,
                                             fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
                                         )
@@ -170,16 +211,18 @@ fun BottomActionControls(
                             }
                         }
 
-                        // Right Start Ride Button (weight 1f)
+                        // Right Start Ride Button (solid primary CTA, zero gradient)
+                        val startInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
+                                .springPressScale(startInteraction)
                                 .clip(CircleShape)
-                                .background(Color(0xFF272A30))
+                                .background(primary)
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = Color.White),
+                                    interactionSource = startInteraction,
+                                    indication = ripple(color = onPrimary),
                                     onClick = {
                                         view.performAppClickHaptic()
                                         onStartClick()
@@ -194,13 +237,13 @@ fun BottomActionControls(
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = "Start Ride",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = onPrimary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "START RIDE",
-                                    color = Color.White,
+                                    color = onPrimary,
                                     fontSize = 16.sp,
                                     fontFamily = getRobotoFlexFont(width = 95f, weight = 800),
                                     letterSpacing = 0.8.sp
@@ -217,14 +260,17 @@ fun BottomActionControls(
                             .height(48.dp),
                         contentAlignment = Alignment.Center
                     ) {
+                        // Extra soft, low-distraction Pause pill while riding
+                        val pauseInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .height(42.dp)
+                                .springPressScale(pauseInteraction)
                                 .clip(CircleShape)
-                                .background(Color(0xFF1E2125))
+                                .background(pauseContainer)
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = Color(0xFFE2E2E6)),
+                                    interactionSource = pauseInteraction,
+                                    indication = ripple(color = onPauseContainer),
                                     onClick = {
                                         view.performAppClickHaptic()
                                         onPauseClick()
@@ -240,15 +286,15 @@ fun BottomActionControls(
                                 Icon(
                                     imageVector = Icons.Default.Pause,
                                     contentDescription = "Pause Ride",
-                                    tint = Color(0xFFA3A3A3),
+                                    tint = onPauseContainer,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "PAUSE",
-                                    color = Color(0xFFE2E2E6),
+                                    color = onPauseContainer,
                                     fontSize = 14.sp,
-                                    fontFamily = getRobotoFlexFont(width = 100f, weight = 800),
+                                    fontFamily = getRobotoFlexFont(width = 100f, weight = 600),
                                     letterSpacing = 1.6.sp
                                 )
                             }
@@ -266,13 +312,15 @@ fun BottomActionControls(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Finish Button
+                        val finishInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .height(48.dp)
+                                .springPressScale(finishInteraction)
                                 .clip(CircleShape)
                                 .background(errorContainer)
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
+                                    interactionSource = finishInteraction,
                                     indication = ripple(color = onErrorContainer),
                                     onClick = {
                                         view.performAppClickHaptic()
@@ -302,16 +350,18 @@ fun BottomActionControls(
                             }
                         }
 
-                        // Resume Button
+                        // Resume Button (solid primary CTA)
+                        val resumeInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
+                                .springPressScale(resumeInteraction)
                                 .clip(CircleShape)
-                                .background(secondaryContainer)
+                                .background(primary)
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = onSecondaryContainer),
+                                    interactionSource = resumeInteraction,
+                                    indication = ripple(color = onPrimary),
                                     onClick = {
                                         view.performAppClickHaptic()
                                         onResumeClick()
@@ -326,13 +376,13 @@ fun BottomActionControls(
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = "Resume Ride",
-                                    tint = onSecondaryContainer,
+                                    tint = onPrimary,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Resume",
-                                    color = onSecondaryContainer,
+                                    color = onPrimary,
                                     fontSize = 16.sp,
                                     fontFamily = getRobotoFlexFont(width = 100f, weight = 700)
                                 )
@@ -343,14 +393,16 @@ fun BottomActionControls(
 
                 RideStatus.FINISHED -> {
                     // Finished Ride: Reset / New Ride Button
+                    val resetInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
+                            .springPressScale(resetInteraction)
                             .clip(CircleShape)
                             .background(primaryContainer)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = resetInteraction,
                                 indication = ripple(color = onPrimaryContainer),
                                 onClick = {
                                     view.performAppClickHaptic()

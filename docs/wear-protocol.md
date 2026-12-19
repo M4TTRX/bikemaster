@@ -55,14 +55,15 @@ If `velo_wear_app` is not detected on connected nodes, the handheld app can trig
 
 ## 3. Endpoints & Wire Formats
 
-The protocol defines four message paths under the `/velo/` namespace:
+The protocol defines five message paths under the `/velo/` namespace:
 
 | Path | Direction | Payload Wire Format | Frequency / Trigger | Handling Component | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `/velo/heart_rate` | Watch → Phone | 4-byte big-endian `Int32` (BPM) | ~1 Hz (sensor event) | `WearOsManager` | Real-time optical PPG heart rate measurement |
 | `/velo/status` | Phone → Watch | UTF-8 String (`RECORDING`, `PAUSED`, `IDLE`, `FINISHED`) | On ride state change & reply to status request | `WearCopilotManager` & `WearOsDataListenerService` | Handheld ride recording lifecycle state |
-| `/velo/status_request` | Watch → Phone | 1-byte flag (`0x01`) | On watch start & every 3,000 ms polling | `WearOsManager` | Request current ride recording state |
+| `/velo/status_request` | Watch → Phone | 1-byte flag (`0x01`) | On watch start & every 3,000 ms polling | `WearOsManager` | Request current ride recording state and latest telemetry |
 | `/velo/open_companion` | Phone → Watch | 1-byte flag (`0x01`) | On ride start & ride resume | `WearOsDataListenerService` | Remote wake-up trigger to launch watch companion UI |
+| `/velo/telemetry` | Phone → Watch | 26-byte big-endian versioned binary frame | 1 Hz clock tick, state transitions, & reply to status request | `WearCopilotManager` | Live speed, distance, elapsed time, HR, and unit system |
 
 ---
 
@@ -152,6 +153,24 @@ Remotely wakes up the watch and launches the Velo companion app when the rider s
      - Displays a high-priority heads-up notification (`NOTIFICATION_ID = 2001`, channel `"velo_companion_launch"`, category `CATEGORY_WORKOUT`) so the user can tap to launch if OEM background activity start restrictions intervene.
   3. If `MainActivity.isForeground == true`:
      - Cancels any existing companion launch notification and takes no action.
+
+### 4.5. `/velo/telemetry`
+
+Streams the latest ride telemetry snapshot from the handheld bike computer to the watch companion so the circular cockpit displays live Speed, Distance, Total Run Time, and Heart Rate alongside its 4-bar HR zone arc.
+
+- **Sender**: `WearOsManager.sendTelemetry(telemetry: WearTelemetry)` on `:app`.
+- **Receiver**: `WearCopilotManager.onMessageReceived` on `:wear`.
+- **Trigger**: Fired on each 1 Hz clock tick during active rides, on ride state transitions (`RECORDING`, `PAUSED`, `FINISHED`, `IDLE`), and immediately alongside `/velo/status` when replying to `/velo/status_request`.
+- **Wire Format** (exact 26 bytes, big-endian, defined in `WearProtocol.encodeTelemetry` / `decodeTelemetry`):
+  | Offset | Size | Type | Field | Constraints |
+  | :--- | :--- | :--- | :--- | :--- |
+  | `0` | 1 byte | `Byte` | `version` | Must equal `1` (`TELEMETRY_FORMAT_VERSION`) |
+  | `1` | 4 bytes | `Float` | `speedKmh` | Finite, `>= 0f` |
+  | `5` | 8 bytes | `Double` | `distanceMeters` | Finite, `>= 0.0` |
+  | `13` | 8 bytes | `Long` | `elapsedTimeSeconds` | `>= 0L` |
+  | `21` | 4 bytes | `Int` | `heartRateBpm` | `>= 0` |
+  | `25` | 1 byte | `Byte` | `flags` | Bit 0 (`0x01`) = `isImperial` |
+- **Validation**: Payloads with invalid length, unrecognized version, non-finite/negative speed or distance, or negative elapsed time/heart rate are rejected and logged with a warning, leaving the previous UI state intact.
 
 ---
 

@@ -2,9 +2,12 @@
 
 package com.velo.app.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,14 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import com.velo.app.model.kmhToDisplaySpeed
 import com.velo.app.model.metersToDisplayDistance
 import com.velo.app.model.metersToDisplayElevation
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.data.gpx.RouteNavigationEngine
@@ -44,7 +45,6 @@ import com.velo.app.model.UnitSystem
 import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.model.gpx.RouteNavigationState
 import com.velo.app.ui.theme.getRobotoFlexFont
-import com.velo.app.ui.util.performAppClickHaptic
 import java.util.Locale
 
 @Composable
@@ -86,7 +86,7 @@ fun BottomMetricsGrid(
         }
     }
 
-    val arrangement = if (expandVertically) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)
+    val arrangement = if (expandVertically) Arrangement.spacedBy(16.dp) else Arrangement.spacedBy(10.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -231,34 +231,51 @@ private fun ConfigurableMetricSlot(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1.0f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessMedium
         ),
-        label = "slotScale"
+        label = "slotPressScale"
     )
+    val tapPopScale = remember { Animatable(1f) }
+
+    fun triggerPop() {
+        scope.launch {
+            tapPopScale.animateTo(
+                targetValue = 1.04f,
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)
+            )
+            tapPopScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+    }
 
     val (formattedValue, unit) = formatMetric(metricType, telemetry, unitSystem)
 
     Column(
         modifier = modifier
-            .scale(scale)
+            .graphicsLayer {
+                val combinedScale = pressScale * tapPopScale.value
+                scaleX = combinedScale
+                scaleY = combinedScale
+            }
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    triggerPop()
                     onLongClick()
                 },
-                onClick = {
-                    view.performAppClickHaptic()
-                }
+                onClick = {}
             )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.Start
@@ -270,12 +287,12 @@ private fun ConfigurableMetricSlot(
             Icon(
                 imageVector = getMetricIcon(metricType),
                 contentDescription = null,
-                tint = Color(0xFFA3A3A3),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(15.dp)
             )
             Text(
                 text = metricType.title.uppercase(Locale.US),
-                color = Color(0xFFA3A3A3),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 fontFamily = getRobotoFlexFont(width = 90f, weight = 600),
                 letterSpacing = 0.6.sp
@@ -287,17 +304,20 @@ private fun ConfigurableMetricSlot(
         ) {
             Text(
                 text = formattedValue,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontSize = 44.sp,
                 fontFamily = getRobotoFlexFont(width = 65f, weight = 700),
-                lineHeight = 44.sp
+                lineHeight = 44.sp,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontFeatureSettings = "tnum"
+                )
             )
 
             if (unit.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = unit,
-                    color = Color(0xFFA3A3A3),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 15.sp,
                     fontFamily = getRobotoFlexFont(width = 100f, weight = 500),
                     modifier = Modifier.padding(bottom = 6.dp)

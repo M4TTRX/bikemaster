@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -19,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.health.connect.client.PermissionController
 import com.velo.app.data.PairedBleDevice
 import com.velo.app.data.SettingsRepository
@@ -79,10 +77,12 @@ fun MainScreen(
     onAutoPauseChange: (Boolean) -> Unit = {},
     discoveredSensors: List<DiscoveredSensor>,
     isScanning: Boolean,
+    connectedBleDeviceAddresses: Set<String> = emptySet(),
     isWearOsCompanionInstalled: Boolean = false,
     isWearOsConnected: Boolean = false,
     onInstallWearOsCompanion: () -> Unit = {},
     onStartScan: () -> Unit,
+    onStopScan: () -> Unit = {},
     onPairSensor: (DiscoveredSensor) -> Unit,
     onStartClick: () -> Unit,
     onPauseClick: () -> Unit,
@@ -130,12 +130,18 @@ fun MainScreen(
     onDeletePastRide: (String) -> Unit = {},
     onOpenPastRideShare: (String) -> Unit = {},
     onDismissPastRideShare: () -> Unit = {},
-    onSyncPastRideToHealthConnect: (CompletedRide) -> Unit = {}
+    onSyncPastRideToHealthConnect: (CompletedRide) -> Unit = {},
+    onRefreshPastRides: () -> Unit = {}
 ) {
     val pagerState = rememberPagerState(
         initialPage = CockpitPage.DASHBOARD.ordinal,
         pageCount = { CockpitPage.entries.size }
     )
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage == CockpitPage.PAST_RIDES.ordinal) {
+            onRefreshPastRides()
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     var isDashboardPairingDialogOpen by remember { mutableStateOf(false) }
 
@@ -168,7 +174,10 @@ fun MainScreen(
                 onPairSensor(sensor)
                 isDashboardPairingDialogOpen = false
             },
-            onDismiss = { isDashboardPairingDialogOpen = false }
+            onDismiss = {
+                onStopScan()
+                isDashboardPairingDialogOpen = false
+            }
         )
     }
 
@@ -217,19 +226,12 @@ fun MainScreen(
         }
     }
 
-    val isDark = when (themeMode) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-    }
-    val mainBackgroundColor = if (isDark) Color(0xFF000000) else MaterialTheme.colorScheme.background
-
     HorizontalPager(
         state = pagerState,
         userScrollEnabled = !isRideActive && previewRoute == null && pastRideDetailState is PastRideDetailState.Closed,
         modifier = modifier
             .fillMaxSize()
-            .background(mainBackgroundColor)
+            .background(MaterialTheme.colorScheme.background)
     ) { page ->
         when (page) {
             CockpitPage.SETTINGS.ordinal -> SettingsScreen(
@@ -252,10 +254,12 @@ fun MainScreen(
                 onAutoPauseChange = onAutoPauseChange,
                 discoveredSensors = discoveredSensors,
                 isScanning = isScanning,
+                connectedBleDeviceAddresses = connectedBleDeviceAddresses,
                 isWearOsCompanionInstalled = isWearOsCompanionInstalled,
                 isWearOsConnected = isWearOsConnected,
                 onInstallWearOsCompanion = onInstallWearOsCompanion,
                 onStartScan = onStartScan,
+                onStopScan = onStopScan,
                 onPairSensor = onPairSensor,
                 isCadenceConnected = telemetry.isBleCadenceConnected,
                 isSpeedConnected = telemetry.isBleSpeedConnected,
@@ -291,6 +295,7 @@ fun MainScreen(
                         cockpitTiles = cockpitTiles,
                         cockpitTileSources = cockpitTileSources,
                         pairedDevices = pairedBleDevices,
+                        connectedBleDeviceAddresses = connectedBleDeviceAddresses,
                         isWearOsConnected = isWearOsConnected,
                         onAddSensorsClick = {
                             onStartScan()

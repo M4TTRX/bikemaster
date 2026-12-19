@@ -3,13 +3,7 @@ package com.velo.app.model
 import androidx.annotation.Keep
 import kotlinx.serialization.Serializable
 
-@Keep
-enum class RideStatus {
-    IDLE,
-    RECORDING,
-    PAUSED,
-    FINISHED
-}
+typealias RideStatus = com.velo.shared.RideStatus
 
 @Keep
 enum class UnitSystem {
