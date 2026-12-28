@@ -45,8 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -89,6 +87,7 @@ fun TileCustomizationSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
         dragHandle = {
             Box(
@@ -134,7 +133,7 @@ fun TileCustomizationSheet(
                         view.performAppClickHaptic()
                         onDismiss()
                     },
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -200,14 +199,14 @@ fun TileCustomizationSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF2E2010))
+                        .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = "Warning",
-                        tint = Color(0xFFF97316),
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -218,7 +217,7 @@ fun TileCustomizationSheet(
                     }
                     Text(
                         text = "${selectedMetric.title} is already visible on $tileDesc",
-                        color = Color(0xFFFFCC80),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 90f, weight = 500)
                     )
@@ -327,9 +326,9 @@ fun TileCustomizationSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(56.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .background(MaterialTheme.colorScheme.primary)
                     .clickable {
                         view.performAppClickHaptic()
                         val effectiveSourceId = if (compatibleSources.size <= 1) {
@@ -344,7 +343,7 @@ fun TileCustomizationSheet(
             ) {
                 Text(
                     text = "Apply to Tile ${slotIndex + 1}",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 16.sp,
                     fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
                 )

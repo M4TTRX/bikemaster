@@ -23,5 +23,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "bikemaster"
+include(":shared")
 include(":app")
 include(":wear")

@@ -10,6 +10,7 @@ import com.velo.app.model.RideTelemetry
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.SpeedSource
 import com.velo.app.model.TimedSample
+import com.velo.app.model.UnitSystem
 import com.velo.app.sensors.BleSensorManager
 import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.sensors.LocationMode
@@ -19,6 +20,7 @@ import com.velo.app.sensors.WearOsManager
 import com.velo.app.telemetry.NoOpTelemetryLogger
 import com.velo.app.telemetry.RideCompletedTelemetry
 import com.velo.app.telemetry.TelemetryLogger
+import com.velo.shared.WearTelemetry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +58,7 @@ interface RideRepository {
     val lastCompletedRide: StateFlow<CompletedRide?>
     val discoveredSensors: StateFlow<List<DiscoveredSensor>>
     val isScanning: StateFlow<Boolean>
+    val connectedBleDeviceAddresses: StateFlow<Set<String>>
     val isWearOsCompanionInstalled: StateFlow<Boolean>
     val isWearOsConnected: StateFlow<Boolean>
     val errorMessage: StateFlow<String?>
@@ -79,6 +82,7 @@ interface RideRepository {
     fun unpairSensor(address: String)
     fun disconnectSensor(address: String)
     fun connectSensor(address: String)
+    fun reconnectPairedSensors()
     fun installWearOsCompanion()
     fun setActiveRoute(route: GpxRoute?)
     fun attachRouteRepository(routeRepository: RouteRepository)
@@ -126,6 +130,9 @@ class DefaultRideRepository(
     /** Cached mapping of paired BLE devices. Guarded by [pairedDevicesLock]. */
     @Volatile
     private var lastPairedDevices: Map<String, PairedBleDevice> = emptyMap()
+
+    @Volatile
+    private var isImperialUnits: Boolean = false
 
     private fun normalizeAddress(address: String): String = address.trim().uppercase()
 
@@ -203,6 +210,12 @@ class DefaultRideRepository(
     private var isAutoPausedState: Boolean = false
     override val isAutoPaused: Boolean get() = isAutoPausedState
 
+    @get:VisibleForTesting
+    internal val isTrackingActive: Boolean
+        get() = synchronized(trackingLock) {
+            timerJob?.isActive == true || locationJob?.isActive == true || speedSensorJob?.isActive == true
+        }
+
     override var onPauseReminder: ((hoursPaused: Int) -> Unit)? = null
 
     private var consecutiveStoppedSeconds = 0
@@ -245,6 +258,7 @@ class DefaultRideRepository(
 
     override val discoveredSensors: StateFlow<List<DiscoveredSensor>> = bleSensorManager.discoveredSensors
     override val isScanning: StateFlow<Boolean> = bleSensorManager.isScanning
+    override val connectedBleDeviceAddresses: StateFlow<Set<String>> = bleSensorManager.connectedDeviceAddresses
 
     private val baseFlow = combine(
         _useSimulator,
@@ -302,7 +316,7 @@ class DefaultRideRepository(
     init {
         scope.launch(Dispatchers.IO) {
             wearOsManager.startListening()
-            wearOsManager.sendRideStatus(_rideStatus.value.name)
+            wearOsManager.sendRideStatus(_rideStatus.value)
         }
 
         // Collect BLE cadence
@@ -392,6 +406,12 @@ class DefaultRideRepository(
                 }
             }
 
+            scope.launch {
+                settingsRepository.unitSystemFlow.collect { unitSystem ->
+                    isImperialUnits = unitSystem == UnitSystem.IMPERIAL
+                }
+            }
+
             scope.launch(pipelineDispatcher) {
                 settingsRepository.pairedBleDevicesFlow.collect { savedDevices ->
                     val newDeviceMap = savedDevices.associateBy { normalizeAddress(it.address) }
@@ -472,13 +492,13 @@ class DefaultRideRepository(
     )
 
     private fun computeFilteredDistanceDelta(prev: Location?, current: Location, gpsSpeedKmh: Float): Double {
-        val hasUsablePrev = prev != null && (!current.hasAccuracy() || current.accuracy < 25f)
-        return if (hasUsablePrev) {
-            val deltaDist = prev!!.distanceTo(current).toDouble()
-            if (deltaDist > 1.5 && gpsSpeedKmh > 1.5f) deltaDist else 0.0
-        } else {
-            0.0
-        }
+        if (prev == null) return 0.0
+        val accuracy = if (current.hasAccuracy()) current.accuracy else null
+        return filterGpsDistanceDelta(
+            accuracyMeters = accuracy,
+            deltaDistanceMeters = prev.distanceTo(current).toDouble(),
+            gpsSpeedKmh = gpsSpeedKmh
+        )
     }
 
     private fun processRecordedLocation(location: Location) {
@@ -662,6 +682,20 @@ class DefaultRideRepository(
         }
 
         checkAutoPauseAndReminders(currentSpeed, currentTimeMs)
+        syncTelemetryToWear()
+    }
+
+    private fun syncTelemetryToWear() {
+        val active = if (_useSimulator.value) simulator.telemetry.value else _realTelemetry.value
+        wearOsManager.sendTelemetry(
+            WearTelemetry(
+                speedKmh = active.speedKmh,
+                distanceMeters = active.distanceMeters,
+                elapsedTimeSeconds = active.elapsedTimeSeconds,
+                heartRateBpm = active.heartRateBpm,
+                isImperial = isImperialUnits
+            )
+        )
     }
 
     @VisibleForTesting
@@ -770,7 +804,8 @@ class DefaultRideRepository(
         accumulator.setRideStatus(RideStatus.RECORDING)
         wearOsManager.startListening()
         wearOsManager.openCompanionApp()
-        wearOsManager.sendRideStatus("RECORDING")
+        wearOsManager.sendRideStatus(RideStatus.RECORDING)
+        syncTelemetryToWear()
         if (useSimulator) {
             stopTrackingRealData()
             simulator.start()
@@ -786,6 +821,7 @@ class DefaultRideRepository(
             }
         } else {
             simulator.stop()
+            reconnectPairedSensors()
             accumulator.onPowerSample(bleSensorManager.powerFlow.value)
             synchronized(trackingLock) {
                 lastLocation = null
@@ -797,58 +833,69 @@ class DefaultRideRepository(
     }
 
     override fun startRide(useSimulator: Boolean): Unit = synchronized(trackingLock) {
-        if (_rideStatus.value == RideStatus.IDLE) {
-            accumulator.reset()
-            locationPointsBuffer.clear()
-            speedSamplesBuffer.clear()
-            cadenceSamplesBuffer.clear()
-            powerSamplesBuffer.clear()
-            heartRateSamplesBuffer.clear()
-            warmupSeconds = 0L
-            aerobicSeconds = 0L
-            cardioSeconds = 0L
-            peakSeconds = 0L
-            maxCadenceRpm = 0
-            maxHeartRateBpm = 0
-            simulatedGpsTick = 0
-            _lastCompletedRide.value = null
-            val now = System.currentTimeMillis()
-            rideStartTimeEpochMs = now
-            rideEndTimeEpochMs = null
-            pauseStartTimeEpochMs = null
-            isAutoPausedState = false
-            consecutiveStoppedSeconds = 0
-            consecutiveMovingSeconds = 0
-            lastRemindedHour = 0
-            _realTelemetry.update {
-                it.copy(
-                    rideStartTime = now,
-                    rideEndTime = null,
-                    pauseStartTime = null,
-                    isAutoPaused = false
+        when (_rideStatus.value) {
+            RideStatus.IDLE -> {
+                initializeNewRide(useSimulator)
+                startOrResumeRecording(useSimulator)
+            }
+            RideStatus.RECORDING -> startOrResumeRecording(useSimulator)
+            RideStatus.PAUSED -> resumeRideInternal(useSimulator)
+            RideStatus.FINISHED -> {
+                Log.w(TAG, "Ignoring startRide() while FINISHED; call resetRide() first")
+            }
+        }
+    }
+
+    private fun initializeNewRide(useSimulator: Boolean) {
+        accumulator.reset()
+        locationPointsBuffer.clear()
+        speedSamplesBuffer.clear()
+        cadenceSamplesBuffer.clear()
+        powerSamplesBuffer.clear()
+        heartRateSamplesBuffer.clear()
+        warmupSeconds = 0L
+        aerobicSeconds = 0L
+        cardioSeconds = 0L
+        peakSeconds = 0L
+        maxCadenceRpm = 0
+        maxHeartRateBpm = 0
+        simulatedGpsTick = 0
+        _lastCompletedRide.value = null
+        val now = System.currentTimeMillis()
+        rideStartTimeEpochMs = now
+        rideEndTimeEpochMs = null
+        pauseStartTimeEpochMs = null
+        isAutoPausedState = false
+        consecutiveStoppedSeconds = 0
+        consecutiveMovingSeconds = 0
+        lastRemindedHour = 0
+        _realTelemetry.update {
+            it.copy(
+                rideStartTime = now,
+                rideEndTime = null,
+                pauseStartTime = null,
+                isAutoPaused = false
+            )
+        }
+        if (useSimulator) {
+            recordSimulatedLocationPoint(now, simulator.telemetry.value)
+        } else {
+            val preRide = _realTelemetry.value
+            if (preRide.latitude != null && preRide.longitude != null) {
+                locationPointsBuffer.add(
+                    RecordedLocationPoint(
+                        timestampEpochMs = now,
+                        latitude = preRide.latitude,
+                        longitude = preRide.longitude,
+                        altitudeMeters = null,
+                        horizontalAccuracyMeters = null,
+                        verticalAccuracyMeters = null,
+                        speedMps = null
+                    )
                 )
             }
-            if (useSimulator) {
-                recordSimulatedLocationPoint(now, simulator.telemetry.value)
-            } else {
-                val preRide = _realTelemetry.value
-                if (preRide.latitude != null && preRide.longitude != null) {
-                    locationPointsBuffer.add(
-                        RecordedLocationPoint(
-                            timestampEpochMs = now,
-                            latitude = preRide.latitude,
-                            longitude = preRide.longitude,
-                            altitudeMeters = null,
-                            horizontalAccuracyMeters = null,
-                            verticalAccuracyMeters = null,
-                            speedMps = null
-                        )
-                    )
-                }
-            }
-            Log.i(TAG, "Ride started at $now (simulator: $useSimulator)")
         }
-        startOrResumeRecording(useSimulator)
+        Log.i(TAG, "Ride started at $now (simulator: $useSimulator)")
     }
 
     override fun pauseRide(): Unit = synchronized(trackingLock) {
@@ -862,7 +909,8 @@ class DefaultRideRepository(
         if (_rideStatus.value != RideStatus.RECORDING) return
         _rideStatus.value = RideStatus.PAUSED
         accumulator.setRideStatus(RideStatus.PAUSED)
-        wearOsManager.sendRideStatus("PAUSED")
+        wearOsManager.sendRideStatus(RideStatus.PAUSED)
+        syncTelemetryToWear()
         simulator.stop()
         if (_useSimulator.value) {
             timerJob?.cancel()
@@ -931,7 +979,8 @@ class DefaultRideRepository(
 
         _rideStatus.value = RideStatus.FINISHED
         accumulator.setRideStatus(RideStatus.FINISHED)
-        wearOsManager.sendRideStatus("FINISHED")
+        wearOsManager.sendRideStatus(RideStatus.FINISHED)
+        syncTelemetryToWear()
         simulator.stop()
         stopTrackingRealData()
 
@@ -1065,7 +1114,8 @@ class DefaultRideRepository(
         stopTrackingRealData()
         simulator.stop()
         simulator.reset()
-        wearOsManager.sendRideStatus("IDLE")
+        wearOsManager.sendRideStatus(RideStatus.IDLE)
+        wearOsManager.sendTelemetry(WearTelemetry(isImperial = isImperialUnits))
         wearOsManager.startListening()
         _rideStatus.value = RideStatus.IDLE
         accumulator.reset()
@@ -1178,6 +1228,21 @@ class DefaultRideRepository(
         }
     }
 
+    override fun reconnectPairedSensors() {
+        val devicesSnapshot = synchronized(pairedDevicesLock) { lastPairedDevices.toMap() }
+        val connected = connectedBleDeviceAddresses.value
+        for ((normAddress, device) in devicesSnapshot) {
+            if (!userDisconnectedSensors.contains(normAddress) && normAddress !in connected) {
+                bleSensorManager.connectDevice(
+                    address = device.address,
+                    name = device.name,
+                    enabledDataTypes = device.enabledDataTypes
+                )
+            }
+        }
+        bleSensorManager.retryDisconnectedDevices()
+    }
+
     @Suppress("MagicNumber")
     private fun recordSimulatedLocationPoint(currentTimeMs: Long, sim: RideTelemetry) {
         val lat = if (sim.latitude != null && sim.longitude != null) {
@@ -1223,6 +1288,23 @@ private const val CLIMBY_ELEVATION_METERS = 800f
 private const val FAST_AVG_SPEED_KMH = 30f
 private const val SHORT_DISTANCE_METERS = 15_000.0
 private const val SHORT_DURATION_SECONDS = 2400L
+private const val MAX_GPS_ACCURACY_METERS = 25f
+private const val MIN_GPS_DELTA_METERS = 1.5
+private const val MIN_GPS_SPEED_KMH = 1.5f
+
+internal fun filterGpsDistanceDelta(
+    accuracyMeters: Float?,
+    deltaDistanceMeters: Double,
+    gpsSpeedKmh: Float
+): Double {
+    val accuracyValid = accuracyMeters == null ||
+        (accuracyMeters.isFinite() && accuracyMeters < MAX_GPS_ACCURACY_METERS)
+    val moving = deltaDistanceMeters.isFinite() &&
+        deltaDistanceMeters > MIN_GPS_DELTA_METERS &&
+        gpsSpeedKmh.isFinite() &&
+        gpsSpeedKmh > MIN_GPS_SPEED_KMH
+    return if (accuracyValid && moving) deltaDistanceMeters else 0.0
+}
 
 internal fun deriveTimeOfDayPeriod(startTimeEpochMs: Long): String {
     val hour = Calendar.getInstance().apply {

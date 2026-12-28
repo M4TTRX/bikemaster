@@ -1,22 +1,7 @@
 package com.velo.wear.data
 
-import androidx.annotation.Keep
+import com.velo.shared.WearStatusSignal
 
-@Keep
-enum class RideStatus {
-    IDLE,
-    RECORDING,
-    PAUSED,
-    FINISHED,
-    CONNECTED,
-    NOT_CONNECTED,
-    DISCONNECTED;
+typealias RideStatus = WearStatusSignal
 
-    fun toWatchRideStatus(): WatchRideStatus {
-        return when (this) {
-            PAUSED -> WatchRideStatus.PAUSED
-            NOT_CONNECTED, DISCONNECTED -> WatchRideStatus.NOT_CONNECTED
-            IDLE, RECORDING, FINISHED, CONNECTED -> WatchRideStatus.CONNECTED
-        }
-    }
-}
+fun RideStatus.toWatchRideStatus(): WatchRideStatus = WatchRideStatus.fromSignal(this)

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
@@ -52,6 +53,60 @@ import com.velo.app.model.SensorDataType
 import com.velo.app.sensors.DiscoveredSensor
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
+
+@Composable
+fun AddSensorButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val view = LocalView.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val buttonScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "AddSensorButtonScale"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .scale(buttonScale)
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) {
+                view.performAppClickHaptic()
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Add Sensor",
+                color = MaterialTheme.colorScheme.onPrimary,
+                fontSize = 15.sp,
+                fontFamily = getRobotoFlexFont(width = 95f, weight = 700)
+            )
+        }
+    }
+}
 
 @Composable
 fun SensorPairingDialog(
@@ -208,7 +263,10 @@ fun SensorPairingDialog(
                                     text = "${sensor.address} • ${sensor.rssi} dBm",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 14.sp,
-                                    fontFamily = getRobotoFlexFont(width = 88f, weight = 400)
+                                    fontFamily = getRobotoFlexFont(width = 88f, weight = 400),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFeatureSettings = "tnum"
+                                    )
                                 )
 
                                 if (sensor.detectedCapabilities.isNotEmpty()) {

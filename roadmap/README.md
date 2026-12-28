@@ -77,7 +77,7 @@ The initial backlog comes from the codebase audit of 2026-10-05 (security, hygie
 | [035](tickets/035-wear-protocol-spec.md) | Document phone↔watch protocol | docs | P1 | done | D2 |
 | [036](tickets/036-correct-wear-roadmap.md) | Correct `WEAR_OS_ROADMAP.md` | docs | P1 | done | D3 |
 | [037](tickets/037-architecture-doc.md) | Phone data-pipeline architecture doc | docs | P2 | todo | D4 |
-| [038](tickets/038-license-changelog-privacy.md) | LICENSE, CHANGELOG, privacy note | docs | P2 | todo | D5 |
+| [038](tickets/038-license-changelog-privacy.md) | LICENSE, CHANGELOG, privacy note | docs | P2 | done | D5 |
 | [039](tickets/039-agents-md.md) | Add root `AGENTS.md` | agents | P1 | done | A1, A4 |
 | [040](tickets/040-align-oled-skill.md) | Align `compose-oled-ui` skill with code | agents | P1 | done | A3 |
 | [041](tickets/041-gpx-models-and-xml-parser.md) | GPX domain models, streaming XML parser, and elevation-aware ETA | chore | P1 | done | GPX-1 |

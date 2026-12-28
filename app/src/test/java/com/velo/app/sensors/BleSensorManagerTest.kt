@@ -217,4 +217,31 @@ class BleSensorManagerTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun testNormalizeBluetoothAddress_trimsAndUppercases() {
+        assertEquals("AA:BB:CC:DD:EE:FF", normalizeBluetoothAddress("  aa:bb:cc:dd:ee:ff "))
+        assertEquals("00:11:22:33:44:55", normalizeBluetoothAddress("00:11:22:33:44:55"))
+    }
+
+    @Test
+    fun testConnectedDeviceAddresses_defaultsEmptyAndInvalidConnectDoesNotTrackDesired() {
+        val manager = BleSensorManager(context = null)
+        assertTrue(manager.connectedDeviceAddresses.value.isEmpty())
+        assertTrue(manager.desiredDeviceAddresses.isEmpty())
+        assertFalse(manager.isReconnectMonitoringActive)
+
+        manager.connectDevice("not-a-mac", "Bad Sensor")
+        assertTrue(manager.desiredDeviceAddresses.isEmpty())
+        assertTrue(manager.connectedDeviceAddresses.value.isEmpty())
+        assertFalse(manager.isReconnectMonitoringActive)
+
+        manager.retryDisconnectedDevices()
+        assertFalse(manager.isReconnectMonitoringActive)
+
+        manager.disconnectDevice("aa:bb:cc:dd:ee:ff")
+        manager.disconnectAll()
+        assertTrue(manager.desiredDeviceAddresses.isEmpty())
+        assertTrue(manager.connectedDeviceAddresses.value.isEmpty())
+    }
 }

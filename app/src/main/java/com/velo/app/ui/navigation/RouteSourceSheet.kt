@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,12 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,17 +119,19 @@ fun RouteSourceSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = Color(0xFF141416),
-        contentColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFF525866)) },
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant) },
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 24.dp)
         ) {
             // Header Row
             Row(
@@ -142,7 +143,7 @@ fun RouteSourceSheet(
             ) {
                 Text(
                     text = "Select GPX Route",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 18.sp,
                     fontFamily = getRobotoFlexFont(width = 100f, weight = 800)
                 )
@@ -151,12 +152,12 @@ fun RouteSourceSheet(
                         view.performAppClickHaptic()
                         onDismissRequest()
                     },
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
-                        tint = Color(0xFFA3A3A3),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -168,7 +169,7 @@ fun RouteSourceSheet(
                     .fillMaxWidth()
                     .height(64.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF1E2125))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(color = MaterialTheme.colorScheme.primary),
@@ -188,7 +189,7 @@ fun RouteSourceSheet(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF272A30)),
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -201,14 +202,15 @@ fun RouteSourceSheet(
                     Column {
                         Text(
                             text = "Import GPX File",
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 16.sp,
                             fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                         )
                         Text(
                             text = "Open .gpx route from storage or downloads",
-                            color = Color(0xFFA3A3A3),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 96f, weight = 400),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -223,7 +225,7 @@ fun RouteSourceSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF1E2125))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
@@ -235,13 +237,13 @@ fun RouteSourceSheet(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF272A30)),
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Link,
                             contentDescription = "Komoot Tour",
-                            tint = Color(0xFF38BDF8),
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -255,12 +257,12 @@ fun RouteSourceSheet(
                             },
                             enabled = !isKomootLoading,
                             textStyle = TextStyle(
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 15.sp,
                                 fontFamily = getRobotoFlexFont(width = 96f, weight = 500)
                             ),
                             singleLine = true,
-                            cursorBrush = SolidColor(Color.White),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Uri,
                                 imeAction = ImeAction.Go
@@ -271,7 +273,7 @@ fun RouteSourceSheet(
                                 if (komootInput.isEmpty()) {
                                     Text(
                                         text = "Paste Komoot tour link...",
-                                        color = Color(0xFFA3A3A3),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 14.sp,
                                         fontFamily = getRobotoFlexFont(width = 96f, weight = 400)
                                     )
@@ -283,7 +285,7 @@ fun RouteSourceSheet(
 
                     if (isKomootLoading) {
                         CircularProgressIndicator(
-                            color = Color(0xFF38BDF8),
+                            color = MaterialTheme.colorScheme.primary,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(20.dp)
                         )
@@ -298,12 +300,12 @@ fun RouteSourceSheet(
                                     komootInput = ""
                                     komootError = null
                                 },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Clear",
-                                    tint = Color(0xFFA3A3A3),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -311,10 +313,10 @@ fun RouteSourceSheet(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF38BDF8))
+                                    .background(MaterialTheme.colorScheme.primary)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
-                                        indication = ripple(color = Color.White),
+                                        indication = ripple(color = MaterialTheme.colorScheme.onPrimary),
                                         onClick = submitKomoot
                                     )
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -322,7 +324,7 @@ fun RouteSourceSheet(
                             ) {
                                 Text(
                                     text = "LOAD",
-                                    color = Color.Black,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     fontSize = 14.sp,
                                     fontFamily = getRobotoFlexFont(width = 96f, weight = 800)
                                 )
@@ -332,10 +334,10 @@ fun RouteSourceSheet(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF272A30))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = Color.White),
+                                    indication = ripple(color = MaterialTheme.colorScheme.onSurface),
                                     onClick = {
                                         view.performAppClickHaptic()
                                         val clipText = clipboardManager.getText()?.text?.trim()
@@ -352,7 +354,7 @@ fun RouteSourceSheet(
                         ) {
                             Text(
                                 text = "PASTE",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 14.sp,
                                 fontFamily = getRobotoFlexFont(width = 94f, weight = 700)
                             )
@@ -363,7 +365,7 @@ fun RouteSourceSheet(
                 if (komootError != null) {
                     Text(
                         text = komootError.orEmpty(),
-                        color = Color(0xFFFF8585),
+                        color = MaterialTheme.colorScheme.error,
                         fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 96f, weight = 500),
                         modifier = Modifier.padding(start = 46.dp, top = 4.dp)
@@ -373,16 +375,16 @@ fun RouteSourceSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 2. Action: Built-in Galibier Alpine Loop Sample Route
+            // 3. Action: Built-in Galibier Alpine Loop Sample Route
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(74.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF1E2125))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(color = Color(0xFFF97316)),
+                        indication = ripple(color = MaterialTheme.colorScheme.secondary),
                         onClick = {
                             view.performAppClickHaptic()
                             onLoadSampleRoute()
@@ -400,13 +402,13 @@ fun RouteSourceSheet(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF272A30)),
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Terrain,
                             contentDescription = "Sample Route",
-                            tint = Color(0xFFF97316),
+                            tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -417,7 +419,7 @@ fun RouteSourceSheet(
                         ) {
                             Text(
                                 text = "Col du Galibier Alpine Loop",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 16.sp,
                                 fontFamily = getRobotoFlexFont(width = 90f, weight = 700),
                                 maxLines = 1,
@@ -427,12 +429,12 @@ fun RouteSourceSheet(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF272A30))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = "SAMPLE",
-                                    color = Color(0xFFF97316),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontSize = 14.sp,
                                     fontFamily = getRobotoFlexFont(width = 86f, weight = 700)
                                 )
@@ -440,8 +442,12 @@ fun RouteSourceSheet(
                         }
                         Text(
                             text = "3 Climbs • 42.0 km • 1,240 m elevation gain",
-                            color = Color(0xFFA3A3A3),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
+                            fontFamily = getRobotoFlexFont(width = 94f, weight = 400),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -449,12 +455,12 @@ fun RouteSourceSheet(
                 }
             }
 
-            // 3. Saved Routes List (if any)
+            // 4. Saved Routes List (if any)
             if (savedRoutes.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = "SAVED ROUTES (${savedRoutes.size})",
-                    color = Color(0xFFA3A3A3),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                     fontFamily = getRobotoFlexFont(width = 96f, weight = 700),
                     letterSpacing = 0.8.sp,
@@ -502,10 +508,10 @@ private fun SavedRouteItem(
             .fillMaxWidth()
             .height(64.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF1E2125))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = Color.White),
+                indication = ripple(color = MaterialTheme.colorScheme.onSurface),
                 onClick = onSelect
             )
             .padding(start = 14.dp, end = 6.dp),
@@ -519,7 +525,7 @@ private fun SavedRouteItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = route.name,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 16.sp,
                     fontFamily = getRobotoFlexFont(width = 96f, weight = 600),
                     maxLines = 1,
@@ -527,20 +533,24 @@ private fun SavedRouteItem(
                 )
                 Text(
                     text = "$distKm km • +$gainM m • ${route.climbCount} climbs",
-                    color = Color(0xFFA3A3A3),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
+                    fontFamily = getRobotoFlexFont(width = 94f, weight = 400),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = "Delete Route",
-                    tint = Color(0xFFFF8585),
+                    tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(18.dp)
                 )
             }

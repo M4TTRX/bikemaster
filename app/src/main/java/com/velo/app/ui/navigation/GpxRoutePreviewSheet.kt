@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.ui.map.VeloMapLibreCanvas
+import com.velo.app.ui.theme.HrZone4Peak
+import com.velo.app.ui.theme.HrZone4PeakLight
 import com.velo.app.ui.theme.getRobotoFlexFont
 import com.velo.app.ui.util.performAppClickHaptic
 import java.util.Locale
@@ -55,6 +58,8 @@ fun GpxRoutePreviewScreen(
 ) {
     BackHandler(onBack = onCancel)
     val view = LocalView.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val climbHighlightColor = if (isDark) HrZone4Peak else HrZone4PeakLight
 
     val totalDistKm = String.format(Locale.US, "%.1f", route.totalDistanceMeters / 1000.0)
     val totalGainM = route.totalElevationGainMeters.toInt()
@@ -75,7 +80,7 @@ fun GpxRoutePreviewScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // 2. Top Bar with back button
+        // 2. Top Bar with back button (over always-dark OLED overview map)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -88,7 +93,7 @@ fun GpxRoutePreviewScreen(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1E2125))
+                    .background(Color(0xFF1C2024))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(color = Color.White),
@@ -114,13 +119,14 @@ fun GpxRoutePreviewScreen(
             )
         }
 
-        // 3. Bottom Preview Card Overlay (#141416 surface)
+        // 3. Bottom Preview Card Overlay
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(Color(0xFF141416))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -132,7 +138,7 @@ fun GpxRoutePreviewScreen(
                 ) {
                     Text(
                         text = route.name,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 19.sp,
                         fontFamily = getRobotoFlexFont(width = 96f, weight = 800),
                         maxLines = 1,
@@ -145,29 +151,32 @@ fun GpxRoutePreviewScreen(
                         "Flat Route"
                     }
                     val climbBadgeColor = if (route.climbs.isNotEmpty()) {
-                        Color(0xFFF97316)
+                        climbHighlightColor
                     } else {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.secondary
                     }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color(0xFF1E2125))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = climbBadgeText,
                             color = climbBadgeColor,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontFamily = getRobotoFlexFont(width = 90f, weight = 700)
                         )
                     }
                 }
 
                 Text(
                     text = "$totalDistKm km • +$totalGainM m gain",
-                    color = Color(0xFFA3A3A3),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     modifier = Modifier.padding(top = 2.dp)
                 )
 
@@ -178,7 +187,7 @@ fun GpxRoutePreviewScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF1E2125))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -186,7 +195,7 @@ fun GpxRoutePreviewScreen(
                     Column {
                         Text(
                             text = "DISTANCE",
-                            color = Color(0xFFA3A3A3),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
                             fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
                             letterSpacing = 0.4.sp
@@ -194,14 +203,18 @@ fun GpxRoutePreviewScreen(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = totalDistKm,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 20.sp,
-                                fontFamily = getRobotoFlexFont(width = 65f, weight = 700)
+                                fontFamily = getRobotoFlexFont(width = 65f, weight = 700),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
                             Text(
                                 text = " km",
-                                color = Color(0xFFA3A3A3),
-                                fontSize = 14.sp
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 14.sp,
+                                fontFamily = getRobotoFlexFont(width = 96f, weight = 500)
                             )
                         }
                     }
@@ -209,7 +222,7 @@ fun GpxRoutePreviewScreen(
                     Column {
                         Text(
                             text = "ELEV GAIN",
-                            color = Color(0xFFA3A3A3),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
                             fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
                             letterSpacing = 0.4.sp
@@ -217,14 +230,18 @@ fun GpxRoutePreviewScreen(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = "+$totalGainM",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 20.sp,
-                                fontFamily = getRobotoFlexFont(width = 65f, weight = 700)
+                                fontFamily = getRobotoFlexFont(width = 65f, weight = 700),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
                             Text(
                                 text = " m",
-                                color = Color(0xFFA3A3A3),
-                                fontSize = 14.sp
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 14.sp,
+                                fontFamily = getRobotoFlexFont(width = 96f, weight = 500)
                             )
                         }
                     }
@@ -232,16 +249,19 @@ fun GpxRoutePreviewScreen(
                     Column {
                         Text(
                             text = "EST. TIME",
-                            color = Color(0xFFA3A3A3),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
                             fontFamily = getRobotoFlexFont(width = 86f, weight = 700),
                             letterSpacing = 0.4.sp
                         )
                         Text(
                             text = estDurationText,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 20.sp,
-                            fontFamily = getRobotoFlexFont(width = 65f, weight = 700)
+                            fontFamily = getRobotoFlexFont(width = 65f, weight = 700),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFeatureSettings = "tnum"
+                            )
                         )
                     }
                 }
@@ -256,16 +276,16 @@ fun GpxRoutePreviewScreen(
                 ) {
                     Text(
                         text = "ELEVATION & CLIMBS",
-                        color = Color(0xFFA3A3A3),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp,
                         fontFamily = getRobotoFlexFont(width = 88f, weight = 700),
                         letterSpacing = 0.4.sp
                     )
                     Text(
-                        text = "Orange = Hills",
-                        color = Color(0xFFF97316),
+                        text = "Highlighted = Hills",
+                        color = climbHighlightColor,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontFamily = getRobotoFlexFont(width = 92f, weight = 600)
                     )
                 }
 
@@ -277,7 +297,7 @@ fun GpxRoutePreviewScreen(
                         .fillMaxWidth()
                         .height(76.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF1E2125))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .padding(8.dp)
                 ) {
                     ElevationProfileCanvas(
@@ -300,10 +320,10 @@ fun GpxRoutePreviewScreen(
                             modifier = Modifier
                                 .height(48.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF3A1D1D))
+                                .background(MaterialTheme.colorScheme.errorContainer)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = Color(0xFFFFDAD6)),
+                                    indication = ripple(color = MaterialTheme.colorScheme.onErrorContainer),
                                     onClick = {
                                         view.performAppClickHaptic()
                                         onRemoveRoute()
@@ -314,7 +334,7 @@ fun GpxRoutePreviewScreen(
                         ) {
                             Text(
                                 text = "Remove",
-                                color = Color(0xFFFFDAD6),
+                                color = MaterialTheme.colorScheme.onErrorContainer,
                                 fontSize = 15.sp,
                                 fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                             )
@@ -349,10 +369,10 @@ fun GpxRoutePreviewScreen(
                             modifier = Modifier
                                 .height(48.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF1E2125))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = Color(0xFFE2E2E6)),
+                                    indication = ripple(color = MaterialTheme.colorScheme.onSurface),
                                     onClick = {
                                         view.performAppClickHaptic()
                                         onCancel()
@@ -363,7 +383,7 @@ fun GpxRoutePreviewScreen(
                         ) {
                             Text(
                                 text = "Cancel",
-                                color = Color(0xFFE2E2E6),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 15.sp,
                                 fontFamily = getRobotoFlexFont(width = 96f, weight = 700)
                             )

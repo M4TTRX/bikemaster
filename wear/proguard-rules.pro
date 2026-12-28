@@ -1,6 +1,7 @@
 # Proguard rules for Velo Wear
 
-# Keep models and members annotated with @androidx.annotation.Keep
+# Keep shared contract and models annotated with @androidx.annotation.Keep
+-keep class com.velo.shared.** { *; }
 -keep @androidx.annotation.Keep class * { *; }
 -keepclassmembers class * {
     @androidx.annotation.Keep *;

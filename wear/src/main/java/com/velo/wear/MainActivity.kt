@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -45,7 +46,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         hasRequestedThisLaunch = savedInstanceState?.getBoolean(KEY_HAS_REQUESTED_THIS_LAUNCH, false) ?: false
 
@@ -58,9 +58,26 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val status by copilotManager.status.collectAsStateWithLifecycle()
+            val telemetry by copilotManager.telemetry.collectAsStateWithLifecycle()
+            val localHeartRateBpm by copilotManager.localHeartRateBpm.collectAsStateWithLifecycle()
+            val shouldKeepScreenOn = permissionState == WearPermissionState.GRANTED
+            DisposableEffect(shouldKeepScreenOn) {
+                if (shouldKeepScreenOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                onDispose {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
             VeloWearTheme {
                 if (permissionState == WearPermissionState.GRANTED) {
-                    CopilotScreen(status = status)
+                    CopilotScreen(
+                        status = status,
+                        telemetry = telemetry,
+                        localHeartRateBpm = localHeartRateBpm
+                    )
                 } else {
                     WearPermissionScreen(
                         isPermanentlyDenied = permissionState == WearPermissionState.PERMANENTLY_DENIED,

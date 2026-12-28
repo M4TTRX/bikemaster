@@ -11,7 +11,6 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
@@ -22,17 +21,12 @@ import java.util.concurrent.atomic.AtomicInteger
 class BatteryOptimizationTest {
 
     @Test
-    fun bleReconnectUsesExponentialBackoffThenPassiveAutoConnect() {
-        assertEquals(2500L, SingleSensorBleManager.computeReconnectDelayMs(0))
-        assertEquals(5000L, SingleSensorBleManager.computeReconnectDelayMs(1))
-        assertEquals(10_000L, SingleSensorBleManager.computeReconnectDelayMs(2))
-        assertEquals(10_000L, SingleSensorBleManager.computeReconnectDelayMs(5))
-
-        assertFalse(SingleSensorBleManager.shouldUsePassiveAutoConnect(0))
-        assertFalse(SingleSensorBleManager.shouldUsePassiveAutoConnect(1))
-        assertFalse(SingleSensorBleManager.shouldUsePassiveAutoConnect(2))
-        assertTrue(SingleSensorBleManager.shouldUsePassiveAutoConnect(3))
-        assertTrue(SingleSensorBleManager.shouldUsePassiveAutoConnect(10))
+    fun bleReconnectScanPauseUsesExponentialBackoff() {
+        assertEquals(4_000L, computeReconnectScanPauseMs(0))
+        assertEquals(8_000L, computeReconnectScanPauseMs(1))
+        assertEquals(16_000L, computeReconnectScanPauseMs(2))
+        assertEquals(30_000L, computeReconnectScanPauseMs(3))
+        assertEquals(30_000L, computeReconnectScanPauseMs(10))
     }
 
     @Test

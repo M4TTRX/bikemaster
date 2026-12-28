@@ -3,18 +3,25 @@
 package com.velo.app.ui.dashboard
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -74,6 +81,11 @@ import com.velo.app.ui.components.TopConnectionPills
 import com.velo.app.ui.map.VeloMapLibreCanvas
 import com.velo.app.ui.navigation.GpxRoutePreviewScreen
 import com.velo.app.ui.navigation.RouteSourceSheet
+import com.velo.app.ui.theme.HrZone4Peak
+import com.velo.app.ui.theme.HrZone4PeakLight
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import com.velo.app.ui.util.performAppClickHaptic
 
 @Composable
 fun RideDashboardScreen(
@@ -91,6 +103,7 @@ fun RideDashboardScreen(
     cockpitTiles: List<MetricType> = SettingsRepository.DEFAULT_TILES,
     cockpitTileSources: Map<Int, String> = emptyMap(),
     pairedDevices: List<PairedBleDevice> = emptyList(),
+    connectedBleDeviceAddresses: Set<String> = emptySet(),
     isWearOsConnected: Boolean = false,
     onAddSensorsClick: () -> Unit = {},
     onTileConfigured: (slotIndex: Int, metricType: MetricType, sourceId: String?) -> Unit = { _, _, _ -> },
@@ -116,12 +129,13 @@ fun RideDashboardScreen(
     var showSensorStatusDialog by remember { mutableStateOf(false) }
     var showRoutePickerSheet by remember { mutableStateOf(false) }
 
+    val view = LocalView.current
     val hasActiveRoute = activeRoute != null
     val mapHeight by animateDpAsState(
         targetValue = if (hasActiveRoute) 445.dp else 0.dp,
         animationSpec = spring(
-            dampingRatio = 0.85f,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.78f,
+            stiffness = 340f
         ),
         label = "mapHeight"
     )
@@ -178,6 +192,7 @@ fun RideDashboardScreen(
         SensorStatusDialog(
             telemetry = telemetry,
             pairedDevices = pairedDevices,
+            connectedDeviceAddresses = connectedBleDeviceAddresses,
             isWearOsConnected = isWearOsConnected,
             onAddSensorsClick = {
                 showSensorStatusDialog = false
@@ -192,7 +207,7 @@ fun RideDashboardScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF000000))
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // 1. Background Map Canvas (Bleeds edge-to-edge behind status bar & header)
         if (hasActiveRoute && mapHeight > 0.dp) {
@@ -257,7 +272,10 @@ fun RideDashboardScreen(
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = onDismissError) {
+                                TextButton(onClick = {
+                                    view.performAppClickHaptic()
+                                    onDismissError()
+                                }) {
                                     Text(
                                         text = "DISMISS",
                                         color = MaterialTheme.colorScheme.onErrorContainer,
@@ -283,16 +301,21 @@ fun RideDashboardScreen(
                     ) {
                         activeRoute?.let { route ->
                             val isClimbing = navigationState?.topRowState is DynamicTopRowState.InClimb
-                            val dotColor = if (isClimbing) Color(0xFFF97316) else MaterialTheme.colorScheme.primary
+                            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                            val climbColor = if (isDark) HrZone4Peak else HrZone4PeakLight
+                            val dotColor = if (isClimbing) climbColor else MaterialTheme.colorScheme.primary
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF1E2125),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier
-                                    .height(38.dp)
+                                    .height(40.dp)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
-                                        indication = ripple(color = Color.White),
-                                        onClick = onInspectActiveRoute
+                                        indication = ripple(color = MaterialTheme.colorScheme.onSurface),
+                                        onClick = {
+                                            view.performAppClickHaptic()
+                                            onInspectActiveRoute()
+                                        }
                                     )
                             ) {
                                 Row(
@@ -310,7 +333,7 @@ fun RideDashboardScreen(
                                         text = route.name,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFE2E2E6),
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -322,13 +345,16 @@ fun RideDashboardScreen(
                     if (!hasActiveRoute && rideStatus != RideStatus.IDLE) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFF1E2125),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier
-                                .height(38.dp)
+                                .height(40.dp)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(color = MaterialTheme.colorScheme.primary),
-                                    onClick = { showRoutePickerSheet = true }
+                                    onClick = {
+                                        view.performAppClickHaptic()
+                                        showRoutePickerSheet = true
+                                    }
                                 )
                         ) {
                             Row(
@@ -346,7 +372,7 @@ fun RideDashboardScreen(
                                     text = "Route",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFE2E2E6)
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -372,7 +398,7 @@ fun RideDashboardScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF5A1D1D),
+                        color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 6.dp)
@@ -389,25 +415,27 @@ fun RideDashboardScreen(
                                     text = "⚠ OFF COURSE",
                                     fontWeight = FontWeight.Black,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFFDAD6)
+                                    color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 val distM = navigationState?.offCourseDistanceMeters?.toInt() ?: 0
                                 Text(
                                     text = "${distM}m away",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFFDAD6).copy(alpha = 0.9f)
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f)
                                 )
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF3B1212)
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.14f)
                             ) {
                                 Text(
                                     text = "◄ REJOIN",
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFFDAD6),
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
@@ -435,39 +463,81 @@ fun RideDashboardScreen(
                 }
             }
 
-            // MIDDLE HERO SECTION
-            if (!hasActiveRoute) {
-                // Centered Colossal Speedometer
-                SpeedDisplay(
-                    speedValue = telemetry.speedKmh,
-                    unitSystem = unitSystem,
-                    compactMode = false,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                // In Map mode, map is visible behind. Leave upper area unobstructed,
-                // and float Speed + Compact HR capsules at the bottom edge of the map container
-                Spacer(modifier = Modifier.weight(1f))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    SpeedDisplay(
-                        speedValue = telemetry.speedKmh,
-                        unitSystem = unitSystem,
-                        compactMode = true
+            // MIDDLE HERO SECTION (Choreographed glide between centered colossal speed & compact Map HUD)
+            AnimatedContent(
+                targetState = hasActiveRoute,
+                transitionSpec = {
+                    val enterSpec = spring<androidx.compose.ui.unit.IntOffset>(
+                        dampingRatio = 0.74f,
+                        stiffness = 340f
                     )
-                    if (telemetry.isHeartRateConnected) {
-                        HeartRateZoneCapsules(
-                            heartRateBpm = telemetry.heartRateBpm,
-                            zone = telemetry.heartRateZone,
-                            compactHud = true,
-                            isClimbing = navigationState?.topRowState is DynamicTopRowState.InClimb
+                    val scaleSpec = spring<Float>(
+                        dampingRatio = 0.74f,
+                        stiffness = 340f
+                    )
+                    if (targetState) {
+                        (fadeIn(tween(220)) +
+                            slideInVertically(animationSpec = enterSpec) { it / 5 } +
+                            scaleIn(initialScale = 0.92f, animationSpec = scaleSpec))
+                            .togetherWith(
+                                fadeOut(tween(150)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150))
+                            ) using SizeTransform(clip = false)
+                    } else {
+                        (fadeIn(tween(220)) +
+                            slideInVertically(animationSpec = enterSpec) { -it / 6 } +
+                            scaleIn(initialScale = 0.92f, animationSpec = scaleSpec))
+                            .togetherWith(
+                                fadeOut(tween(150)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150))
+                            ) using SizeTransform(clip = false)
+                    }
+                },
+                label = "MiddleHeroTransition",
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { mapActive ->
+                if (!mapActive) {
+                    // Centered Colossal Speedometer
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SpeedDisplay(
+                            speedValue = telemetry.speedKmh,
+                            unitSystem = unitSystem,
+                            compactMode = false,
+                            modifier = Modifier.fillMaxSize()
                         )
+                    }
+                } else {
+                    // In Map mode, map is visible behind. Leave upper area unobstructed,
+                    // and float Speed + Compact HR capsules at the bottom edge of the map container
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            SpeedDisplay(
+                                speedValue = telemetry.speedKmh,
+                                unitSystem = unitSystem,
+                                compactMode = true,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (telemetry.isHeartRateConnected) {
+                                HeartRateZoneCapsules(
+                                    heartRateBpm = telemetry.heartRateBpm,
+                                    zone = telemetry.heartRateZone,
+                                    compactHud = true,
+                                    isClimbing = navigationState?.topRowState is DynamicTopRowState.InClimb
+                                )
+                            }
+                        }
                     }
                 }
             }
