@@ -25,9 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,8 @@ import com.velo.wear.theme.OledBlack
 import com.velo.wear.theme.OnSurfaceVariant
 import com.velo.wear.theme.TimeWhite
 import com.velo.wear.theme.VeloWearTheme
+import com.velo.wear.theme.YuzuPrimary
+import com.velo.wear.theme.getWearRoundedFont
 
 private val HrZoneOrder = listOf(
     WearHeartRateZone.WARMUP to HrZone1Warmup,
@@ -93,7 +96,7 @@ fun CopilotScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 24.dp, bottom = 12.dp, start = 20.dp, end = 20.dp),
+                .padding(top = 18.dp, bottom = 12.dp, start = 14.dp, end = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -166,21 +169,21 @@ private fun HeartRateHeader(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "♥",
-            color = accentColor,
-            fontSize = 14.sp,
-            fontFamily = FontFamily.Default,
-            modifier = Modifier.padding(bottom = 3.dp, end = 4.dp)
+        SimpleHeartIcon(
+            color = YuzuPrimary,
+            modifier = Modifier
+                .padding(bottom = 5.dp, end = 5.dp)
+                .size(14.dp)
         )
         Text(
             text = WearTelemetryFormatter.formatHeartRate(heartRateBpm),
             color = accentColor,
             style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = FontFamily.Default,
-                fontWeight = FontWeight.Bold,
-                fontSize = 26.sp,
+                fontFamily = getWearRoundedFont(width = 100f, weight = 800, opticalSize = 30f),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 28.sp,
                 lineHeight = 26.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
                 fontFeatureSettings = "tnum"
             )
         )
@@ -189,12 +192,32 @@ private fun HeartRateHeader(
             text = "bpm",
             color = accentColor,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Default,
+                fontFamily = getWearRoundedFont(width = 100f, weight = 600, opticalSize = 14f),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             ),
-            modifier = Modifier.padding(bottom = 3.dp)
+            modifier = Modifier.padding(bottom = 4.dp)
         )
+    }
+}
+
+@Composable
+private fun SimpleHeartIcon(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val heartPath = Path().apply {
+            moveTo(w * 0.5f, h * 0.90f)
+            cubicTo(w * 0.08f, h * 0.60f, w * 0.02f, h * 0.24f, w * 0.26f, h * 0.14f)
+            cubicTo(w * 0.39f, h * 0.09f, w * 0.48f, h * 0.17f, w * 0.5f, h * 0.27f)
+            cubicTo(w * 0.52f, h * 0.17f, w * 0.61f, h * 0.09f, w * 0.74f, h * 0.14f)
+            cubicTo(w * 0.98f, h * 0.24f, w * 0.92f, h * 0.60f, w * 0.5f, h * 0.90f)
+            close()
+        }
+        drawPath(path = heartPath, color = color)
     }
 }
 
@@ -208,11 +231,12 @@ private fun SpeedHeroMetric(
             text = WearTelemetryFormatter.formatSpeed(speedKmh, isImperial),
             color = TimeWhite,
             style = MaterialTheme.typography.displayLarge.copy(
-                fontFamily = FontFamily.Default,
-                fontWeight = FontWeight.Bold,
-                fontSize = 46.sp,
+                fontFamily = getWearRoundedFont(width = 100f, weight = 850, opticalSize = 60f),
+                fontWeight = FontWeight.Black,
+                fontSize = 52.sp,
                 lineHeight = 46.sp,
-                letterSpacing = (-1).sp,
+                letterSpacing = (-1.5).sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
                 fontFeatureSettings = "tnum"
             )
         )
@@ -221,9 +245,11 @@ private fun SpeedHeroMetric(
             text = WearTelemetryFormatter.speedUnit(isImperial).uppercase(),
             color = OnSurfaceVariant,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Default,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontFamily = getWearRoundedFont(width = 100f, weight = 600, opticalSize = 14f),
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
                 letterSpacing = 0.8.sp
             )
         )
@@ -266,10 +292,11 @@ private fun SecondaryMetricItem(
                 text = value,
                 color = TimeWhite,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Default,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
-                    lineHeight = 20.sp,
+                    fontFamily = getWearRoundedFont(width = 96f, weight = 800, opticalSize = 24f),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 23.sp,
+                    lineHeight = 22.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
                     fontFeatureSettings = "tnum"
                 )
             )
@@ -279,11 +306,13 @@ private fun SecondaryMetricItem(
                     text = unit,
                     color = OnSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Default,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Normal
+                        fontFamily = getWearRoundedFont(width = 100f, weight = 500, opticalSize = 14f),
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
                     ),
-                    modifier = Modifier.padding(bottom = 1.dp)
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
         }
@@ -291,8 +320,10 @@ private fun SecondaryMetricItem(
             text = label,
             color = OnSurfaceVariant,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Default,
+                fontFamily = getWearRoundedFont(width = 100f, weight = 600, opticalSize = 14f),
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
                 letterSpacing = 0.6.sp
             )
         )
@@ -321,7 +352,7 @@ private fun StatusBeacon(status: WatchRideStatus) {
                 text = label,
                 color = OnSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Default,
+                    fontFamily = getWearRoundedFont(width = 100f, weight = 600, opticalSize = 14f),
                     fontSize = 10.sp,
                     letterSpacing = 0.6.sp
                 )
