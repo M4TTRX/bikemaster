@@ -12,9 +12,13 @@ import com.velo.app.model.SpeedSource
 import com.velo.app.model.TimedSample
 import com.velo.app.sensors.BleSensorManager
 import com.velo.app.sensors.DiscoveredSensor
+import com.velo.app.sensors.LocationMode
 import com.velo.app.sensors.LocationTracker
 import com.velo.app.sensors.MockRideSimulator
 import com.velo.app.sensors.WearOsManager
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.RideCompletedTelemetry
+import com.velo.app.telemetry.TelemetryLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,14 +102,15 @@ interface RideRepository {
  * - **Disconnected Sensors Set ([userDisconnectedSensors])**: Thread-safe [ConcurrentHashMap.newKeySet].
  * - **State Flows**: Mutated safely via [MutableStateFlow.update] or [MutableStateFlow.value].
  */
-@Suppress("LargeClass")
+@Suppress("LargeClass", "LongParameterList")
 class DefaultRideRepository(
     private val locationTracker: LocationTracker,
     private val bleSensorManager: BleSensorManager,
     private val wearOsManager: WearOsManager,
     private val settingsRepository: SettingsRepository? = null,
     private val accumulator: RideAccumulator = RideAccumulator(),
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) : RideRepository {
 
     private val pipelineDispatcher: CoroutineDispatcher =
@@ -158,10 +163,16 @@ class DefaultRideRepository(
         }
     }
 
+    private var routeRepositoryJob: Job? = null
+    private val routeAttachLock = Any()
+
     override fun attachRouteRepository(routeRepository: RouteRepository) {
-        scope.launch {
-            routeRepository.activeRoute.collect { route ->
-                setActiveRoute(route)
+        synchronized(routeAttachLock) {
+            if (routeRepositoryJob?.isActive == true) return
+            routeRepositoryJob = scope.launch {
+                routeRepository.activeRoute.collect { route ->
+                    setActiveRoute(route)
+                }
             }
         }
     }
@@ -203,6 +214,7 @@ class DefaultRideRepository(
 
     override fun reportError(message: String) {
         _errorMessage.value = message
+        telemetryLogger.logError(component = TAG, message = message)
     }
 
     override fun clearError() {
@@ -217,6 +229,7 @@ class DefaultRideRepository(
 
     /** Active location tracking job. Guarded by [trackingLock]. */
     private var locationJob: Job? = null
+    private var activeLocationMode: LocationMode? = null
 
     /** Active speed sensor collection job. Guarded by [trackingLock]. */
     private var speedSensorJob: Job? = null
@@ -287,8 +300,10 @@ class DefaultRideRepository(
     )
 
     init {
-        wearOsManager.startListening()
-        wearOsManager.sendRideStatus(_rideStatus.value.name)
+        scope.launch(Dispatchers.IO) {
+            wearOsManager.startListening()
+            wearOsManager.sendRideStatus(_rideStatus.value.name)
+        }
 
         // Collect BLE cadence
         scope.launch(pipelineDispatcher) {
@@ -436,8 +451,108 @@ class DefaultRideRepository(
         }
     }
 
+    private fun isHighAccuracyTrackingActive(): Boolean {
+        val timerActive = timerJob?.isActive == true
+        val locActive = locationJob?.isActive == true && activeLocationMode == LocationMode.RECORDING_HIGH_ACCURACY
+        val speedActive = speedSensorJob?.isActive == true
+        return timerActive && locActive && speedActive
+    }
+
+    private fun toRecordedLocationPoint(
+        location: Location,
+        verticalAccuracy: Float?
+    ): RecordedLocationPoint = RecordedLocationPoint(
+        timestampEpochMs = if (location.time > 0) location.time else System.currentTimeMillis(),
+        latitude = location.latitude,
+        longitude = location.longitude,
+        altitudeMeters = if (location.hasAltitude()) location.altitude else null,
+        horizontalAccuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
+        verticalAccuracyMeters = verticalAccuracy,
+        speedMps = if (location.hasSpeed()) location.speed else null
+    )
+
+    private fun computeFilteredDistanceDelta(prev: Location?, current: Location, gpsSpeedKmh: Float): Double {
+        val hasUsablePrev = prev != null && (!current.hasAccuracy() || current.accuracy < 25f)
+        return if (hasUsablePrev) {
+            val deltaDist = prev!!.distanceTo(current).toDouble()
+            if (deltaDist > 1.5 && gpsSpeedKmh > 1.5f) deltaDist else 0.0
+        } else {
+            0.0
+        }
+    }
+
+    private fun processRecordedLocation(location: Location) {
+        val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
+        if (_rideStatus.value != RideStatus.RECORDING) {
+            if (_rideStatus.value == RideStatus.PAUSED && !shouldUseSpeedSensor()) {
+                _realTelemetry.update {
+                    it.copy(speedKmh = gpsSpeedKmh, isGpsActive = true)
+                }
+            }
+            return
+        }
+        val prev = synchronized(trackingLock) {
+            val p = lastLocation
+            lastLocation = location
+            p
+        }
+        val verticalAccuracy = if (location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null
+        locationPointsBuffer.add(toRecordedLocationPoint(location, verticalAccuracy))
+        val addedDistance = computeFilteredDistanceDelta(prev, location, gpsSpeedKmh)
+        if (location.hasAltitude()) {
+            accumulator.onAltitudeSample(location.altitude, verticalAccuracy)
+        }
+        val useSensor = shouldUseSpeedSensor()
+        accumulator.onGpsUpdate(
+            distanceDeltaM = if (!useSensor) addedDistance else 0.0,
+            speedKmh = if (!useSensor) gpsSpeedKmh else 0.0f,
+            location = RideAccumulator.GpsLocation(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                bearingDegrees = location.bearing
+            )
+        )
+        val snap = accumulator.snapshot()
+        _realTelemetry.update { cur ->
+            cur.copy(
+                speedKmh = if (useSensor) cur.speedKmh else snap.currentSpeedKmh,
+                maxSpeedKmh = snap.maxSpeedKmh,
+                distanceMeters = snap.distanceMeters,
+                avgSpeedKmh = snap.avgSpeedKmh,
+                elevationGainMeters = snap.elevationGainMeters,
+                isGpsActive = true,
+                latitude = location.latitude,
+                longitude = location.longitude,
+                bearingDegrees = location.bearing
+            )
+        }
+    }
+
+    private fun startLocationCollection(mode: LocationMode) = synchronized(trackingLock) {
+        if (locationJob?.isActive == true && activeLocationMode == mode) {
+            return@synchronized
+        }
+        locationJob?.cancel()
+        activeLocationMode = mode
+        locationJob = scope.launch(pipelineDispatcher) {
+            try {
+                locationTracker.getLocationFlow(mode).collect { location ->
+                    processRecordedLocation(location)
+                }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Location permission denied while tracking ride", e)
+                telemetryLogger.logError(
+                    component = "LocationTracker",
+                    message = "Location permission denied while tracking ride",
+                    throwable = e
+                )
+                reportError("Location permission denied: ${e.localizedMessage ?: "Permission missing"}")
+            }
+        }
+    }
+
     private fun startTrackingRealData() = synchronized(trackingLock) {
-        if (timerJob?.isActive == true && locationJob?.isActive == true && speedSensorJob?.isActive == true) {
+        if (isHighAccuracyTrackingActive()) {
             return@synchronized
         }
         stopTrackingRealData()
@@ -476,89 +591,8 @@ class DefaultRideRepository(
             }
         }
 
-        // GPS collection: ONLY active while RECORDING
-        locationJob = scope.launch(pipelineDispatcher) {
-            try {
-                locationTracker.getLocationFlow().collect { location ->
-                    val gpsSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
-                    if (_rideStatus.value != RideStatus.RECORDING) {
-                        if (_rideStatus.value == RideStatus.PAUSED && !shouldUseSpeedSensor()) {
-                            _realTelemetry.update {
-                                it.copy(speedKmh = gpsSpeedKmh, isGpsActive = true)
-                            }
-                        }
-                        return@collect
-                    }
-                    val prev = synchronized(trackingLock) {
-                        val p = lastLocation
-                        lastLocation = location
-                        p
-                    }
-                    val locPoint = RecordedLocationPoint(
-                        timestampEpochMs = if (location.time > 0) location.time else System.currentTimeMillis(),
-                        latitude = location.latitude,
-                        longitude = location.longitude,
-                        altitudeMeters = if (location.hasAltitude()) location.altitude else null,
-                        horizontalAccuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
-                        verticalAccuracyMeters = if (location.hasVerticalAccuracy()) {
-                            location.verticalAccuracyMeters
-                        } else {
-                            null
-                        },
-                        speedMps = if (location.hasSpeed()) location.speed else null
-                    )
-                    locationPointsBuffer.add(locPoint)
-                    var addedDistance = 0.0
-
-                    if (prev != null && (!location.hasAccuracy() || location.accuracy < 25f)) {
-                        val deltaDist = prev.distanceTo(location).toDouble()
-                        // Filter stationary GPS jitter
-                        if (deltaDist > 1.5 && gpsSpeedKmh > 1.5f) {
-                            addedDistance = deltaDist
-                        }
-                    }
-
-                    if (location.hasAltitude()) {
-                        val verticalAccuracy = if (location.hasVerticalAccuracy()) {
-                            location.verticalAccuracyMeters
-                        } else {
-                            null
-                        }
-                        accumulator.onAltitudeSample(location.altitude, verticalAccuracy)
-                    }
-
-                    val useSensor = shouldUseSpeedSensor()
-
-                    accumulator.onGpsUpdate(
-                        distanceDeltaM = if (!useSensor) addedDistance else 0.0,
-                        speedKmh = if (!useSensor) gpsSpeedKmh else 0.0f,
-                        location = RideAccumulator.GpsLocation(
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            bearingDegrees = location.bearing
-                        )
-                    )
-                    val snap = accumulator.snapshot()
-                    _realTelemetry.update { cur ->
-                        val activeSpeed = if (useSensor) cur.speedKmh else snap.currentSpeedKmh
-                        cur.copy(
-                            speedKmh = activeSpeed,
-                            maxSpeedKmh = snap.maxSpeedKmh,
-                            distanceMeters = snap.distanceMeters,
-                            avgSpeedKmh = snap.avgSpeedKmh,
-                            elevationGainMeters = snap.elevationGainMeters,
-                            isGpsActive = true,
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            bearingDegrees = location.bearing
-                        )
-                    }
-                }
-            } catch (e: SecurityException) {
-                Log.w(TAG, "Location permission denied while tracking ride", e)
-                reportError("Location permission denied: ${e.localizedMessage ?: "Permission missing"}")
-            }
-        }
+        // GPS collection in high-accuracy mode while RECORDING
+        startLocationCollection(LocationMode.RECORDING_HIGH_ACCURACY)
     }
 
     @Suppress("MagicNumber", "LongMethod", "CyclomaticComplexMethod")
@@ -693,7 +727,7 @@ class DefaultRideRepository(
         }
         preRideLocationJob = scope.launch(pipelineDispatcher) {
             try {
-                locationTracker.getLocationFlow().collect { location ->
+                locationTracker.getLocationFlow(LocationMode.PRE_RIDE_BALANCED).collect { location ->
                     if (_rideStatus.value == RideStatus.IDLE && !_useSimulator.value) {
                         _realTelemetry.update { cur ->
                             cur.copy(
@@ -720,6 +754,7 @@ class DefaultRideRepository(
         stopPreRideLocation()
         locationJob?.cancel()
         locationJob = null
+        activeLocationMode = null
         speedSensorJob?.cancel()
         speedSensorJob = null
         timerJob?.cancel()
@@ -754,7 +789,7 @@ class DefaultRideRepository(
             accumulator.onPowerSample(bleSensorManager.powerFlow.value)
             synchronized(trackingLock) {
                 lastLocation = null
-                if (timerJob?.isActive != true || locationJob?.isActive != true || speedSensorJob?.isActive != true) {
+                if (!isHighAccuracyTrackingActive()) {
                     startTrackingRealData()
                 }
             }
@@ -832,6 +867,15 @@ class DefaultRideRepository(
         if (_useSimulator.value) {
             timerJob?.cancel()
             timerJob = null
+        } else {
+            val needGpsAutoResume = isAutoPause && _isAutoPauseEnabled.value && !shouldUseSpeedSensor()
+            if (needGpsAutoResume) {
+                startLocationCollection(LocationMode.AUTO_PAUSE_MONITOR)
+            } else {
+                locationJob?.cancel()
+                locationJob = null
+                activeLocationMode = null
+            }
         }
         isAutoPausedState = isAutoPause
         pauseStartTimeEpochMs = pauseTimeMs
@@ -979,6 +1023,33 @@ class DefaultRideRepository(
         val formattedEnd = isoFormat.format(Date(effectiveEndTime))
         val formattedStart = rideStartTimeEpochMs?.let { isoFormat.format(Date(it)) } ?: "unknown"
         val formattedPause = pauseStartBeforeFinish?.let { isoFormat.format(Date(it)) } ?: "none"
+
+        val connectedSensorTypes = buildList {
+            bleSensorManager.getConnectedSensorTypes().forEach { add("BLE_${it.name}") }
+            if (wearOsManager.isConnected.value) add("WEAR_OS_HR")
+            if (_realTelemetry.value.isGpsActive || locationPointsBuffer.isNotEmpty()) add("GPS")
+        }
+        telemetryLogger.logRideCompleted(
+            RideCompletedTelemetry(
+                durationSeconds = activeDuration,
+                distanceMeters = totalDist,
+                avgSpeedKmh = avgSpd,
+                isSimulator = isSim,
+                hadActiveRoute = _activeRoute.value != null,
+                endedWhilePaused = wasPaused,
+                autoPauseEnabled = _isAutoPauseEnabled.value,
+                speedSource = _speedSource.value.name,
+                connectedSensorTypes = connectedSensorTypes,
+                bleSensorCount = bleSensorManager.connectedDeviceCount,
+                wearOsConnected = wearOsManager.isConnected.value,
+                gpsActive = _realTelemetry.value.isGpsActive || locationPointsBuffer.isNotEmpty(),
+                locationPointCount = locationPointsBuffer.size,
+                speedSampleCount = speedSamplesBuffer.size,
+                cadenceSampleCount = cadenceSamplesBuffer.size,
+                powerSampleCount = powerSamplesBuffer.size,
+                heartRateSampleCount = heartRateSamplesBuffer.size
+            )
+        )
 
         Log.i(
             TAG,

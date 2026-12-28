@@ -86,6 +86,9 @@ fun VeloMapLibreCanvas(
     val mapView = remember { createConfiguredMapView(context) }
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var isStyleLoaded by remember { mutableStateOf(false) }
+    var lastCameraLat by remember { mutableStateOf<Double?>(null) }
+    var lastCameraLon by remember { mutableStateOf<Double?>(null) }
+    var lastCameraBearing by remember { mutableStateOf<Float?>(null) }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -105,19 +108,72 @@ fun VeloMapLibreCanvas(
         }
     }
 
-    LaunchedEffect(mapLibreMap, isStyleLoaded, route, navigationState, riderLatitude, riderLongitude) {
-        val map = mapLibreMap ?: return@LaunchedEffect
-        val style = map.style
-        if (!isStyleLoaded || style == null || !style.isFullyLoaded) return@LaunchedEffect
+    val matchedTrackIndex = navigationState?.matchedTrackIndex ?: 0
+    val isOffCourse = navigationState?.isOffCourse == true
+    val nearestTrackLat = navigationState?.nearestTrackLatitude
+    val nearestTrackLon = navigationState?.nearestTrackLongitude
 
-        updateMapSources(
-            style = style,
-            route = route,
-            navigationState = navigationState,
-            riderLatitude = riderLatitude,
-            riderLongitude = riderLongitude,
-            bearingDegrees = bearingDegrees
-        )
+    LaunchedEffect(mapLibreMap, isStyleLoaded, route) {
+        val style = mapLibreMap?.style?.takeIf { isStyleLoaded && it.isFullyLoaded } ?: return@LaunchedEffect
+        val arrivalGeoJson = if (route != null) {
+            GpxGeoJsonBuilder.buildArrivalPointGeoJson(route)
+        } else {
+            GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
+        }
+        (style.getSource(SOURCE_ARRIVAL) as? GeoJsonSource)?.setGeoJson(arrivalGeoJson)
+    }
+
+    LaunchedEffect(mapLibreMap, isStyleLoaded, route, matchedTrackIndex) {
+        val style = mapLibreMap?.style?.takeIf { isStyleLoaded && it.isFullyLoaded } ?: return@LaunchedEffect
+        val riddenGeoJson = if (route != null && matchedTrackIndex > 0) {
+            GpxGeoJsonBuilder.buildRiddenTrackGeoJson(route.points, matchedTrackIndex)
+        } else {
+            GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
+        }
+        (style.getSource(SOURCE_RIDDEN) as? GeoJsonSource)?.setGeoJson(riddenGeoJson)
+
+        val upcomingGeoJson = if (route != null) {
+            GpxGeoJsonBuilder.buildUpcomingTrackGeoJson(route, matchedTrackIndex)
+        } else {
+            GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
+        }
+        (style.getSource(SOURCE_UPCOMING) as? GeoJsonSource)?.setGeoJson(upcomingGeoJson)
+    }
+
+    LaunchedEffect(
+        mapLibreMap,
+        isStyleLoaded,
+        isOffCourse,
+        nearestTrackLat,
+        nearestTrackLon,
+        riderLatitude,
+        riderLongitude
+    ) {
+        val style = mapLibreMap?.style?.takeIf { isStyleLoaded && it.isFullyLoaded } ?: return@LaunchedEffect
+        val hasOffCourseTether = isOffCourse &&
+            riderLatitude != null &&
+            riderLongitude != null
+        val tetherGeoJson = if (hasOffCourseTether && nearestTrackLat != null && nearestTrackLon != null) {
+            GpxGeoJsonBuilder.buildOffCourseTetherGeoJson(
+                riderLat = riderLatitude,
+                riderLon = riderLongitude,
+                targetLat = nearestTrackLat,
+                targetLon = nearestTrackLon
+            )
+        } else {
+            GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
+        }
+        (style.getSource(SOURCE_TETHER) as? GeoJsonSource)?.setGeoJson(tetherGeoJson)
+    }
+
+    LaunchedEffect(mapLibreMap, isStyleLoaded, riderLatitude, riderLongitude, bearingDegrees) {
+        val style = mapLibreMap?.style?.takeIf { isStyleLoaded && it.isFullyLoaded } ?: return@LaunchedEffect
+        val puckGeoJson = if (riderLatitude != null && riderLongitude != null) {
+            GpxGeoJsonBuilder.buildRiderPuckGeoJson(riderLatitude, riderLongitude, bearingDegrees)
+        } else {
+            GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
+        }
+        (style.getSource(SOURCE_PUCK) as? GeoJsonSource)?.setGeoJson(puckGeoJson)
     }
 
     LaunchedEffect(mapLibreMap, isStyleLoaded, isOverviewMode, route, riderLatitude, riderLongitude, bearingDegrees) {
@@ -141,14 +197,24 @@ fun VeloMapLibreCanvas(
             } else {
                 null
             }
-            if (target != null) {
+            if (target != null && shouldUpdateCamera(
+                    target = target,
+                    bearing = bearingDegrees,
+                    lastLat = lastCameraLat,
+                    lastLon = lastCameraLon,
+                    lastBearing = lastCameraBearing
+                )
+            ) {
+                lastCameraLat = target.latitude
+                lastCameraLon = target.longitude
+                lastCameraBearing = bearingDegrees
                 val camPos = CameraPosition.Builder()
                     .target(target)
                     .zoom(if (riderLatitude != null) 16.0 else 14.5)
                     .bearing(bearingDegrees.toDouble())
                     .tilt(if (riderLatitude != null) 30.0 else 0.0)
                     .build()
-                map.animateCamera(CameraUpdateFactory.newCameraPosition(camPos), 800)
+                map.animateCamera(CameraUpdateFactory.newCameraPosition(camPos), 400)
             }
         }
     }
@@ -200,6 +266,7 @@ fun VeloMapLibreCanvas(
 }
 
 private fun createConfiguredMapView(context: Context): MapView {
+    org.maplibre.android.MapLibre.getInstance(context.applicationContext)
     return MapView(context).apply {
         getMapAsync { map ->
             map.uiSettings.apply {
@@ -303,58 +370,17 @@ private fun initMapLayers(style: Style) {
     )
 }
 
-private fun updateMapSources(
-    style: Style,
-    route: GpxRoute?,
-    navigationState: RouteNavigationState?,
-    riderLatitude: Double?,
-    riderLongitude: Double?,
-    bearingDegrees: Float
-) {
-    val matchedIndex = navigationState?.matchedTrackIndex ?: 0
-
-    // Update Ridden Track
-    val riddenGeoJson = if (route != null && matchedIndex > 0) {
-        GpxGeoJsonBuilder.buildRiddenTrackGeoJson(route.points, matchedIndex)
-    } else {
-        GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
+private fun shouldUpdateCamera(
+    target: LatLng,
+    bearing: Float,
+    lastLat: Double?,
+    lastLon: Double?,
+    lastBearing: Float?
+): Boolean {
+    if (lastLat == null || lastLon == null || lastBearing == null) return true
+    val distanceMeters = target.distanceTo(LatLng(lastLat, lastLon))
+    val bearingDiff = kotlin.math.abs(bearing - lastBearing).let { diff ->
+        if (diff > 180f) 360f - diff else diff
     }
-    (style.getSource(SOURCE_RIDDEN) as? GeoJsonSource)?.setGeoJson(riddenGeoJson)
-
-    // Update Upcoming Track
-    val upcomingGeoJson = if (route != null) {
-        GpxGeoJsonBuilder.buildUpcomingTrackGeoJson(route, matchedIndex)
-    } else {
-        GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
-    }
-    (style.getSource(SOURCE_UPCOMING) as? GeoJsonSource)?.setGeoJson(upcomingGeoJson)
-
-    // Update Off-course Tether
-    val tetherGeoJson = if (navigationState?.isOffCourse == true && riderLatitude != null && riderLongitude != null) {
-        GpxGeoJsonBuilder.buildOffCourseTetherGeoJson(
-            riderLat = riderLatitude,
-            riderLon = riderLongitude,
-            targetLat = navigationState.nearestTrackLatitude,
-            targetLon = navigationState.nearestTrackLongitude
-        )
-    } else {
-        GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
-    }
-    (style.getSource(SOURCE_TETHER) as? GeoJsonSource)?.setGeoJson(tetherGeoJson)
-
-    // Update Arrival Marker
-    val arrivalGeoJson = if (route != null) {
-        GpxGeoJsonBuilder.buildArrivalPointGeoJson(route)
-    } else {
-        GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
-    }
-    (style.getSource(SOURCE_ARRIVAL) as? GeoJsonSource)?.setGeoJson(arrivalGeoJson)
-
-    // Update Rider Puck
-    val puckGeoJson = if (riderLatitude != null && riderLongitude != null) {
-        GpxGeoJsonBuilder.buildRiderPuckGeoJson(riderLatitude, riderLongitude, bearingDegrees)
-    } else {
-        GpxGeoJsonBuilder.EMPTY_FEATURE_COLLECTION
-    }
-    (style.getSource(SOURCE_PUCK) as? GeoJsonSource)?.setGeoJson(puckGeoJson)
+    return distanceMeters >= 2.0 || bearingDiff >= 5.0f
 }

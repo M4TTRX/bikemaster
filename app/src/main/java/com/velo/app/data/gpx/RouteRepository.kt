@@ -10,6 +10,8 @@ import com.velo.app.data.komoot.KomootUrlParser
 import com.velo.app.model.gpx.GpxRoute
 import com.velo.app.model.gpx.GpxRouteSummary
 import com.velo.app.model.gpx.toSummary
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +50,8 @@ class DefaultRouteRepository(
     routesDir: File,
     private val routeSource: GpxRouteSource,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val komootFetcher: KomootRouteFetcher = DefaultKomootRouteFetcher(ioDispatcher = ioDispatcher)
+    private val komootFetcher: KomootRouteFetcher = DefaultKomootRouteFetcher(ioDispatcher = ioDispatcher),
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) : RouteRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -91,6 +94,8 @@ class DefaultRouteRepository(
         result.onSuccess { route ->
             saveRoute(route)
             _previewRoute.value = route
+        }.onFailure { error ->
+            telemetryLogger.logError(TAG, "Failed to import GPX route", error)
         }
     }
 
@@ -103,6 +108,8 @@ class DefaultRouteRepository(
         result.onSuccess { route ->
             saveRoute(route)
             _previewRoute.value = route
+        }.onFailure { error ->
+            telemetryLogger.logError(TAG, "Failed to import Komoot route", error)
         }
     }
 

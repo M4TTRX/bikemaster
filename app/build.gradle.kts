@@ -1,8 +1,23 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun resolveBuildProp(name: String, defaultValue: String = ""): String {
+    return (System.getenv(name) ?: localProps.getProperty(name) ?: defaultValue)
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
 }
 
 android {
@@ -19,6 +34,10 @@ android {
         versionName = libs.versions.versionName.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "DATADOG_CLIENT_TOKEN", "\"${resolveBuildProp("DATADOG_CLIENT_TOKEN")}\"")
+        buildConfigField("String", "DATADOG_ENV", "\"${resolveBuildProp("DATADOG_ENV", "dev")}\"")
+        buildConfigField("String", "DATADOG_SITE", "\"${resolveBuildProp("DATADOG_SITE", "EU1")}\"")
     }
 
     buildTypes {
@@ -37,6 +56,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -79,6 +99,7 @@ dependencies {
     implementation(libs.nordic.ble)
     implementation(libs.nordic.ble.ktx)
     implementation(libs.maplibre.android.sdk)
+    implementation(libs.datadog.logs)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

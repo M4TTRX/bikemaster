@@ -18,6 +18,8 @@ import androidx.health.connect.client.units.Power
 import androidx.health.connect.client.units.Velocity
 import com.velo.app.model.CompletedRide
 import com.velo.app.model.HealthConnectConfig
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.time.ZoneId
@@ -37,7 +39,10 @@ enum class HealthConnectAvailability {
 }
 
 @Suppress("TooGenericExceptionCaught", "LongMethod", "CyclomaticComplexMethod")
-class HealthConnectManager(private val context: Context) {
+class HealthConnectManager @JvmOverloads constructor(
+    private val context: Context,
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
+) {
 
     val requiredPermissions: Set<String> by lazy {
         permissionsForConfig(HealthConnectConfig())
@@ -58,6 +63,11 @@ class HealthConnectManager(private val context: Context) {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Error checking Health Connect availability", e)
+            telemetryLogger.logWarning(
+                TAG,
+                "Error checking Health Connect availability",
+                mapOf("error_type" to e.javaClass.simpleName)
+            )
             HealthConnectAvailability.NOT_SUPPORTED
         }
     }
@@ -78,6 +88,7 @@ class HealthConnectManager(private val context: Context) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error checking granted Health Connect permissions", e)
+                telemetryLogger.logError(TAG, "Error checking granted Health Connect permissions", e)
                 false
             }
         }
@@ -118,6 +129,7 @@ class HealthConnectManager(private val context: Context) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to upload ride to Health Connect", e)
+                telemetryLogger.logError(TAG, "Failed to upload ride to Health Connect", e)
                 Result.failure(e)
             }
         }

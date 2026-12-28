@@ -11,6 +11,8 @@ import androidx.core.content.ContextCompat
 import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.WheelSample
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,7 +51,8 @@ open class BleSensorManager(
     private val context: Context? = null,
     productionScanner: BleScanner? = null,
     mockScanner: BleScanner? = null,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) {
 
     private val bluetoothManager = context?.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
@@ -104,8 +107,24 @@ open class BleSensorManager(
     var onError: ((String) -> Unit)? = null
 
     init {
-        this.productionScanner.onError = { errorMsg -> onError?.invoke(errorMsg) }
-        this.mockScanner.onError = { errorMsg -> onError?.invoke(errorMsg) }
+        val handleScannerError: (String) -> Unit = { errorMsg ->
+            telemetryLogger.logWarning(component = TAG, message = errorMsg)
+            onError?.invoke(errorMsg)
+        }
+        this.productionScanner.onError = handleScannerError
+        this.mockScanner.onError = handleScannerError
+    }
+
+    val connectedDeviceCount: Int
+        get() = activeClients.values.count { it.isConnected }
+
+    fun getConnectedSensorTypes(): Set<SensorDataType> {
+        val connected = mutableSetOf<SensorDataType>()
+        if (_isSpeedConnected.value) connected.add(SensorDataType.SPEED)
+        if (_isCadenceConnected.value) connected.add(SensorDataType.CADENCE)
+        if (_isPowerConnected.value) connected.add(SensorDataType.POWER)
+        if (_isHeartRateConnected.value) connected.add(SensorDataType.HEART_RATE)
+        return connected
     }
 
     fun setWheelCircumference(circumferenceMm: Int) {
@@ -226,7 +245,8 @@ open class BleSensorManager(
                     onCapabilitiesResolved?.invoke(address, detected, detected)
                 }
                 updateConnectionFlags()
-            }
+            },
+            telemetryLogger = telemetryLogger
         )
     }
 
@@ -253,6 +273,7 @@ open class BleSensorManager(
         }
         if (validationError != null) {
             Log.e(TAG, "Cannot connect to $address: $validationError")
+            telemetryLogger.logWarning(component = TAG, message = validationError)
             onError?.invoke(validationError)
             return
         }
@@ -283,6 +304,7 @@ open class BleSensorManager(
             client.startConnection(device)
         } catch (e: IllegalArgumentException) {
             Log.e(TAG, "Invalid Bluetooth MAC address '$address': ${e.message}", e)
+            telemetryLogger.logError(component = TAG, message = "Invalid Bluetooth MAC address", throwable = e)
             onError?.invoke("Invalid Bluetooth MAC address: $address")
         }
     }

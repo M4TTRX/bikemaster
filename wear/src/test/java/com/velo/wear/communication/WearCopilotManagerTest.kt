@@ -20,6 +20,26 @@ class WearCopilotManagerTest {
     }
 
     @Test
+    fun testAdaptivePollingIntervals() {
+        assertEquals(
+            WearCopilotManager.POLLING_INTERVAL_DISCONNECTED_MS,
+            WearCopilotManager.computePollingIntervalMs(WatchRideStatus.NOT_CONNECTED)
+        )
+        assertEquals(
+            WearCopilotManager.POLLING_INTERVAL_CONNECTED_MS,
+            WearCopilotManager.computePollingIntervalMs(WatchRideStatus.CONNECTED)
+        )
+        assertEquals(
+            WearCopilotManager.POLLING_INTERVAL_CONNECTED_MS,
+            WearCopilotManager.computePollingIntervalMs(WatchRideStatus.PAUSED)
+        )
+        assertTrue(
+            WearCopilotManager.POLLING_INTERVAL_CONNECTED_MS >
+                WearCopilotManager.POLLING_INTERVAL_DISCONNECTED_MS
+        )
+    }
+
+    @Test
     fun testStartAndStopLifecycle_pollingJobCancelledOnStopScopeRemainsActive() {
         val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val manager = WearCopilotManager(

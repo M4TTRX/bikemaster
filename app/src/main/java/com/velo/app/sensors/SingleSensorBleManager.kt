@@ -12,6 +12,8 @@ import com.velo.app.model.SensorDataType
 import com.velo.app.sensors.parser.CscMeasurementParser
 import com.velo.app.sensors.parser.CyclingPowerMeasurementParser
 import com.velo.app.sensors.parser.HrmMeasurementParser
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,7 +54,8 @@ class SingleSensorBleManager(
     private val onPowerUpdate: (Int) -> Unit = {},
     private val onHeartRateUpdate: (Int) -> Unit = {},
     private val onConnectionStateChange: (Boolean) -> Unit = {},
-    private val onDetectedCapabilities: (Set<SensorDataType>) -> Unit = {}
+    private val onDetectedCapabilities: (Set<SensorDataType>) -> Unit = {},
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) : BleManager(context) {
 
     private val parserLock = Any()
@@ -74,6 +77,19 @@ class SingleSensorBleManager(
         const val SPEED_TIMEOUT_MS = 5000L
         const val CADENCE_TIMEOUT_MS = 4500L
         const val POWER_TIMEOUT_MS = 4500L
+        const val MAX_ACTIVE_RECONNECT_ATTEMPTS = 3
+        const val BASE_RECONNECT_DELAY_MS = 2500L
+        const val MAX_RECONNECT_DELAY_MS = 10_000L
+
+        internal fun computeReconnectDelayMs(attempt: Int): Long {
+            if (attempt <= 0) return BASE_RECONNECT_DELAY_MS
+            val multiplier = 1L shl attempt.coerceAtMost(2)
+            return (BASE_RECONNECT_DELAY_MS * multiplier).coerceAtMost(MAX_RECONNECT_DELAY_MS)
+        }
+
+        internal fun shouldUsePassiveAutoConnect(attempt: Int): Boolean {
+            return attempt >= MAX_ACTIVE_RECONNECT_ATTEMPTS
+        }
 
         val CSC_SERVICE_UUID: UUID = UUID.fromString("00001816-0000-1000-8000-00805f9b34fb")
         val CSC_MEASUREMENT_UUID: UUID = UUID.fromString("00002A5B-0000-1000-8000-00805f9b34fb")
@@ -104,6 +120,8 @@ class SingleSensorBleManager(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var reconnectJob: Job? = null
+    @Volatile
+    private var reconnectAttempt = 0
 
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private val cadenceTimeoutRunnable = Runnable {
@@ -132,6 +150,11 @@ class SingleSensorBleManager(
             override fun onDeviceFailedToConnect(device: BluetoothDevice, reason: Int) {
                 clearTimeouts()
                 onConnectionStateChange(false)
+                telemetryLogger.logWarning(
+                    component = TAG,
+                    message = "BLE device failed to connect",
+                    attributes = mapOf("gatt_reason" to reason, "attempt" to reconnectAttempt)
+                )
                 scheduleReconnect(device)
             }
 
@@ -139,6 +162,7 @@ class SingleSensorBleManager(
                 synchronized(reconnectLock) {
                     reconnectJob?.cancel()
                     reconnectJob = null
+                    reconnectAttempt = 0
                 }
                 onConnectionStateChange(true)
             }
@@ -157,6 +181,13 @@ class SingleSensorBleManager(
                 onPowerUpdate(0)
                 onHeartRateUpdate(0)
                 onConnectionStateChange(false)
+                if (!isManualDisconnect) {
+                    telemetryLogger.logWarning(
+                        component = TAG,
+                        message = "BLE device disconnected unexpectedly",
+                        attributes = mapOf("gatt_reason" to reason)
+                    )
+                }
                 scheduleReconnect(device)
             }
         })
@@ -168,6 +199,7 @@ class SingleSensorBleManager(
         synchronized(reconnectLock) {
             reconnectJob?.cancel()
             reconnectJob = null
+            reconnectAttempt = 0
         }
         connect(device)
             .useAutoConnect(false)
@@ -179,8 +211,18 @@ class SingleSensorBleManager(
         if (isManualDisconnect) return
         synchronized(reconnectLock) {
             reconnectJob?.cancel()
+            val attempt = reconnectAttempt
+            if (shouldUsePassiveAutoConnect(attempt)) {
+                reconnectJob = null
+                connect(device)
+                    .useAutoConnect(true)
+                    .enqueue()
+                return
+            }
+            reconnectAttempt = attempt + 1
+            val delayMs = computeReconnectDelayMs(attempt)
             reconnectJob = scope.launch {
-                delay(2500L)
+                delay(delayMs)
                 if (!isManualDisconnect && !isConnected) {
                     connect(device)
                         .useAutoConnect(false)

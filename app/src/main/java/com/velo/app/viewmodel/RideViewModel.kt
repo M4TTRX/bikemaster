@@ -96,7 +96,10 @@ class RideViewModel @JvmOverloads constructor(
             File(application.filesDir, "routes"),
             LocalUriGpxRouteSource(application.contentResolver)
         ),
-    private val healthConnectManager: HealthConnectManager = HealthConnectManager(application),
+    private val healthConnectManager: HealthConnectManager = HealthConnectManager(
+        application,
+        (application as? VeloApplication)?.telemetryLogger ?: com.velo.app.telemetry.NoOpTelemetryLogger
+    ),
     private val rideStorageManager: RideStorageManager = (application as? VeloApplication)?.rideStorageManager
         ?: RideStorageManager(application)
 ) : AndroidViewModel(application) {
@@ -123,9 +126,6 @@ class RideViewModel @JvmOverloads constructor(
 
     init {
         rideRepository.attachRouteRepository(routeRepository)
-        viewModelScope.launch(Dispatchers.IO) {
-            rideStorageManager.refreshRides()
-        }
     }
 
     val navigationState: StateFlow<RouteNavigationState?> = rideRepository.telemetry
@@ -198,7 +198,7 @@ class RideViewModel @JvmOverloads constructor(
     val healthConnectConfig: StateFlow<HealthConnectConfig> = settingsRepository.healthConnectConfigFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HealthConnectConfig())
 
-    private val _healthConnectAvailability = MutableStateFlow(healthConnectManager.getAvailability())
+    private val _healthConnectAvailability = MutableStateFlow(HealthConnectAvailability.NOT_SUPPORTED)
     val healthConnectAvailability: StateFlow<HealthConnectAvailability> = _healthConnectAvailability.asStateFlow()
 
     private val _isHealthConnectAuthorized = MutableStateFlow(false)
