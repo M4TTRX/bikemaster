@@ -149,8 +149,15 @@ val VeloExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+private val CachedVeloExpressiveTypography: Typography by lazy {
+    buildVeloExpressiveTypography()
+}
+
 @Suppress("MagicNumber")
-fun veloExpressiveTypography(): Typography = Typography(
+fun veloExpressiveTypography(): Typography = CachedVeloExpressiveTypography
+
+@Suppress("MagicNumber")
+private fun buildVeloExpressiveTypography(): Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = getRobotoFlexFont(width = 88f, weight = 800),
         fontSize = 44.sp,

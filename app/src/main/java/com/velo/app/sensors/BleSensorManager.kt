@@ -21,6 +21,8 @@ import androidx.core.content.ContextCompat
 import com.velo.app.model.DEFAULT_WHEEL_CIRCUMFERENCE_MM
 import com.velo.app.model.SensorDataType
 import com.velo.app.model.WheelSample
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,9 +46,17 @@ private const val MAC_SEPARATOR_CHAR = ':'
 private const val RECONNECT_SCAN_WINDOW_MS = 12_000L
 private const val RECONNECT_SCAN_POLL_MS = 1_000L
 private const val RECONNECT_SCAN_PAUSE_MS = 4_000L
+private const val RECONNECT_SCAN_MAX_PAUSE_MS = 30_000L
+private const val RECONNECT_MAX_BACKOFF_SHIFT = 3
 private const val RECONNECT_RETRY_PAUSE_MS = 5_000L
 private const val RECONNECT_DIRECT_FALLBACK_MS = 15_000L
 private const val RECONNECT_MIN_ATTEMPT_INTERVAL_MS = 8_000L
+
+internal fun computeReconnectScanPauseMs(cycle: Int): Long {
+    if (cycle <= 0) return RECONNECT_SCAN_PAUSE_MS
+    val multiplier = 1L shl cycle.coerceAtMost(RECONNECT_MAX_BACKOFF_SHIFT)
+    return (RECONNECT_SCAN_PAUSE_MS * multiplier).coerceAtMost(RECONNECT_SCAN_MAX_PAUSE_MS)
+}
 
 private val DEFAULT_SENSOR_TYPES = setOf(
     SensorDataType.SPEED,
@@ -76,7 +86,8 @@ open class BleSensorManager(
     private val context: Context? = null,
     productionScanner: BleScanner? = null,
     mockScanner: BleScanner? = null,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) {
 
     private val bluetoothManager = context?.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
@@ -156,9 +167,25 @@ open class BleSensorManager(
     var onError: ((String) -> Unit)? = null
 
     init {
-        this.productionScanner.onError = { errorMsg -> onError?.invoke(errorMsg) }
-        this.mockScanner.onError = { errorMsg -> onError?.invoke(errorMsg) }
+        val handleScannerError: (String) -> Unit = { errorMsg ->
+            telemetryLogger.logWarning(component = TAG, message = errorMsg)
+            onError?.invoke(errorMsg)
+        }
+        this.productionScanner.onError = handleScannerError
+        this.mockScanner.onError = handleScannerError
         registerBluetoothStateReceiver()
+    }
+
+    val connectedDeviceCount: Int
+        get() = activeClients.values.count { it.isConnected }
+
+    fun getConnectedSensorTypes(): Set<SensorDataType> {
+        val connected = mutableSetOf<SensorDataType>()
+        if (_isSpeedConnected.value) connected.add(SensorDataType.SPEED)
+        if (_isCadenceConnected.value) connected.add(SensorDataType.CADENCE)
+        if (_isPowerConnected.value) connected.add(SensorDataType.POWER)
+        if (_isHeartRateConnected.value) connected.add(SensorDataType.HEART_RATE)
+        return connected
     }
 
     @VisibleForTesting
@@ -348,7 +375,8 @@ open class BleSensorManager(
                     onCapabilitiesResolved?.invoke(originalAddress, detected, detected)
                 }
                 updateConnectionFlags()
-            }
+            },
+            telemetryLogger = telemetryLogger
         )
     }
 
@@ -389,6 +417,7 @@ open class BleSensorManager(
         }
         if (validationError != null) {
             Log.e(TAG, "Cannot connect to $address: $validationError")
+            telemetryLogger.logWarning(component = TAG, message = validationError)
             onError?.invoke(validationError)
             return
         }
@@ -437,6 +466,7 @@ open class BleSensorManager(
             client.startConnection(device)
         } catch (e: IllegalArgumentException) {
             Log.e(TAG, "Invalid Bluetooth MAC address '${desired.address}': ${e.message}", e)
+            telemetryLogger.logError(component = TAG, message = "Invalid Bluetooth MAC address", throwable = e)
             onError?.invoke("Invalid Bluetooth MAC address: ${desired.address}")
         }
     }
@@ -505,16 +535,19 @@ open class BleSensorManager(
 
     private suspend fun runReconnectMonitorLoop(initialLowLatency: Boolean) {
         var useLowLatency = initialLowLatency
+        var cycle = 0
         var currentMissing = desiredDevices.keys - _connectedDeviceAddresses.value
         while (currentMissing.isNotEmpty() && !_isScanning.value) {
-            useLowLatency = performReconnectStep(currentMissing, useLowLatency)
+            useLowLatency = performReconnectStep(currentMissing, useLowLatency, cycle)
+            cycle++
             currentMissing = desiredDevices.keys - _connectedDeviceAddresses.value
         }
     }
 
     private suspend fun performReconnectStep(
         currentMissing: Set<String>,
-        useLowLatency: Boolean
+        useLowLatency: Boolean,
+        cycle: Int
     ): Boolean {
         val adapter = bluetoothAdapter
         val hasConnect = hasPermission(Manifest.permission.BLUETOOTH_CONNECT)
@@ -532,7 +565,7 @@ open class BleSensorManager(
             scanner != null -> {
                 runTargetedReconnectScanCycle(scanner, currentMissing, useLowLatency)
                 if (desiredDevices.keys.any { it !in _connectedDeviceAddresses.value }) {
-                    delay(RECONNECT_SCAN_PAUSE_MS)
+                    delay(computeReconnectScanPauseMs(cycle))
                 }
                 false
             }

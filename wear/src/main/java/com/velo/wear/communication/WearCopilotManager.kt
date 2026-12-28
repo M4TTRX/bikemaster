@@ -40,6 +40,15 @@ class WearCopilotManager internal constructor(
         const val PATH_STATUS_REQUEST = WearProtocol.PATH_STATUS_REQUEST
         const val PATH_TELEMETRY = WearProtocol.PATH_TELEMETRY
         const val POLLING_INTERVAL_MS = 3000L
+        const val POLLING_INTERVAL_DISCONNECTED_MS = 5000L
+        const val POLLING_INTERVAL_CONNECTED_MS = 30_000L
+
+        internal fun computePollingIntervalMs(status: WatchRideStatus): Long {
+            return when (status) {
+                WatchRideStatus.NOT_CONNECTED -> POLLING_INTERVAL_DISCONNECTED_MS
+                WatchRideStatus.CONNECTED, WatchRideStatus.PAUSED -> POLLING_INTERVAL_CONNECTED_MS
+            }
+        }
     }
 
     @JvmOverloads
@@ -68,6 +77,9 @@ class WearCopilotManager internal constructor(
     private var isSensorRegistered = false
     private var pollingJob: Job? = null
 
+    @Volatile
+    private var connectedNodeIds: List<String> = emptyList()
+
     internal val isPolling: Boolean
         get() = pollingJob?.isActive == true
 
@@ -85,12 +97,12 @@ class WearCopilotManager internal constructor(
         messageClient?.addListener(this)
         registerHeartRateSensor()
 
-        // Periodically verify connection and request status
+        // Periodically verify connection and request status using adaptive polling interval
         pollingJob?.cancel()
         pollingJob = scope.launch {
             while (isActive) {
                 checkConnectionAndRequestStatus()
-                delay(POLLING_INTERVAL_MS)
+                delay(computePollingIntervalMs(_status.value))
             }
         }
     }
@@ -141,6 +153,7 @@ class WearCopilotManager internal constructor(
         val nc = nodeClient ?: return
         val mc = messageClient ?: return
         nc.connectedNodes.addOnSuccessListener { nodes ->
+            connectedNodeIds = nodes.map { it.id }
             if (nodes.isEmpty()) {
                 _status.value = WatchRideStatus.NOT_CONNECTED
             } else {
@@ -154,6 +167,7 @@ class WearCopilotManager internal constructor(
                 }
             }
         }.addOnFailureListener {
+            connectedNodeIds = emptyList()
             _status.value = WatchRideStatus.NOT_CONNECTED
         }
     }
@@ -193,9 +207,17 @@ class WearCopilotManager internal constructor(
         val mc = messageClient
         if (bpm in WearProtocol.MIN_HEART_RATE_BPM..WearProtocol.MAX_HEART_RATE_BPM && nc != null && mc != null) {
             val bytes = WearProtocol.encodeHeartRate(bpm)
-            nc.connectedNodes.addOnSuccessListener { nodes ->
-                for (node in nodes) {
-                    mc.sendMessage(node.id, PATH_HEART_RATE, bytes)
+            val cachedIds = connectedNodeIds
+            if (cachedIds.isNotEmpty()) {
+                for (nodeId in cachedIds) {
+                    mc.sendMessage(nodeId, PATH_HEART_RATE, bytes)
+                }
+            } else {
+                nc.connectedNodes.addOnSuccessListener { nodes ->
+                    connectedNodeIds = nodes.map { it.id }
+                    for (node in nodes) {
+                        mc.sendMessage(node.id, PATH_HEART_RATE, bytes)
+                    }
                 }
             }
         }

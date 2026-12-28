@@ -12,6 +12,8 @@ import com.velo.app.model.SensorDataType
 import com.velo.app.sensors.parser.CscMeasurementParser
 import com.velo.app.sensors.parser.CyclingPowerMeasurementParser
 import com.velo.app.sensors.parser.HrmMeasurementParser
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import no.nordicsemi.android.ble.BleManager
 import no.nordicsemi.android.ble.observer.ConnectionObserver
 import java.util.UUID
@@ -46,7 +48,8 @@ class SingleSensorBleManager(
     private val onPowerUpdate: (Int) -> Unit = {},
     private val onHeartRateUpdate: (Int) -> Unit = {},
     private val onConnectionStateChange: (Boolean) -> Unit = {},
-    private val onDetectedCapabilities: (Set<SensorDataType>) -> Unit = {}
+    private val onDetectedCapabilities: (Set<SensorDataType>) -> Unit = {},
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) : BleManager(context) {
 
     private val parserLock = Any()
@@ -98,6 +101,7 @@ class SingleSensorBleManager(
     var currentDevice: BluetoothDevice? = null
         private set
 
+
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private val cadenceTimeoutRunnable = Runnable {
         synchronized(parserLock) {
@@ -125,6 +129,11 @@ class SingleSensorBleManager(
             override fun onDeviceFailedToConnect(device: BluetoothDevice, reason: Int) {
                 Log.w(TAG, "Device ${device.address} failed to connect (reason=$reason)")
                 clearTimeouts()
+                telemetryLogger.logWarning(
+                    component = TAG,
+                    message = "BLE device failed to connect",
+                    attributes = mapOf("gatt_reason" to reason)
+                )
                 onConnectionStateChange(false)
             }
 
@@ -145,6 +154,13 @@ class SingleSensorBleManager(
                 onSpeedUpdate(0f, 0.0)
                 onPowerUpdate(0)
                 onHeartRateUpdate(0)
+                if (!isManualDisconnect) {
+                    telemetryLogger.logWarning(
+                        component = TAG,
+                        message = "BLE device disconnected unexpectedly",
+                        attributes = mapOf("gatt_reason" to reason)
+                    )
+                }
                 onConnectionStateChange(false)
             }
         })

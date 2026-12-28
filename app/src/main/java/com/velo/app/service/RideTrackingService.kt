@@ -63,6 +63,9 @@ class RideTrackingService : Service() {
             return type
         }
 
+        const val NOTIFICATION_UPDATE_RECORDING_MS = 2000L
+        const val NOTIFICATION_UPDATE_PAUSED_MS = 5000L
+
         private const val REQUEST_CODE_REMINDER_ACTIVITY = 10
         private const val REQUEST_CODE_REMINDER_RESUME = 11
         private const val REQUEST_CODE_REMINDER_STOP = 12
@@ -182,8 +185,44 @@ class RideTrackingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var telemetryJob: Job? = null
     private var lastNotificationUpdateTime = 0L
+    private var lastNotifiedContent: Triple<String, String, Boolean>? = null
     private var currentUnitSystem: UnitSystem = UnitSystem.METRIC
     private var isMockSimulatorEnabled: Boolean = false
+
+    private val openAppPendingIntent: PendingIntent by lazy {
+        PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+    private val pausePendingIntent: PendingIntent by lazy {
+        PendingIntent.getService(
+            this,
+            1,
+            Intent(this, RideTrackingService::class.java).apply { action = ACTION_PAUSE },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+    private val resumePendingIntent: PendingIntent by lazy {
+        PendingIntent.getService(
+            this,
+            2,
+            Intent(this, RideTrackingService::class.java).apply { action = ACTION_RESUME },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+    private val stopPendingIntent: PendingIntent by lazy {
+        PendingIntent.getService(
+            this,
+            3,
+            Intent(this, RideTrackingService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -216,7 +255,12 @@ class RideTrackingService : Service() {
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasLocation && !hasBt) {
                     Log.e(TAG, "Cannot start foreground service: missing required permissions (location and bluetooth)")
-                    val repo = (application as? VeloApplication)?.rideRepository
+                    val app = application as? VeloApplication
+                    app?.telemetryLogger?.logError(
+                        component = TAG,
+                        message = "Cannot start foreground service: missing required permissions"
+                    )
+                    val repo = app?.rideRepository
                     repo?.reportError("Location or Bluetooth permission required to track ride")
                     repo?.pauseRide()
                     stopSelf()
@@ -239,7 +283,14 @@ class RideTrackingService : Service() {
                     startTelemetryObservation()
                 } catch (e: SecurityException) {
                     Log.e(TAG, "SecurityException starting foreground service (type $serviceType)", e)
-                    val repo = (application as? VeloApplication)?.rideRepository
+                    val app = application as? VeloApplication
+                    app?.telemetryLogger?.logError(
+                        component = TAG,
+                        message = "SecurityException starting foreground service",
+                        throwable = e,
+                        attributes = mapOf("service_type" to serviceType)
+                    )
+                    val repo = app?.rideRepository
                     val msg = e.localizedMessage ?: "Missing permissions"
                     repo?.reportError("Permission error starting ride service: $msg")
                     repo?.pauseRide()
@@ -247,7 +298,13 @@ class RideTrackingService : Service() {
                     return START_NOT_STICKY
                 } catch (e: IllegalStateException) {
                     Log.e(TAG, "IllegalStateException starting foreground service", e)
-                    val repo = (application as? VeloApplication)?.rideRepository
+                    val app = application as? VeloApplication
+                    app?.telemetryLogger?.logError(
+                        component = TAG,
+                        message = "IllegalStateException starting foreground service",
+                        throwable = e
+                    )
+                    val repo = app?.rideRepository
                     val msg = e.localizedMessage ?: "Not allowed"
                     repo?.reportError("Cannot start tracking service in background: $msg")
                     repo?.pauseRide()
@@ -255,7 +312,13 @@ class RideTrackingService : Service() {
                     return START_NOT_STICKY
                 } catch (e: IllegalArgumentException) {
                     Log.e(TAG, "IllegalArgumentException starting foreground service", e)
-                    val repo = (application as? VeloApplication)?.rideRepository
+                    val app = application as? VeloApplication
+                    app?.telemetryLogger?.logError(
+                        component = TAG,
+                        message = "IllegalArgumentException starting foreground service",
+                        throwable = e
+                    )
+                    val repo = app?.rideRepository
                     val msg = e.localizedMessage ?: "Invalid arguments"
                     repo?.reportError("Failed to start ride service: $msg")
                     repo?.pauseRide()
@@ -289,6 +352,7 @@ class RideTrackingService : Service() {
                 cancelPauseReminderNotification(this)
                 telemetryJob?.cancel()
                 telemetryJob = null
+                lastNotifiedContent = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -328,7 +392,12 @@ class RideTrackingService : Service() {
                     cancelPauseReminderNotification(this@RideTrackingService)
                 }
                 val now = System.currentTimeMillis()
-                if (now - lastNotificationUpdateTime >= 1000L) {
+                val minIntervalMs = if (isPaused) {
+                    NOTIFICATION_UPDATE_PAUSED_MS
+                } else {
+                    NOTIFICATION_UPDATE_RECORDING_MS
+                }
+                if (now - lastNotificationUpdateTime >= minIntervalMs) {
                     lastNotificationUpdateTime = now
                     updateNotification(tel, isPaused)
                 }
@@ -337,6 +406,10 @@ class RideTrackingService : Service() {
     }
 
     private fun updateNotification(telemetry: RideTelemetry?, isPaused: Boolean) {
+        val (title, contentText) = formatNotificationContent(telemetry, isPaused, currentUnitSystem)
+        val signature = Triple(title, contentText, isPaused)
+        if (signature == lastNotifiedContent) return
+        lastNotifiedContent = signature
         val notification = buildNotification(telemetry, isPaused)
         val manager = getSystemService(NotificationManager::class.java)
         manager?.notify(NOTIFICATION_ID, notification)
@@ -345,49 +418,22 @@ class RideTrackingService : Service() {
     private fun buildNotification(telemetry: RideTelemetry?, isPaused: Boolean): Notification {
         val (title, contentText) = formatNotificationContent(telemetry, isPaused, currentUnitSystem)
 
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(contentText)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setContentIntent(pendingIntent)
+            .setContentIntent(openAppPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
 
         if (isPaused) {
-            val resumeIntent = Intent(this, RideTrackingService::class.java).apply {
-                action = ACTION_RESUME
-            }
-            val resumePendingIntent = PendingIntent.getService(
-                this,
-                2,
-                resumeIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
             builder.addAction(
                 android.R.drawable.ic_media_play,
                 "Resume",
                 resumePendingIntent
             )
         } else {
-            val pauseIntent = Intent(this, RideTrackingService::class.java).apply {
-                action = ACTION_PAUSE
-            }
-            val pausePendingIntent = PendingIntent.getService(
-                this,
-                1,
-                pauseIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
             builder.addAction(
                 android.R.drawable.ic_media_pause,
                 "Pause",
@@ -395,15 +441,6 @@ class RideTrackingService : Service() {
             )
         }
 
-        val stopIntent = Intent(this, RideTrackingService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this,
-            3,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         builder.addAction(
             android.R.drawable.ic_menu_close_clear_cancel,
             "Stop",

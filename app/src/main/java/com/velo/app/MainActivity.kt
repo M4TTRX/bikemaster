@@ -2,10 +2,14 @@ package com.velo.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velo.app.data.komoot.KomootUrlParser
 import com.velo.app.model.ThemeMode
+import com.velo.app.telemetry.ColdBootTelemetry
 import com.velo.app.ui.MainScreen
 import com.velo.app.ui.settings.PrivacyRationaleDialog
 import com.velo.app.ui.theme.VeloTheme
@@ -63,7 +68,7 @@ class MainActivity : ComponentActivity() {
             handleIncomingIntent(intent)
         }
 
-        val permissionsToRequest = mutableListOf(
+        val missingPermissions = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION
         ).apply {
@@ -74,10 +79,14 @@ class MainActivity : ComponentActivity() {
                 add(Manifest.permission.BLUETOOTH_SCAN)
                 add(Manifest.permission.BLUETOOTH_CONNECT)
             }
+        }.filter { permission ->
+            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED
         }
-        if (!showPrivacyRationale) {
-            permissionLauncher.launch(permissionsToRequest.toTypedArray())
+        if (!showPrivacyRationale && missingPermissions.isNotEmpty()) {
+            permissionLauncher.launch(missingPermissions.toTypedArray())
         }
+
+        scheduleColdBootReport()
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -241,6 +250,32 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun scheduleColdBootReport() {
+        val app = application as? VeloApplication ?: return
+        val decorView = window.decorView
+        var reported = false
+        val listener = object : ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                if (reported) return
+                reported = true
+                decorView.post {
+                    if (decorView.viewTreeObserver.isAlive) {
+                        decorView.viewTreeObserver.removeOnDrawListener(this)
+                    }
+                    reportFullyDrawn()
+                    val firstFrameMs = (SystemClock.elapsedRealtime() - app.appOnCreateStartMs).coerceAtLeast(0L)
+                    app.telemetryLogger.logColdBoot(
+                        ColdBootTelemetry(
+                            appOnCreateMs = app.appOnCreateDurationMs,
+                            timeToFirstFrameMs = firstFrameMs
+                        )
+                    )
+                }
+            }
+        }
+        decorView.viewTreeObserver.addOnDrawListener(listener)
     }
 
     override fun onNewIntent(intent: Intent) {

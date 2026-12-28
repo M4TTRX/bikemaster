@@ -14,6 +14,8 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.NodeClient
 import com.google.android.gms.wearable.Wearable
 import com.velo.app.model.RideStatus
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import com.velo.shared.WearProtocol
 import com.velo.shared.WearTelemetry
 import kotlinx.coroutines.CoroutineScope
@@ -29,15 +31,39 @@ import kotlinx.coroutines.launch
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList")
 class WearOsManager internal constructor(
     private val context: Context? = null,
-    private val messageClient: MessageClient? = null,
-    private val nodeClient: NodeClient? = null,
-    private val capabilityClient: CapabilityClient? = null,
+    private val messageClientLazy: Lazy<MessageClient?>,
+    private val nodeClientLazy: Lazy<NodeClient?>,
+    private val capabilityClientLazy: Lazy<CapabilityClient?>,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-    private val heartbeatTimeoutMs: Long = DEFAULT_HEARTBEAT_TIMEOUT_MS
+    private val heartbeatTimeoutMs: Long = DEFAULT_HEARTBEAT_TIMEOUT_MS,
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) : MessageClient.OnMessageReceivedListener, Closeable {
+
+    private val messageClient: MessageClient? get() = messageClientLazy.value
+    private val nodeClient: NodeClient? get() = nodeClientLazy.value
+    private val capabilityClient: CapabilityClient? get() = capabilityClientLazy.value
+
+    @Suppress("LongParameterList")
+    internal constructor(
+        context: Context? = null,
+        messageClient: MessageClient? = null,
+        nodeClient: NodeClient? = null,
+        capabilityClient: CapabilityClient? = null,
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        heartbeatTimeoutMs: Long = DEFAULT_HEARTBEAT_TIMEOUT_MS,
+        telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
+    ) : this(
+        context = context,
+        messageClientLazy = lazyOf(messageClient),
+        nodeClientLazy = lazyOf(nodeClient),
+        capabilityClientLazy = lazyOf(capabilityClient),
+        scope = scope,
+        heartbeatTimeoutMs = heartbeatTimeoutMs,
+        telemetryLogger = telemetryLogger
+    )
 
     companion object {
         private const val TAG = "WearOsManager"
@@ -60,17 +86,20 @@ class WearOsManager internal constructor(
         }
     }
 
+    @JvmOverloads
     constructor(
         context: Context,
         scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        heartbeatTimeoutMs: Long = DEFAULT_HEARTBEAT_TIMEOUT_MS
+        heartbeatTimeoutMs: Long = DEFAULT_HEARTBEAT_TIMEOUT_MS,
+        telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
     ) : this(
         context = context,
-        messageClient = Wearable.getMessageClient(context),
-        nodeClient = Wearable.getNodeClient(context),
-        capabilityClient = Wearable.getCapabilityClient(context),
+        messageClientLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Wearable.getMessageClient(context) },
+        nodeClientLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Wearable.getNodeClient(context) },
+        capabilityClientLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Wearable.getCapabilityClient(context) },
         scope = scope,
-        heartbeatTimeoutMs = heartbeatTimeoutMs
+        heartbeatTimeoutMs = heartbeatTimeoutMs,
+        telemetryLogger = telemetryLogger
     )
 
     private val _wearOsHeartRate = MutableStateFlow(0)
@@ -155,6 +184,7 @@ class WearOsManager internal constructor(
             }
         }?.addOnFailureListener { e ->
             Log.e(TAG, "refreshState: failed to query connectedNodes", e)
+            telemetryLogger.logError(TAG, "Failed to query Wear OS connectedNodes", e)
         }
 
         capabilityClient?.getCapability(CAPABILITY_WEAR_APP, CapabilityClient.FILTER_REACHABLE)
@@ -163,6 +193,7 @@ class WearOsManager internal constructor(
             }
             ?.addOnFailureListener { e ->
                 Log.e(TAG, "refreshState: failed to get reachable capability $CAPABILITY_WEAR_APP", e)
+                telemetryLogger.logError(TAG, "Failed to get reachable Wear OS capability", e)
             }
 
         capabilityClient?.getCapability(CAPABILITY_WEAR_APP, CapabilityClient.FILTER_ALL)
@@ -173,6 +204,7 @@ class WearOsManager internal constructor(
             }
             ?.addOnFailureListener { e ->
                 Log.e(TAG, "refreshState: failed to get all capability $CAPABILITY_WEAR_APP", e)
+                telemetryLogger.logError(TAG, "Failed to get all Wear OS capability", e)
             }
     }
 

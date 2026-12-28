@@ -8,6 +8,19 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun resolveBuildProp(name: String, defaultValue: String = ""): String {
+    return (System.getenv(name) ?: localProps.getProperty(name) ?: defaultValue)
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+}
+
 val releaseSigningProps = Properties().apply {
     val propsFile = rootProject.file("release-signing.properties")
     if (propsFile.exists()) {
@@ -42,6 +55,10 @@ android {
         versionName = libs.versions.versionName.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "DATADOG_CLIENT_TOKEN", "\"${resolveBuildProp("DATADOG_CLIENT_TOKEN")}\"")
+        buildConfigField("String", "DATADOG_ENV", "\"${resolveBuildProp("DATADOG_ENV", "dev")}\"")
+        buildConfigField("String", "DATADOG_SITE", "\"${resolveBuildProp("DATADOG_SITE", "EU1")}\"")
         ndk {
             debugSymbolLevel = "SYMBOL_TABLE"
         }
@@ -77,6 +94,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -122,6 +140,7 @@ dependencies {
     implementation(libs.nordic.ble)
     implementation(libs.nordic.ble.ktx)
     implementation(libs.maplibre.android.sdk)
+    implementation(libs.datadog.logs)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotest.property)

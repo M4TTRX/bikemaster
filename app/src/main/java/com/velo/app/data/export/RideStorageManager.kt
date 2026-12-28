@@ -7,6 +7,8 @@ import com.velo.app.model.PastRideSummary
 import com.velo.app.model.RideExportFormat
 import com.velo.app.model.ShareableRideFile
 import com.velo.app.model.toSummary
+import com.velo.app.telemetry.NoOpTelemetryLogger
+import com.velo.app.telemetry.TelemetryLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +36,8 @@ private const val MAX_TITLE_SLUG_LENGTH = 50
 
 class RideStorageManager @JvmOverloads constructor(
     private val context: Context,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val telemetryLogger: TelemetryLogger = NoOpTelemetryLogger
 ) {
 
     private val json = Json {
@@ -120,9 +123,11 @@ class RideStorageManager @JvmOverloads constructor(
             exportFile
         } catch (e: IOException) {
             Log.e(TAG, "Failed to save ride ${ride.id}", e)
+            telemetryLogger.logError(TAG, "Failed to save ride", e)
             null
         } catch (e: SerializationException) {
             Log.e(TAG, "Failed to serialize ride ${ride.id} JSON", e)
+            telemetryLogger.logError(TAG, "Failed to serialize ride JSON", e)
             null
         }
     }
@@ -204,6 +209,7 @@ class RideStorageManager @JvmOverloads constructor(
             )
         } catch (e: IOException) {
             Log.e(TAG, "Failed to prepare share file for ride ${ride.id}", e)
+            telemetryLogger.logError(TAG, "Failed to prepare ride share file", e)
             null
         }
     }
@@ -213,9 +219,11 @@ class RideStorageManager @JvmOverloads constructor(
             json.decodeFromString(CompletedRide.serializer(), file.readText())
         } catch (e: IOException) {
             Log.w(TAG, "Failed to read ride JSON ${file.name}", e)
+            telemetryLogger.logWarning(TAG, "Failed to read ride JSON", mapOf("error_type" to e.javaClass.simpleName))
             null
         } catch (e: SerializationException) {
             Log.w(TAG, "Failed to decode ride JSON ${file.name}", e)
+            telemetryLogger.logWarning(TAG, "Failed to decode ride JSON", mapOf("error_type" to e.javaClass.simpleName))
             null
         }
     }
