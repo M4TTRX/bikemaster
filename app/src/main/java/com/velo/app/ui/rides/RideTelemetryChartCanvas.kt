@@ -1050,17 +1050,25 @@ fun FullScreenChartDialog(
     }
 }
 
-fun heartRateZoneBands(): List<ChartZoneBand> = listOf(
-    ChartZoneBand(null, HeartRateZone.WARMUP_MAX_BPM.toFloat(), Color(0xFF38BDF8)),
+fun heartRateZoneBands(isDark: Boolean = true): List<ChartZoneBand> = listOf(
+    ChartZoneBand(
+        null,
+        HeartRateZone.WARMUP_MAX_BPM.toFloat(),
+        if (isDark) HrZone1Warmup else HrZone1WarmupLight
+    ),
     ChartZoneBand(
         HeartRateZone.WARMUP_MAX_BPM.toFloat(),
         HeartRateZone.AEROBIC_MAX_BPM.toFloat(),
-        Color(0xFF22C55E)
+        if (isDark) HrZone2Aerobic else HrZone2AerobicLight
     ),
     ChartZoneBand(
         HeartRateZone.AEROBIC_MAX_BPM.toFloat(),
         HeartRateZone.CARDIO_MAX_BPM.toFloat(),
-        Color(0xFFF97316)
+        if (isDark) HrZone3Cardio else HrZone3CardioLight
     ),
-    ChartZoneBand(HeartRateZone.CARDIO_MAX_BPM.toFloat(), null, Color(0xFFEF4444))
+    ChartZoneBand(
+        HeartRateZone.CARDIO_MAX_BPM.toFloat(),
+        null,
+        if (isDark) HrZone4Peak else HrZone4PeakLight
+    )
 )

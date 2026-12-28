@@ -820,6 +820,7 @@ private fun TelemetryChartsCard(
 ) {
     val view = LocalView.current
     val isMetric = unitSystem == UnitSystem.METRIC
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val neutralLineColor = MaterialTheme.colorScheme.onSurface
 
     val elevationSamples = remember(route, ride.startTimeEpochMs, ride.durationSeconds, isMetric) {
@@ -858,6 +859,7 @@ private fun TelemetryChartsCard(
         powerSamples,
         cadenceSamples,
         isMetric,
+        isDark,
         neutralLineColor
     ) {
         buildList {
@@ -891,7 +893,7 @@ private fun TelemetryChartsCard(
                         lineColor = neutralLineColor,
                         unit = "bpm",
                         decimals = 0,
-                        horizontalBands = heartRateZoneBands()
+                        horizontalBands = heartRateZoneBands(isDark = isDark)
                     )
                 )
             }

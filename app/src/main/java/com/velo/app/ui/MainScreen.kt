@@ -285,7 +285,7 @@ fun MainScreen(
                         unitSystem = unitSystem,
                         saveRideState = saveRideState,
                         onSaveTripClick = onSaveTripClick,
-                        onNewTripClick = onResetClick
+                        onDiscardTripClick = onResetClick
                     )
                 } else {
                     RideDashboardScreen(

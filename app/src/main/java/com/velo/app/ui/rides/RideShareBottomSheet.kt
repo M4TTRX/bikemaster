@@ -21,8 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -162,7 +162,7 @@ fun RideShareBottomSheet(
                                 ) {
                                     Icons.Default.Check
                                 } else {
-                                    Icons.Default.CloudUpload
+                                    Icons.Default.Sync
                                 },
                                 title = "Sync to Strava via Health Connect",
                                 subtitle = shareState.healthConnectStatusMessage

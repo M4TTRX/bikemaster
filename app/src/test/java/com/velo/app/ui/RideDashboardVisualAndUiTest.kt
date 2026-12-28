@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.velo.app.model.CompletedRide
 import com.velo.app.model.RideStatus
 import com.velo.app.model.RideTelemetry
 import com.velo.app.model.UnitSystem
@@ -25,7 +26,11 @@ import com.velo.app.ui.dashboard.RideDashboardPausedPreview
 import com.velo.app.ui.dashboard.RideDashboardRecordingThreeDigitPreview
 import com.velo.app.ui.dashboard.RideDashboardRecordingTwoDigitPreview
 import com.velo.app.ui.dashboard.RideDashboardScreen
+import com.velo.app.ui.summary.RideSummaryScreen
+import com.velo.app.ui.theme.LightBackground
 import com.velo.app.ui.theme.VeloTheme
+import com.velo.app.viewmodel.SaveRideState
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -196,5 +201,47 @@ class RideDashboardVisualAndUiTest {
             filePath = "src/test/snapshots/preview_recording_large_font.png",
             roborazziOptions = ciSafeRoborazziOptions
         )
+    }
+
+    @Test
+    fun summaryScreenAppliesLightThemeAndDispatchesSaveAndDiscardCallbacks() {
+        var saveClicked = false
+        var discardClicked = false
+        var rootView: View? = null
+
+        composeRule.setContent {
+            rootView = LocalView.current
+            VeloTheme(darkTheme = false) {
+                RideSummaryScreen(
+                    ride = CompletedRide(
+                        startTimeEpochMs = 1_700_000_000_000L,
+                        endTimeEpochMs = 1_700_003_600_000L,
+                        durationSeconds = 3600L,
+                        distanceMeters = 25_000.0,
+                        avgSpeedKmh = 25.0f,
+                        maxSpeedKmh = 42.0f
+                    ),
+                    unitSystem = UnitSystem.METRIC,
+                    saveRideState = SaveRideState.Idle,
+                    onSaveTripClick = { saveClicked = true },
+                    onDiscardTripClick = { discardClicked = true }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val view = requireNotNull(rootView)
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        assertEquals(
+            "Light mode summary screen background must use LightBackground",
+            LightBackground.toArgb(),
+            bitmap.getPixel(2, 2)
+        )
+
+        composeRule.onNodeWithText("Discard Trip").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Save Trip").assertIsDisplayed().performClick()
+        assertTrue("Discard Trip callback must fire", discardClicked)
+        assertTrue("Save Trip callback must fire", saveClicked)
     }
 }

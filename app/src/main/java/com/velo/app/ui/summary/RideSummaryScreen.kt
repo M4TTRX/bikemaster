@@ -29,9 +29,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Terrain
 import com.velo.app.model.kmhToDisplaySpeed
 import com.velo.app.model.metersToDisplayDistance
@@ -80,7 +80,7 @@ fun RideSummaryScreen(
     unitSystem: UnitSystem,
     saveRideState: SaveRideState,
     onSaveTripClick: () -> Unit,
-    onNewTripClick: () -> Unit,
+    onDiscardTripClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -581,7 +581,7 @@ fun RideSummaryScreen(
             }
         }
 
-        // BOTTOM TWO BUTTONS: Left = "New Trip", Right = "Save Trip"
+        // BOTTOM TWO BUTTONS: Left = "Discard Trip", Right = "Save Trip"
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -589,19 +589,22 @@ fun RideSummaryScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left Button: New Trip (Reset/Discard)
+            val discardContainerColor = MaterialTheme.colorScheme.errorContainer
+            val discardContentColor = MaterialTheme.colorScheme.onErrorContainer
+
+            // Left Button: Discard Trip
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(58.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(discardContainerColor)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(color = MaterialTheme.colorScheme.onSurface),
+                        indication = ripple(color = discardContentColor),
                         onClick = {
                             view.performAppClickHaptic()
-                            onNewTripClick()
+                            onDiscardTripClick()
                         }
                     ),
                 contentAlignment = Alignment.Center
@@ -611,15 +614,15 @@ fun RideSummaryScreen(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "New Trip",
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Discard Trip",
+                        tint = discardContentColor,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "New Trip",
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = "Discard Trip",
+                        color = discardContentColor,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -685,14 +688,14 @@ fun RideSummaryScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Saved ✓",
+                            text = "Saved",
                             color = saveTextColor,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Default.CloudUpload,
+                            imageVector = Icons.Default.Save,
                             contentDescription = "Save Trip",
                             tint = saveTextColor,
                             modifier = Modifier.size(22.dp)
