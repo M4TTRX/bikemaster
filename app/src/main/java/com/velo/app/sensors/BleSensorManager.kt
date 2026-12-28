@@ -47,13 +47,14 @@ private const val RECONNECT_SCAN_WINDOW_MS = 12_000L
 private const val RECONNECT_SCAN_POLL_MS = 1_000L
 private const val RECONNECT_SCAN_PAUSE_MS = 4_000L
 private const val RECONNECT_SCAN_MAX_PAUSE_MS = 30_000L
+private const val RECONNECT_MAX_BACKOFF_SHIFT = 3
 private const val RECONNECT_RETRY_PAUSE_MS = 5_000L
 private const val RECONNECT_DIRECT_FALLBACK_MS = 15_000L
 private const val RECONNECT_MIN_ATTEMPT_INTERVAL_MS = 8_000L
 
 internal fun computeReconnectScanPauseMs(cycle: Int): Long {
     if (cycle <= 0) return RECONNECT_SCAN_PAUSE_MS
-    val multiplier = 1L shl cycle.coerceAtMost(3)
+    val multiplier = 1L shl cycle.coerceAtMost(RECONNECT_MAX_BACKOFF_SHIFT)
     return (RECONNECT_SCAN_PAUSE_MS * multiplier).coerceAtMost(RECONNECT_SCAN_MAX_PAUSE_MS)
 }
 
